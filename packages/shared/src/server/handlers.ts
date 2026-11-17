@@ -13,6 +13,7 @@
  */
 import { BOT_LEVELS, ENGINE_VERSION, FREE_RENAMES, LOSS_GOLD } from '../../../engine/src/index.ts';
 import type { BotLevelId, CardId } from '../../../engine/src/index.ts';
+import { MAX_FRIENDSHIPS } from '../data/server.ts';
 import { pickBotProfile, serverCheckPolicy, verifyBotMatch } from '../match.ts';
 import {
   arenaForElo,
@@ -468,6 +469,54 @@ export const handleOpenPack: ActionHandler<'open_pack'> = async (store, env, use
 };
 
 // ---------------------------------------------------------------------------
+// Friends (D-094)
+// ---------------------------------------------------------------------------
+
+export const handleFriendRequest: ActionHandler<'friend_request'> = async (
+  store,
+  _env,
+  user,
+  req,
+) => {
+  // The store checks everything: the caller's name, the other player (found by name ignoring
+  // case), the existing row and the limit of both players, in one atomic step.
+  const r = await store.requestFriend(user, req.username, MAX_FRIENDSHIPS);
+  if (!r.ok) {
+    return storeFailure('friend_request', r.code, [
+      'username_missing',
+      'player_not_found',
+      'friend_self',
+      'already_friends',
+      'request_pending',
+      'friend_limit',
+    ]);
+  }
+  return ok({ friend: { ...r.value.friend }, status: r.value.status });
+};
+
+export const handleFriendRespond: ActionHandler<'friend_respond'> = async (
+  store,
+  _env,
+  user,
+  req,
+) => {
+  const r = await store.respondFriend(user, req.playerId, req.accept);
+  if (!r.ok) return storeFailure('friend_respond', r.code, ['player_not_found']);
+  return ok({ playerId: req.playerId, status: r.value.status });
+};
+
+export const handleFriendRemove: ActionHandler<'friend_remove'> = async (
+  store,
+  _env,
+  user,
+  req,
+) => {
+  const r = await store.removeFriend(user, req.playerId);
+  if (!r.ok) return storeFailure('friend_remove', r.code, ['player_not_found']);
+  return ok({ playerId: req.playerId });
+};
+
+// ---------------------------------------------------------------------------
 // Entry points
 // ---------------------------------------------------------------------------
 
@@ -495,6 +544,12 @@ export function handleApiCall(
       return handleReportMatch(store, env, user, call);
     case 'open_pack':
       return handleOpenPack(store, env, user, call);
+    case 'friend_request':
+      return handleFriendRequest(store, env, user, call);
+    case 'friend_respond':
+      return handleFriendRespond(store, env, user, call);
+    case 'friend_remove':
+      return handleFriendRemove(store, env, user, call);
   }
 }
 
