@@ -1,13 +1,13 @@
 /** The chosen bot level (D-073), saved in the browser. */
-import type { BotLevelId } from '@rumble-realms/engine';
+import { BOT_LEVELS, type BotLevelId } from '@rumble-realms/engine';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { safeStorage } from './safeStorage.ts';
 
 export const BOT_STORAGE_KEY = 'rr.bot.v1';
 
-/** Selectable levels in display order. */
-export const BOT_LEVEL_IDS: readonly BotLevelId[] = ['easy', 'medium', 'hard'];
+/** Selectable levels in display order (the order of BOT_LEVELS in the engine: easy to master). */
+export const BOT_LEVEL_IDS: readonly BotLevelId[] = Object.keys(BOT_LEVELS) as BotLevelId[];
 export const DEFAULT_BOT_LEVEL: BotLevelId = 'easy';
 
 export function isBotLevel(value: unknown): value is BotLevelId {

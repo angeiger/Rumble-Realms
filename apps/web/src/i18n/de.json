@@ -126,6 +126,7 @@
   "botLevel.easy": "Leicht",
   "botLevel.medium": "Mittel",
   "botLevel.hard": "Schwer",
+  "botLevel.master": "Meister",
   "botLevel.info": "Kartenlevel {level} · {upgrades}",
   "botLevel.upgradesNone": "keine Upgrades",
   "botLevel.upgradesOne": "1 Upgrade",
