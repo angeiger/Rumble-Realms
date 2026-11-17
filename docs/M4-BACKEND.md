@@ -4,6 +4,9 @@ Stand 16.11.2026. Grundlage: SPEC 7, 9 und 14, Entscheidungen D-082 bis D-090.
 
 ## Achtung: Der Merge ändert die echte Datenbank und liefert die Serverfunktion aus
 
+> **Überholt (D-091):** Die GitHub-Integration hat beim Merge nichts eingespielt. Migrationen und Function werden
+> von Hand ausgeliefert, siehe `docs/DEPLOY.md`.
+
 Im Supabase-Projekt ist die GitHub-Integration mit **Deploy to production** eingeschaltet. Sobald dieser Branch nach
 `main` gemergt wird, passiert zweierlei von selbst:
 
