@@ -70,6 +70,20 @@ export const API_ERROR_CODES = [
   /** No such pack of this player. */
   'pack_not_found',
   'pack_already_opened',
+
+  /** No player with this username (friend_request), or no such friendship row (respond/remove). */
+  'player_not_found',
+  /** A friend request to oneself. */
+  'friend_self',
+  /** The two players are friends already. */
+  'already_friends',
+  /** The caller has already sent a request to this player that is still open. */
+  'request_pending',
+  /**
+   * The caller or the other player has reached MAX_FRIENDSHIPS rows (friends plus open
+   * requests both ways), so no new request between them is possible.
+   */
+  'friend_limit',
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -107,6 +121,17 @@ export type PackReward =
   | { kind: 'cards'; card: CardId; copies: number }
   | { kind: 'gold'; gold: number }
   | { kind: 'jokers'; jokers: number };
+
+/** State of a friendship row (SPEC 14.1). A declined request or a removed friend has no row. */
+export type FriendshipStatus = 'pending' | 'accepted';
+
+/** Public fields of another player (the view `public_profiles`). */
+export interface FriendInfo {
+  id: string;
+  username: string;
+  elo: number;
+  highestArena: number;
+}
 
 /** Result of a match from the point of view of the reporting player. */
 export type MatchOutcome = 'win' | 'loss' | 'draw';
@@ -186,6 +211,32 @@ export interface ApiActions {
     request: { packId: string };
     response: { reward: PackReward; cardUnlocked: boolean };
   };
+  /**
+   * Sends a friend request to the player with this username (ignoring case, SPEC 10, D-094).
+   * If that player has already sent the caller a request, it is accepted instead
+   * (`status: 'accepted'`). Needs a username of its own (`username_missing`).
+   * Errors: player_not_found, friend_self, already_friends, request_pending, friend_limit.
+   */
+  friend_request: {
+    request: { username: string };
+    response: { friend: FriendInfo; status: FriendshipStatus };
+  };
+  /**
+   * Answers a request the caller has received from `playerId`: accept makes both friends,
+   * decline deletes the request. Errors: player_not_found (no open request from this player).
+   */
+  friend_respond: {
+    request: { playerId: string; accept: boolean };
+    response: { playerId: string; status: FriendshipStatus | 'declined' };
+  };
+  /**
+   * Removes a friend, or withdraws a request the caller has sent (deletes the row; the other
+   * side is not notified). Errors: player_not_found (no such row).
+   */
+  friend_remove: {
+    request: { playerId: string };
+    response: { playerId: string };
+  };
 }
 
 export type ApiAction = keyof ApiActions;
@@ -204,6 +255,9 @@ export const API_ACTIONS: readonly ApiAction[] = [
   'create_match',
   'report_match',
   'open_pack',
+  'friend_request',
+  'friend_respond',
+  'friend_remove',
 ];
 
 // ---------------------------------------------------------------------------
@@ -241,6 +295,23 @@ export interface PackRow {
   match_id: string | null;
   opened: boolean;
   contents: PackReward | null;
+}
+
+/** A row of `friendships` (readable by both sides). `user_id` sent the request. */
+export interface FriendshipRow {
+  user_id: string;
+  friend_id: string;
+  status: FriendshipStatus;
+  created_at: string;
+}
+
+/** A row of the view `public_profiles` (readable by every signed-in player). */
+export interface PublicProfileRow {
+  id: string;
+  /** null until chosen during onboarding; such players are left out of lists. */
+  username: string | null;
+  elo: number;
+  highest_arena: number;
 }
 
 /** The columns of `matches` a client needs to resume its unfinished match. */

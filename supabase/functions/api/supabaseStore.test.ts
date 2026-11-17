@@ -337,3 +337,77 @@ Deno.test('a write with an unexpected result throws', async () => {
   await assert.rejects(store.levelUpCard(USER, 'archer', 1, 5, 100), /copies/);
   await assert.rejects(store.setDeck(USER, ['a', 'b', 'c', 'd']), /result of rr_set_deck/);
 });
+
+const FRIEND = '00000000-0000-4000-8000-0000000000dd';
+
+Deno.test('the friend writes call their rr_* function and map the result', async () => {
+  const { db, rpcs } = fakeDb([
+    ok([
+      {
+        friend_id: FRIEND,
+        username: 'Buddy',
+        elo: 1150,
+        highest_arena: 2,
+        status: 'pending',
+      },
+    ]),
+    ok('accepted'),
+    ok('declined'),
+    ok('accepted'),
+  ]);
+  const store = new SupabaseStore(db);
+  assert.deepEqual(await store.requestFriend(USER, 'buddy', 100), {
+    ok: true,
+    value: {
+      friend: { id: FRIEND, username: 'Buddy', elo: 1150, highestArena: 2 },
+      status: 'pending',
+    },
+  });
+  assert.deepEqual(await store.respondFriend(USER, FRIEND, true), {
+    ok: true,
+    value: { status: 'accepted' },
+  });
+  assert.deepEqual(await store.respondFriend(USER, FRIEND, false), {
+    ok: true,
+    value: { status: 'declined' },
+  });
+  assert.deepEqual(await store.removeFriend(USER, FRIEND), {
+    ok: true,
+    value: { status: 'accepted' },
+  });
+  assert.deepEqual(rpcs, [
+    { fn: 'rr_friend_request', args: { p_user: USER, p_username: 'buddy', p_max_rows: 100 } },
+    { fn: 'rr_friend_respond', args: { p_user: USER, p_from: FRIEND, p_accept: true } },
+    { fn: 'rr_friend_respond', args: { p_user: USER, p_from: FRIEND, p_accept: false } },
+    { fn: 'rr_friend_remove', args: { p_user: USER, p_other: FRIEND } },
+  ]);
+});
+
+Deno.test('the friend writes pass guard failures on and throw on odd results', async () => {
+  const { db } = fakeDb([
+    sqlError('rr:request_pending'),
+    sqlError('rr:player_not_found'),
+    sqlError('rr:friend_limit'),
+    ok([{ friend_id: FRIEND, username: null, elo: 1000, highest_arena: 1, status: 'pending' }]),
+    ok([{ friend_id: FRIEND, username: 'Buddy', elo: 1000, highest_arena: 1, status: 'blocked' }]),
+    ok('maybe'),
+    ok(['accepted']),
+  ]);
+  const store = new SupabaseStore(db);
+  assert.deepEqual(await store.requestFriend(USER, 'buddy', 100), {
+    ok: false,
+    code: 'request_pending',
+  });
+  assert.deepEqual(await store.removeFriend(USER, FRIEND), {
+    ok: false,
+    code: 'player_not_found',
+  });
+  assert.deepEqual(await store.requestFriend(USER, 'buddy', 100), {
+    ok: false,
+    code: 'friend_limit',
+  });
+  await assert.rejects(store.requestFriend(USER, 'buddy', 100), /username/);
+  await assert.rejects(store.requestFriend(USER, 'buddy', 100), /friendship status/);
+  await assert.rejects(store.respondFriend(USER, FRIEND, true), /result of rr_friend_respond/);
+  await assert.rejects(store.removeFriend(USER, FRIEND), /friendship status/);
+});

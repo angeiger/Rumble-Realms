@@ -29,3 +29,12 @@ export const HARD_CHECK_MAX = 6;
  * of an Edge Function that leaves room for a cold start and the database work.
  */
 export const VERIFY_BUDGET_MS = 250;
+
+/**
+ * Most rows of `friendships` one player may have: friends plus open requests in both
+ * directions (D-094). Only a guard against spam; a friends list is far shorter.
+ */
+export const MAX_FRIENDSHIPS = 100;
+
+/** Number of players the global leaderboard shows (D-094). */
+export const LEADERBOARD_SIZE = 100;
