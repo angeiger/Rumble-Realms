@@ -79,7 +79,10 @@ export const API_ERROR_CODES = [
   'already_friends',
   /** The caller has already sent a request to this player that is still open. */
   'request_pending',
-  /** The caller has reached MAX_FRIENDSHIPS rows (friends plus open requests both ways). */
+  /**
+   * The caller or the other player has reached MAX_FRIENDSHIPS rows (friends plus open
+   * requests both ways), so no new request between them is possible.
+   */
   'friend_limit',
 ] as const;
 

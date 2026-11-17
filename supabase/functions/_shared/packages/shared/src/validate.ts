@@ -117,5 +117,20 @@ export function parseApiCall(body: unknown): ApiCall | null {
       const packId = uuidOf(field(body, 'packId'));
       return packId === null ? null : { action, packId };
     }
+    case 'friend_request': {
+      // Any string: a name that no player has gives player_not_found.
+      const username = field(body, 'username');
+      return typeof username === 'string' ? { action, username } : null;
+    }
+    case 'friend_respond': {
+      const playerId = uuidOf(field(body, 'playerId'));
+      const accept = field(body, 'accept');
+      if (playerId === null || typeof accept !== 'boolean') return null;
+      return { action, playerId, accept };
+    }
+    case 'friend_remove': {
+      const playerId = uuidOf(field(body, 'playerId'));
+      return playerId === null ? null : { action, playerId };
+    }
   }
 }

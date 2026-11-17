@@ -97,6 +97,23 @@ Deno.test('a valid call runs the action for the authenticated account', async ()
   assert.deepEqual(await again.json(), { ok: false, error: { code: 'username_invalid' } });
 });
 
+Deno.test('the friend actions answer their expected errors with status 200', async () => {
+  const { handle, logs } = setup();
+  const other = '00000000-0000-4000-8000-0000000000bb';
+  for (const [body, code] of [
+    [{ action: 'friend_request', username: 'Somebody' }, 'username_missing'],
+    [{ action: 'friend_respond', playerId: other, accept: true }, 'player_not_found'],
+    [{ action: 'friend_remove', playerId: other }, 'player_not_found'],
+    [{ action: 'friend_remove', playerId: 'not-a-uuid' }, 'bad_request'],
+  ] as const) {
+    const res = await handle(request('POST', body));
+    assert.equal(res.status, 200, body.action);
+    assertCors(res);
+    assert.deepEqual(await res.json(), { ok: false, error: { code } });
+  }
+  assert.deepEqual(logs, []);
+});
+
 Deno.test('an exception gives 500 and a log line without the token', async () => {
   const store = createMemoryStore();
   store.addUser(USER);

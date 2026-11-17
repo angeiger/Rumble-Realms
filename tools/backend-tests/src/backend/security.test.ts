@@ -131,6 +131,7 @@ describe.skipIf(!CONFIGURED)('direct database access of clients', () => {
 
   it('cannot call the booking functions rr_* (signed in or with the public key only)', async () => {
     const p = await namedGuest();
+    const other = await namedGuest();
     const before = await profileOf(p.id);
     const calls: [string, Record<string, unknown>][] = [
       ['rr_set_username', { p_user: p.id, p_username: 'hacked_name', p_free_renames: 99 }],
@@ -171,6 +172,9 @@ describe.skipIf(!CONFIGURED)('direct database access of clients', () => {
         'rr_open_pack',
         { p_user: p.id, p_pack: p.welcomePackId, p_contents: { kind: 'gold', gold: 99_999 } },
       ],
+      ['rr_friend_request', { p_user: other.id, p_username: p.username, p_max_rows: 100 }],
+      ['rr_friend_respond', { p_user: p.id, p_from: other.id, p_accept: true }],
+      ['rr_friend_remove', { p_user: p.id, p_other: other.id }],
     ];
     for (const db of [p.db, anonClient()]) {
       for (const [fn, args] of calls) {
@@ -184,6 +188,11 @@ describe.skipIf(!CONFIGURED)('direct database access of clients', () => {
     expect((await packOf(p.welcomePackId)).opened).toBe(false);
     const matches = await admin().from('matches').select('id').eq('player_a', p.id);
     expect(matches.data).toEqual([]);
+    const friendships = await admin()
+      .from('friendships')
+      .select('user_id')
+      .or(`user_id.eq.${p.id},friend_id.eq.${p.id}`);
+    expect(friendships.data).toEqual([]);
   });
 
   it('cannot read rows of other players, only their public profile fields', async () => {

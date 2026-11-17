@@ -431,6 +431,141 @@ describe('openPack', () => {
   });
 });
 
+describe('friends', () => {
+  const C = 'user-c';
+
+  /** A "Alice", B "Bob", C "Karl"; B with Elo 1234 and arena 3. */
+  async function threePlayers(): Promise<MemoryStore> {
+    const store = await twoPlayers();
+    store.addUser(C);
+    value(await store.setUsername(B, 'Bob', 1));
+    value(await store.setUsername(C, 'Karl', 1));
+    store.patchProfile(B, { elo: 1234, highest_arena: 3 });
+    return store;
+  }
+
+  it('requestFriend: a pending row to the player of that name, ignoring case', async () => {
+    const store = await threePlayers();
+    expect(value(await store.requestFriend(A, 'bOB', 100))).toEqual({
+      friend: { id: B, username: 'Bob', elo: 1234, highestArena: 3 },
+      status: 'pending',
+    });
+    const rows = [{ user_id: A, friend_id: B, status: 'pending' }];
+    expect(await store.listFriendships(A)).toEqual(rows);
+    expect(await store.listFriendships(B)).toEqual(rows);
+    expect(await store.listFriendships(C)).toEqual([]);
+  });
+
+  it('requestFriend: checks in the order of rr_friend_request', async () => {
+    const store = await threePlayers();
+    store.addUser('nameless');
+    expect(code(await store.requestFriend(A, null as never, 100))).toBe('bad_request');
+    for (const max of [-1, 1.5, Number.NaN, '5']) {
+      expect(code(await store.requestFriend(A, 'Bob', max as never))).toBe('bad_request');
+    }
+    expect(code(await store.requestFriend('ghost', 'Bob', 100))).toBe('not_found');
+    expect(code(await store.requestFriend('nameless', 'Bob', 100))).toBe('username_missing');
+    for (const name of ['Nobody', '', 'Bo', 'Bob ', ' Bob', 'B%', '\u212Aarl']) {
+      expect(code(await store.requestFriend(A, name, 100)), name).toBe('player_not_found');
+    }
+    expect(code(await store.requestFriend(A, 'ALICE', 100))).toBe('friend_self');
+    value(await store.requestFriend(A, 'Bob', 100));
+    expect(code(await store.requestFriend(A, 'Bob', 100))).toBe('request_pending');
+    value(await store.respondFriend(B, A, true));
+    expect(code(await store.requestFriend(A, 'Bob', 100))).toBe('already_friends');
+    expect(code(await store.requestFriend(B, 'alice', 100))).toBe('already_friends');
+    expect(await store.listFriendships(A)).toEqual([
+      { user_id: A, friend_id: B, status: 'accepted' },
+    ]);
+  });
+
+  it('requestFriend: a request back accepts the open request', async () => {
+    const store = await threePlayers();
+    value(await store.requestFriend(B, 'Alice', 100));
+    expect(value(await store.requestFriend(A, 'bob', 100))).toEqual({
+      friend: { id: B, username: 'Bob', elo: 1234, highestArena: 3 },
+      status: 'accepted',
+    });
+    // Still one row, in the direction of the first request.
+    expect(await store.listFriendships(A)).toEqual([
+      { user_id: B, friend_id: A, status: 'accepted' },
+    ]);
+  });
+
+  it('requestFriend: the limit counts all rows of both players', async () => {
+    const store = await threePlayers();
+    value(await store.requestFriend(A, 'Bob', 100)); // A: 1 row, B: 1 row
+    expect(code(await store.requestFriend(A, 'Karl', 1))).toBe('friend_limit'); // A is full
+    expect(code(await store.requestFriend(C, 'Alice', 1))).toBe('friend_limit'); // A is full
+    expect(code(await store.requestFriend(C, 'Bob', 1))).toBe('friend_limit'); // B is full
+    expect(value(await store.requestFriend(C, 'Bob', 2)).status).toBe('pending');
+    // An accepted friendship counts as well.
+    value(await store.respondFriend(B, A, true));
+    expect(code(await store.requestFriend(A, 'Karl', 1))).toBe('friend_limit');
+    // Answering an open request adds no row, so the limit does not apply.
+    expect(value(await store.requestFriend(B, 'Karl', 0)).status).toBe('accepted');
+    expect(code(await store.requestFriend(A, 'Karl', 0))).toBe('friend_limit');
+    expect(await store.listFriendships(C)).toEqual([
+      { user_id: C, friend_id: B, status: 'accepted' },
+    ]);
+  });
+
+  it('respondFriend: only the receiver answers an open request', async () => {
+    const store = await threePlayers();
+    value(await store.requestFriend(A, 'Bob', 100));
+    value(await store.requestFriend(C, 'Bob', 100));
+    expect(code(await store.respondFriend(B, 42 as never, true))).toBe('bad_request');
+    expect(code(await store.respondFriend(B, A, 'yes' as never))).toBe('bad_request');
+    expect(code(await store.respondFriend('ghost', A, true))).toBe('not_found');
+    // The sender cannot accept his own request; a stranger has none.
+    expect(code(await store.respondFriend(A, B, true))).toBe('player_not_found');
+    expect(code(await store.respondFriend(C, A, true))).toBe('player_not_found');
+    expect(code(await store.respondFriend(B, B, true))).toBe('player_not_found');
+
+    expect(value(await store.respondFriend(B, A, true))).toEqual({ status: 'accepted' });
+    expect(code(await store.respondFriend(B, A, true))).toBe('player_not_found');
+    expect(code(await store.respondFriend(B, A, false))).toBe('player_not_found');
+
+    expect(value(await store.respondFriend(B, C, false))).toEqual({ status: 'declined' });
+    expect(await store.listFriendships(C)).toEqual([]);
+    // After a decline a new request is possible.
+    expect(value(await store.requestFriend(C, 'Bob', 100)).status).toBe('pending');
+  });
+
+  it('removeFriend: deletes the row in either direction and state', async () => {
+    const store = await threePlayers();
+    value(await store.requestFriend(A, 'Bob', 100));
+    value(await store.requestFriend(C, 'Alice', 100));
+    expect(code(await store.removeFriend(A, null as never))).toBe('bad_request');
+    expect(code(await store.removeFriend('ghost', B))).toBe('not_found');
+    expect(code(await store.removeFriend(B, C))).toBe('player_not_found');
+    expect(code(await store.removeFriend(A, A))).toBe('player_not_found');
+
+    // Withdraw an own request, drop a received one.
+    expect(value(await store.removeFriend(A, B))).toEqual({ status: 'pending' });
+    expect(value(await store.removeFriend(A, C))).toEqual({ status: 'pending' });
+    expect(await store.listFriendships(A)).toEqual([]);
+
+    // Remove a friend from the side that did not ask.
+    value(await store.requestFriend(A, 'Bob', 100));
+    value(await store.respondFriend(B, A, true));
+    expect(value(await store.removeFriend(B, A))).toEqual({ status: 'accepted' });
+    expect(code(await store.removeFriend(A, B))).toBe('player_not_found');
+    expect(await store.listFriendships(B)).toEqual([]);
+  });
+
+  it('changes nothing on an error', async () => {
+    const store = await threePlayers();
+    value(await store.requestFriend(A, 'Bob', 100));
+    const before = store.snapshot();
+    code(await store.requestFriend(A, 'Bob', 100));
+    code(await store.requestFriend(A, 'Karl', 1));
+    code(await store.respondFriend(A, B, true));
+    code(await store.removeFriend(C, A));
+    expect(store.snapshot()).toEqual(before);
+  });
+});
+
 describe('ids', () => {
   it('are UUIDs that parseApiCall accepts, and never repeat', async () => {
     const store = await twoPlayers();
@@ -563,8 +698,11 @@ describe('snapshot', () => {
     const packId = (await store.listPacks(A))[0]!.id;
     value(await store.openPack(A, packId, { kind: 'cards', card: 'musketeer', copies: 2 }));
     store.patchCard(B, 'bat', { level: 3, unlocked_upgrades: 1 });
+    value(await store.setUsername(B, 'Bob', 1));
+    value(await store.requestFriend(B, 'Alice', 100));
 
     const snap = store.snapshot();
+    expect(snap.friendships).toEqual([{ user_id: B, friend_id: A, status: 'pending' }]);
     const json = JSON.parse(JSON.stringify(snap)) as unknown;
     expect(json).toEqual(snap);
     expect(snap.format).toBe(MEMORY_STORE_FORMAT);
@@ -576,6 +714,7 @@ describe('snapshot', () => {
       expect(await restored.getCards(user)).toEqual(await store.getCards(user));
       expect(await restored.listPacks(user)).toEqual(await store.listPacks(user));
       expect(await restored.getPendingMatch(user)).toEqual(await store.getPendingMatch(user));
+      expect(await restored.listFriendships(user)).toEqual(await store.listFriendships(user));
     }
   });
 });
@@ -650,5 +789,32 @@ describe('loadMemoryStoreData', () => {
     data.cards.push(cardRow(B, 'archer'));
     data.decks.push({ user_id: B, cards: ['archer', 'archer', 'bat', 'tnt'] });
     expect(loadMemoryStoreData(data).decks).toEqual([{ user_id: A, cards: [...STARTER_DECK] }]);
+  });
+
+  it('keeps one valid friendship row per pair; old snapshots have none', () => {
+    const data = emptyMemoryStoreData();
+    starter(data, A, 'Alice');
+    starter(data, B, 'Bob');
+    starter(data, 'c', 'Carl');
+    const rows: unknown[] = [
+      { user_id: A, friend_id: B, status: 'pending' },
+      { user_id: B, friend_id: A, status: 'accepted' }, // same pair
+      { user_id: A, friend_id: A, status: 'accepted' }, // self
+      { user_id: A, friend_id: 'ghost', status: 'accepted' }, // unknown player
+      { user_id: 'c', friend_id: A, status: 'declined' }, // unknown state
+      { user_id: 'c', friend_id: B, status: 'accepted', created_at: 'x' },
+      null,
+    ];
+    const out = loadMemoryStoreData({ ...JSON.parse(JSON.stringify(data)), friendships: rows });
+    expect(out.friendships).toEqual([
+      { user_id: A, friend_id: B, status: 'pending' },
+      { user_id: 'c', friend_id: B, status: 'accepted' },
+    ]);
+
+    const old: Record<string, unknown> = { ...JSON.parse(JSON.stringify(data)) };
+    delete old.friendships;
+    const loaded = loadMemoryStoreData(old);
+    expect(loaded.friendships).toEqual([]);
+    expect(loaded.profiles).toHaveLength(3);
   });
 });
