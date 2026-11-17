@@ -105,7 +105,7 @@ describe('TitleScreen', () => {
 });
 
 describe('TabBar', () => {
-  it('has the three tabs and marks the current one', () => {
+  it('has the four tabs and marks the current one', () => {
     const html = renderToString(<TabBar tab="deck" onSelect={noop} />);
     expect(html).toContain('data-testid="tab-battle"');
     expect(html).toContain('data-testid="tab-deck"');
@@ -126,7 +126,14 @@ describe('TabBar', () => {
     expect(html.indexOf('data-testid="tab-battle"')).toBeLessThan(
       html.indexOf('data-testid="tab-profile"'),
     );
-    expect(TAB_ORDER).toEqual(['deck', 'battle', 'profile']);
+    expect(html.indexOf('data-testid="tab-battle"')).toBeLessThan(
+      html.indexOf('data-testid="tab-friends"'),
+    );
+    expect(html.indexOf('data-testid="tab-friends"')).toBeLessThan(
+      html.indexOf('data-testid="tab-profile"'),
+    );
+    expect(html).toContain('Freunde');
+    expect(TAB_ORDER).toEqual(['deck', 'battle', 'friends', 'profile']);
   });
 });
 

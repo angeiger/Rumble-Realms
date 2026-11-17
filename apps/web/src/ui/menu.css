@@ -697,3 +697,158 @@
     animation: none;
   }
 }
+
+/* Friends tab: same look as the profile tab; add field, lists, leaderboard. */
+.friends-screen {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px calc(14px + env(safe-area-inset-right)) 16px calc(14px + env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  background:
+    radial-gradient(circle at 50% 0%, var(--team-blue) 0%, transparent 60%),
+    linear-gradient(180deg, var(--team-blue-dark) 0%, #122a6b 100%);
+}
+
+.friends-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.friends-head .profile-screen__title {
+  margin: 0;
+}
+
+.friends-note {
+  margin: 0;
+  font-weight: 800;
+  opacity: 0.9;
+}
+
+.friends-error {
+  margin: 0;
+  padding: 8px 12px;
+  border: 3px solid var(--outline);
+  border-radius: 12px;
+  background: rgb(9 13 36 / 0.6);
+}
+
+.friend-add {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.friend-add__input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.friend-list,
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.friend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.friend-row__who {
+  flex: 1 1 120px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.friend-row__name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  text-overflow: ellipsis;
+}
+
+.friend-row__meta {
+  font-size: 0.85rem;
+  font-weight: 800;
+  opacity: 0.8;
+}
+
+.friend-row__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.friend-confirm {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.friend-confirm p {
+  margin: 0;
+  font-weight: 800;
+}
+
+.board__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgb(9 13 36 / 0.35);
+}
+
+.board__row--me {
+  background: var(--gold);
+  color: var(--outline);
+  box-shadow: 0 0 0 3px var(--outline);
+}
+
+.board__rank {
+  flex: none;
+  min-width: 2.2em;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.board__name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board__elo {
+  flex: none;
+  font-family: var(--font-display);
+}
+
+.board__mine {
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: var(--outline);
+  font-family: var(--font-display);
+  text-align: center;
+}

@@ -16,7 +16,7 @@ function upgradesText(count: number): string {
   return count === 1 ? t('botLevel.upgradesOne') : t('botLevel.upgradesMany', { count });
 }
 
-/** Three buttons for the bot level and a line with the card level of the chosen one (D-073). */
+/** One button per bot level and a line with the card level of the chosen one (D-073). */
 export function BotLevelPicker({
   value,
   onChange,
