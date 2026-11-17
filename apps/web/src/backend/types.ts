@@ -38,6 +38,33 @@ export interface PlayerState {
   pendingMatch: MatchTicket | null;
 }
 
+/** Another player as the lists show them (public fields only). */
+export interface PublicPlayer {
+  id: string;
+  username: string;
+  elo: number;
+  highestArena: number;
+}
+
+/** The caller's friendship rows resolved to players. */
+export interface FriendsData {
+  friends: PublicPlayer[];
+  /** Requests the caller has received and not answered. */
+  incoming: PublicPlayer[];
+  /** Requests the caller has sent and that are still open. */
+  outgoing: PublicPlayer[];
+}
+
+/** Read side of friends and leaderboards (SPEC 10, D-094). Writes go through `Backend.call`. */
+export interface SocialBackend {
+  /** Friendship rows (RLS: own rows only) plus the public profiles of the other players. */
+  loadFriends(): Promise<FriendsData>;
+  /** The best `limit` players with a username by Elo (ties by id). */
+  loadTop(limit: number): Promise<PublicPlayer[]>;
+  /** Number of players with a username and more Elo than `elo`. */
+  countAbove(elo: number): Promise<number>;
+}
+
 export interface Backend {
   readonly mode: 'supabase' | 'local';
   readonly authMethods: { guest: boolean; google: boolean; email: boolean };
@@ -55,6 +82,8 @@ export interface Backend {
   signOut(): Promise<void>;
   loadPlayer(): Promise<PlayerState>;
   isUsernameFree(name: string): Promise<boolean>;
+  /** Friends and leaderboards; null in local mode (no server, D-085). */
+  readonly social: SocialBackend | null;
   call<A extends ApiAction>(
     action: A,
     request: ApiRequestOf<A>,

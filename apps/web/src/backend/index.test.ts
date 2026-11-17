@@ -52,9 +52,9 @@ describe('readConfig', () => {
 
   it('treats an invalid server address like a missing one', () => {
     for (const bad of ['not a url', 'x.supabase.co', 'ftp://x.supabase.co', 'https://']) {
-      expect(
-        readConfig({ VITE_SUPABASE_URL: bad, VITE_SUPABASE_PUBLISHABLE_KEY: 'k' }),
-      ).toEqual({ supabase: null });
+      expect(readConfig({ VITE_SUPABASE_URL: bad, VITE_SUPABASE_PUBLISHABLE_KEY: 'k' })).toEqual({
+        supabase: null,
+      });
     }
   });
 });

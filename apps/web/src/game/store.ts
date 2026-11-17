@@ -9,7 +9,7 @@ import type { BattleSpeed, GameSession, SessionSnapshot } from './types.ts';
 
 export type Screen = 'menu' | 'battle';
 /** Tab of the menu screens (outside the battle). */
-export type Tab = 'deck' | 'battle' | 'profile';
+export type Tab = 'deck' | 'battle' | 'friends' | 'profile';
 
 export type StartError = ApiErrorCode | 'unavailable';
 
