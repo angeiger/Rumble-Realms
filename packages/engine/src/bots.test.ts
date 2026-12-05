@@ -8,9 +8,11 @@ import {
   BOT_PICK_INDEX_MAX,
   BOT_PICK_STREAM_BASE,
   botPickRng,
+  botProfileConfig,
   chooseBotPick,
   clash,
   cloneMatchState,
+  ESTIMATE_SCALE,
   estimateShares,
   futureCopies,
   killMs,
@@ -22,25 +24,45 @@ import {
   STREAM_BOT,
   type UnitGroup,
 } from './bots.ts';
-import { BOT_LEVELS, BOT_PROFILES, MEDIUM_HEURISTIC, type BotLevelId } from './data/bots.ts';
+import {
+  BOT_LEVELS,
+  BOT_PROFILES,
+  botUpgradeMask,
+  MEDIUM_HEURISTIC,
+  type BotLevelId,
+} from './data/bots.ts';
 import { BPS, DECK_SIZE, OFFER_SIZE } from './data/balance.ts';
 import { CARDS } from './data/cards.ts';
+import { upgradesForLevel } from './data/progression.ts';
+import { ALL_UPGRADES_MASK } from './data/upgrades.ts';
 import { hashState } from './hash.ts';
 import { applyPick, createMatch, endRound, getOffer, startBattle } from './match.ts';
 import { playMatch } from './play.ts';
-import { nextU32, seedRng } from './rng.ts';
+import { idiv } from './math.ts';
+import { nextInt, nextU32, seedRng } from './rng.ts';
 import type { CardId, MatchState, OfferSlot, PlayerIndex, Winner } from './types.ts';
 import { ENGINE_VERSION } from './version.ts';
 
-const LEVELS: BotLevelId[] = ['easy', 'medium', 'hard'];
+const LEVELS: BotLevelId[] = ['easy', 'medium', 'hard', 'master'];
 
-/** Bot decisions pinned for ENGINE_VERSION 4 (see "keeps the bot decisions ..."). */
+/** Levels that simulate (Monte Carlo): few calls per test, they are slow. */
+const simulates = (level: BotLevelId): boolean => BOT_LEVELS[level].simulations > 0;
+
+/**
+ * Bot decisions pinned since ENGINE_VERSION 4 (see "keeps the bot decisions ..."). Version 5
+ * added the master level (D-095); easy, medium and hard decide exactly as in version 4.
+ */
 const PINNED_PICKS: number[] = [
   2, 2, 0, 1, 2, 1, 2, 0, 2, 0, 2, 0, 0, 0, 2, 2, 1, 0, 1, 2, 1, 1, 1, 1, 0, 2, 0,
 ];
 const PINNED_WINNER: Winner = 0;
 /** Hard decisions in `lateState(21)`, `lateState(22)` and `lateState(23)`. */
 const PINNED_HARD: number[] = [1, 0, 2];
+/**
+ * Master decisions (since ENGINE_VERSION 5): in `lateState(21..23)` (round 3) and in round 1
+ * of `matchFor(BOT_PROFILES[0].deck, 21..23)`, two entries of its simulation schedule.
+ */
+const PINNED_MASTER: number[] = [1, 0, 0, 0, 2, 0];
 
 function matchFor(deck: (typeof BOT_PROFILES)[number]['deck'], seed = 7): MatchState {
   return createMatch({
@@ -100,7 +122,42 @@ describe('bot data', () => {
     expect(BOT_LEVELS.easy).toMatchObject({ elo: 800, cardLevel: 1, simulations: 0 });
     expect(BOT_LEVELS.medium).toMatchObject({ elo: 1000, cardLevel: 2, maxArena: 2 });
     expect(BOT_LEVELS.hard).toMatchObject({ elo: 1250, cardLevel: 3, maxArena: 3 });
-    expect(BOT_LEVELS.hard.simulations).toBeGreaterThanOrEqual(1);
+    expect(BOT_LEVELS.medium.simulations).toBe(0);
+    expect(BOT_LEVELS.hard.simulations).toBe(6);
+  });
+
+  it('has the master level of D-095: level 4, all upgrades, arena 5, more simulations', () => {
+    expect(BOT_LEVELS.master).toMatchObject({
+      elo: 1500,
+      cardLevel: 4,
+      allUpgrades: true,
+      maxArena: 5,
+    });
+    expect(BOT_LEVELS.master.estimateWeight).toBeGreaterThan(0);
+    expect(BOT_LEVELS.master.simulations).toBeGreaterThan(BOT_LEVELS.hard.simulations);
+  });
+
+  it('gives the bots the upgrades of their card level, master all three (D-073, D-095)', () => {
+    expect(LEVELS.map(botUpgradeMask)).toEqual([0b000, 0b001, 0b011, ALL_UPGRADES_MASK]);
+    for (const level of LEVELS) {
+      const data = BOT_LEVELS[level];
+      if (!data.allUpgrades) expect(botUpgradeMask(level)).toBe(upgradesForLevel(data.cardLevel));
+    }
+    // Level 4 alone would not unlock upgrade 3 (SPEC 7.3): the data field does.
+    expect(upgradesForLevel(BOT_LEVELS.master.cardLevel)).not.toBe(ALL_UPGRADES_MASK);
+  });
+
+  it('sets every bot profile up with the card level and upgrades of its level', () => {
+    for (const p of BOT_PROFILES) {
+      const cfg = botProfileConfig(p);
+      expect(cfg.deck).toEqual(p.deck);
+      expect(cfg.deck).not.toBe(p.deck);
+      const level = BOT_LEVELS[p.level].cardLevel;
+      expect(cfg.levels).toEqual(Object.fromEntries(p.deck.map((c) => [c, level])));
+      const mask = botUpgradeMask(p.level);
+      expect(cfg.upgrades).toEqual(Object.fromEntries(p.deck.map((c) => [c, mask])));
+      expect(() => createMatch({ seed: 1, players: [cfg, cfg] })).not.toThrow();
+    }
   });
 
   it('has at least three profiles per level with unique ids and names', () => {
@@ -127,13 +184,28 @@ describe('bot data', () => {
       for (const card of p.deck) expect(CARDS[card].arena).toBe(1);
     }
   });
+
+  it('gives every master deck a card beyond arena 3 and a unit that hits the air', () => {
+    const master = BOT_PROFILES.filter((b) => b.level === 'master');
+    expect(master.length).toBeGreaterThanOrEqual(3);
+    for (const p of master) {
+      expect(
+        p.deck.some((card) => CARDS[card].arena > 3),
+        p.id,
+      ).toBe(true);
+      expect(
+        p.deck.some((card) => CARDS[card].targets.air),
+        p.id,
+      ).toBe(true);
+    }
+  });
 });
 
 describe('chooseBotPick (all levels)', () => {
   it.each(LEVELS)('%s always returns a valid slot', (level) => {
     const state = matchFor(BOT_PROFILES[0]!.deck);
     const rng = seedRng(1, STREAM_BOT);
-    const calls = level === 'hard' ? 5 : 200;
+    const calls = simulates(level) ? 5 : 200;
     for (let i = 0; i < calls; i++) {
       const slot = chooseBotPick(state, level, rng);
       expect(Number.isInteger(slot)).toBe(true);
@@ -146,7 +218,7 @@ describe('chooseBotPick (all levels)', () => {
     const state = lateState();
     const a = seedRng(99, STREAM_BOT);
     const b = seedRng(99, STREAM_BOT);
-    const n = level === 'hard' ? 3 : 50;
+    const n = simulates(level) ? 3 : 50;
     const picksA = Array.from({ length: n }, () => chooseBotPick(state, level, a));
     const picksB = Array.from({ length: n }, () => chooseBotPick(state, level, b));
     expect(picksA).toEqual(picksB);
@@ -264,7 +336,7 @@ describe('botPickRng (one stream per bot decision)', () => {
    * stream changed: raise ENGINE_VERSION (D-006) and update the expected picks here.
    */
   it('keeps the bot decisions of engine version 4 (medium against easy)', () => {
-    expect(ENGINE_VERSION).toBe(4);
+    expect(ENGINE_VERSION).toBe(5);
     const deck: CardId[] = ['knight', 'bat', 'archer', 'pyromancer'];
     const who: BotLevelId[] = ['medium', 'easy'];
     const end = playMatch(
@@ -287,6 +359,17 @@ describe('botPickRng (one stream per bot decision)', () => {
       return chooseBotPick(state, 'hard', botPickRng(state.config.seed, state.picks.length));
     });
     expect(picks).toEqual(PINNED_HARD);
+  });
+
+  it('keeps the bot decisions of engine version 5 (master)', () => {
+    const states = [21, 22, 23].flatMap((seed) => [
+      lateState(seed),
+      matchFor(BOT_PROFILES[0]!.deck, seed),
+    ]);
+    const picks = states.map((state) =>
+      chooseBotPick(state, 'master', botPickRng(state.config.seed, state.picks.length)),
+    );
+    expect(picks).toEqual(PINNED_MASTER);
   });
 });
 
@@ -667,11 +750,42 @@ describe('hard (Monte Carlo)', () => {
     expect(hashState(state)).toBe(before);
   });
 
-  it('hard counts the medium estimate with a weight from the bot data', () => {
+  it('hard and master count the medium estimate with a weight from the bot data', () => {
     expect(BOT_LEVELS.hard.estimateWeight).toBeGreaterThan(0);
+    expect(BOT_LEVELS.master.estimateWeight).toBeGreaterThan(0);
     expect(BOT_LEVELS.easy.estimateWeight).toBe(0);
     expect(BOT_LEVELS.medium.estimateWeight).toBe(0);
   });
+
+  it.each([
+    ['hard', 1],
+    ['master', 1],
+    ['master', 3],
+  ] as const)(
+    '%s in round %i runs its simulations per slot and adds the weighted estimate',
+    (level, round) => {
+      const state = round === 1 ? matchFor(BOT_PROFILES[0]!.deck) : lateState();
+      expect(state.round).toBe(round);
+      const offer = getOffer(state);
+      const { simulations: n, estimateWeight: weight } = BOT_LEVELS[level];
+      // Expected decision, computed by hand from the exported parts.
+      const rng = seedRng(4242, STREAM_BOT);
+      const seeds = Array.from({ length: n }, () => nextU32(rng));
+      const shares = estimateShares(state, offer);
+      const scores = offer.slots.map((_, slot) => {
+        const sum = seeds.reduce((acc, seed) => acc + rollout(state, slot, seed), 0);
+        return sum + idiv(n * weight * shares[slot]!, ESTIMATE_SCALE);
+      });
+      const best = Math.max(...scores);
+      const ties = scores.flatMap((score, slot) => (score === best ? [slot] : []));
+      const expected = ties[nextInt(rng, ties.length)];
+
+      const real = seedRng(4242, STREAM_BOT);
+      expect(chooseBotPick(state, level, real)).toBe(expected);
+      // Exactly n seeds and one tie-break were drawn from the bot stream.
+      expect(real).toEqual(rng);
+    },
+  );
 
   it('returns a valid slot in a late round with large armies', () => {
     const state = lateState(5);
@@ -724,6 +838,28 @@ function winShare(
   return score / (2 * matches);
 }
 
+/**
+ * Win share of `strong` against `weak`, each with its own profiles, card level and upgrades:
+ * every pairing of profiles on both sides in turn (see `pnpm sim bots` for longer runs).
+ */
+function profileShare(strong: BotLevelId, weak: BotLevelId, matches: number): number {
+  const a = BOT_PROFILES.filter((p) => p.level === strong);
+  const b = BOT_PROFILES.filter((p) => p.level === weak);
+  let score = 0;
+  for (let i = 0; i < matches; i++) {
+    const strongSide: PlayerIndex = Math.floor(i / (a.length * b.length)) % 2 === 0 ? 0 : 1;
+    const own = botProfileConfig(a[i % a.length]!);
+    const other = botProfileConfig(b[Math.floor(i / a.length) % b.length]!);
+    const who: BotLevelId[] = strongSide === 0 ? [strong, weak] : [weak, strong];
+    const end = playMatch(
+      { seed: 700 + i, players: strongSide === 0 ? [own, other] : [other, own] },
+      (s) => chooseBotPick(s, who[getOffer(s).player]!, botPickRng(s.config.seed, s.picks.length)),
+    );
+    score += end.winner === 'draw' ? 1 : end.winner === strongSide ? 2 : 0;
+  }
+  return score / (2 * matches);
+}
+
 describe.skipIf(process.env['BOT_STRENGTH'] === undefined)('bot strength (slow)', () => {
   const testDeck: CardId[] = ['necromancer', 'skeleton', 'bat', 'berserker'];
   /** Test deck, start deck and decks of shooters, tanks, rushers and flyers. */
@@ -760,4 +896,8 @@ describe.skipIf(process.env['BOT_STRENGTH'] === undefined)('bot strength (slow)'
     expect(mean, `shares ${shares.join(' ')}`).toBeGreaterThan(0.6);
     for (const share of shares) expect(share).toBeGreaterThan(0.55);
   }, 900_000);
+
+  it('master beats hard with their own profiles, levels and upgrades (36 matches)', () => {
+    expect(profileShare('master', 'hard', 36)).toBeGreaterThan(0.65);
+  }, 1_800_000);
 });

@@ -1,26 +1,35 @@
 /**
  * Bot data (SPEC 8.1): levels and ready-made profiles with fixed decks.
- * Easy picks at random, medium by a battle estimate from the card data, hard by Monte Carlo
- * simulation together with that estimate (bots.ts). The master level follows later.
+ * Easy picks at random, medium by a battle estimate from the card data, hard and master by
+ * Monte Carlo simulation together with that estimate (bots.ts); master simulates more often
+ * and plays level 4 cards with all three upgrades (D-095).
  */
 import type { CardId } from './cards.ts';
+import { upgradesForLevel } from './progression.ts';
+import { ALL_UPGRADES_MASK } from './upgrades.ts';
 
-export type BotLevelId = 'easy' | 'medium' | 'hard';
+export type BotLevelId = 'easy' | 'medium' | 'hard' | 'master';
 
 export interface BotLevel {
   /** Elo the bot counts as (SPEC 8.1). */
   elo: number;
   /** Level of all cards of the bot. */
   cardLevel: number;
+  /**
+   * Upgrades of the bot's cards: false = those its card level unlocks (SPEC 7.3, D-073),
+   * true = all three regardless of the card level (master, D-095). See `botUpgradeMask`.
+   */
+  allUpgrades: boolean;
   /** Highest arena whose cards the decks of this level may use. */
   maxArena: number;
   /**
-   * Monte Carlo runs per offer slot (hard bot): each one plays the rest of the round with
-   * random picks and simulates the battle. 0 = the level does not simulate.
+   * Monte Carlo runs per offer slot (hard and master): each one plays the rest of the round
+   * with random picks and simulates the battle. 0 = the level does not simulate. A run costs
+   * more the bigger the armies are; late rounds are the worst case (D-079, D-095).
    */
   simulations: number;
   /**
-   * Hard bot: points the medium bot's battle estimate adds to the result of every simulation
+   * Hard and master: points the medium bot's battle estimate adds to the result of every simulation
    * for an estimated lead as large as the hit points of both armies together (a simulation
    * scores between -1000 and 3000). The simulations only see the current round, the estimate
    * rates the mix of the army for the rounds to come (D-079). 0 = simulations only.
@@ -131,10 +140,47 @@ export const MEDIUM_HEURISTIC: MediumHeuristic = {
 };
 
 export const BOT_LEVELS: Record<BotLevelId, BotLevel> = {
-  easy: { elo: 800, cardLevel: 1, maxArena: 1, simulations: 0, estimateWeight: 0 },
-  medium: { elo: 1000, cardLevel: 2, maxArena: 2, simulations: 0, estimateWeight: 0 },
-  hard: { elo: 1250, cardLevel: 3, maxArena: 3, simulations: 6, estimateWeight: 15000 },
+  easy: {
+    elo: 800,
+    cardLevel: 1,
+    allUpgrades: false,
+    maxArena: 1,
+    simulations: 0,
+    estimateWeight: 0,
+  },
+  medium: {
+    elo: 1000,
+    cardLevel: 2,
+    allUpgrades: false,
+    maxArena: 2,
+    simulations: 0,
+    estimateWeight: 0,
+  },
+  hard: {
+    elo: 1250,
+    cardLevel: 3,
+    allUpgrades: false,
+    maxArena: 3,
+    simulations: 6,
+    estimateWeight: 15000,
+  },
+  // More simulations than hard, as many as keep a late-round decision below about 0.8 s in
+  // the VM (D-095: up to about 30 ms per run, 3 slots x 8 runs).
+  master: {
+    elo: 1500,
+    cardLevel: 4,
+    allUpgrades: true,
+    maxArena: 5,
+    simulations: 8,
+    estimateWeight: 15000,
+  },
 };
+
+/** Upgrade mask (bit i = upgrade i) of every card of a bot of `level` (D-073, D-095). */
+export function botUpgradeMask(level: BotLevelId): number {
+  const data = BOT_LEVELS[level];
+  return data.allUpgrades ? ALL_UPGRADES_MASK : upgradesForLevel(data.cardLevel);
+}
 
 export const BOT_PROFILES: BotProfile[] = [
   {
@@ -193,5 +239,24 @@ export const BOT_PROFILES: BotProfile[] = [
     name: 'General Grummelbart',
     level: 'hard',
     deck: ['golem', 'necromancer', 'archer', 'assassin'],
+  },
+  // Master: cards up to arena 5, level 4, all upgrades (D-095).
+  {
+    id: 'drachenmutter-glutschuppe',
+    name: 'Drachenmutter Glutschuppe',
+    level: 'master',
+    deck: ['whelp', 'pyromancer', 'golem', 'healer'],
+  },
+  {
+    id: 'vaeterchen-frostbeule',
+    name: 'Väterchen Frostbeule',
+    level: 'master',
+    deck: ['frost_shaman', 'golem', 'musketeer', 'healer'],
+  },
+  {
+    id: 'fuerst-finsterzahn',
+    name: 'Fürst Finsterzahn',
+    level: 'master',
+    deck: ['necromancer', 'skeleton', 'assassin', 'whelp'],
   },
 ];
