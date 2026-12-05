@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_IDS } from '../../engine/src/index.ts';
+import { BOT_LEVELS, CARD_IDS } from '../../engine/src/index.ts';
 import { MAX_REPORTED_PICKS } from './data/server.ts';
 import type { ApiAction, ApiCall } from './protocol.ts';
 import { API_ACTIONS } from './protocol.ts';
@@ -152,7 +152,9 @@ describe('parseApiCall: per action', () => {
   });
 
   it('create_match: a bot level, an engine version >= 1 and an optional pending mode', () => {
-    for (const botLevel of ['easy', 'medium', 'hard']) {
+    // Every level of the engine's bot data, master included (D-095), and nothing else.
+    expect(Object.keys(BOT_LEVELS).sort()).toEqual(['easy', 'hard', 'master', 'medium']);
+    for (const botLevel of Object.keys(BOT_LEVELS)) {
       expect(parseApiCall({ action: 'create_match', botLevel, engineVersion: 1 })).toEqual({
         action: 'create_match',
         botLevel,
@@ -165,7 +167,7 @@ describe('parseApiCall: per action', () => {
       ).toEqual({ action: 'create_match', botLevel: 'easy', engineVersion: 4, pending });
     }
     const base = { action: 'create_match', botLevel: 'easy', engineVersion: 4 };
-    for (const botLevel of ['master', 'Easy', 'toString', '', 1, null]) {
+    for (const botLevel of ['legend', 'Master', 'Easy', 'toString', '', 1, null]) {
       expect(parseApiCall({ ...base, botLevel })).toBeNull();
     }
     for (const engineVersion of [0, -1, 1.5, '4', null, 2 ** 53]) {

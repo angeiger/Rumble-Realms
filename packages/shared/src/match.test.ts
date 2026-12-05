@@ -4,6 +4,7 @@ import {
   BOT_LEVELS,
   BOT_PROFILES,
   botPickRng,
+  botUpgradeMask,
   chooseBotPick,
   cloneMatchState,
   createMatch,
@@ -18,7 +19,6 @@ import {
   seedRng,
   simulateToEnd,
   startBattle,
-  upgradesForLevel,
 } from '../../engine/src/index.ts';
 import type { BotLevelId, MatchState, PlayerConfig } from '../../engine/src/index.ts';
 import { HARD_CHECK_MAX, MAX_REPORTED_PICKS, VERIFY_BUDGET_MS } from './data/server.ts';
@@ -40,7 +40,9 @@ import {
 } from './match.ts';
 import type { MatchTicket } from './protocol.ts';
 
-const LEVELS: BotLevelId[] = ['easy', 'medium', 'hard'];
+const LEVELS: BotLevelId[] = ['easy', 'medium', 'hard', 'master'];
+/** A level the engine does not know (the database allows only the four above). */
+const UNKNOWN_LEVEL = 'legend' as BotLevelId;
 
 const HUMAN_PLAYER: PlayerConfig = {
   deck: ['archer', 'knight', 'skeleton', 'healer'],
@@ -151,13 +153,23 @@ describe('bot profiles and match setup', () => {
       expect(cfg.deck).not.toBe(p.deck);
       for (const card of p.deck) {
         expect(cfg.levels[card]).toBe(level);
-        expect(cfg.upgrades?.[card]).toBe(upgradesForLevel(level));
+        expect(cfg.upgrades?.[card]).toBe(botUpgradeMask(p.level));
       }
       expect(Object.keys(cfg.levels)).toHaveLength(p.deck.length);
     }
     expect(botPlayerConfig(botProfileOf(profileFor('hard'))!).upgrades).toEqual(
       Object.fromEntries(botProfileOf(profileFor('hard'))!.deck.map((c) => [c, 0b011])),
     );
+  });
+
+  it('gives the master bot level 4 and all three upgrades on every card (D-095)', () => {
+    for (let n = 0; n < 3; n++) {
+      const profile = botProfileOf(profileFor('master', n))!;
+      const cfg = botPlayerConfig(profile);
+      expect(cfg.levels).toEqual(Object.fromEntries(profile.deck.map((c) => [c, 4])));
+      expect(cfg.upgrades).toEqual(Object.fromEntries(profile.deck.map((c) => [c, 0b111])));
+      expect(() => createMatch({ seed: 1, players: [HUMAN_PLAYER, cfg] })).not.toThrow();
+    }
   });
 
   it('picks a profile of the requested level with the given random numbers', () => {
@@ -174,7 +186,7 @@ describe('bot profiles and match setup', () => {
     expect(() => pickBotProfile('easy', (n) => n)).toThrow();
     expect(() => pickBotProfile('easy', () => -1)).toThrow();
     expect(() => pickBotProfile('easy', () => 0.5)).toThrow();
-    expect(() => pickBotProfile('master' as BotLevelId, () => 0)).toThrow();
+    expect(() => pickBotProfile(UNKNOWN_LEVEL, () => 0)).toThrow();
   });
 
   it('builds the match config of a ticket: human first, bot second', () => {
@@ -191,7 +203,11 @@ describe('bot profiles and match setup', () => {
   it('gives no match config for an unknown profile or a profile of another level', () => {
     expect(matchConfigOf({ ...ticketFor('easy', 1), botProfile: 'nobody' })).toBeNull();
     expect(matchConfigOf({ ...ticketFor('easy', 1), botProfile: profileFor('hard') })).toBeNull();
-    expect(matchConfigOf({ ...ticketFor('easy', 1), botLevel: 'master' as BotLevelId })).toBeNull();
+    expect(matchConfigOf({ ...ticketFor('easy', 1), botLevel: UNKNOWN_LEVEL })).toBeNull();
+    expect(matchConfigOf({ ...ticketFor('easy', 1), botLevel: 'master' })).toBeNull();
+    expect(matchConfigOf(ticketFor('master', 1))?.players[1]).toEqual(
+      botPlayerConfig(botProfileOf(profileFor('master', 1))!),
+    );
   });
 
   it('turns the winner into the outcome of the human', () => {
@@ -388,10 +404,10 @@ describe('serverCheckPolicy', () => {
     expect(draws).toBe(0);
   });
 
-  it('samples the hard bot (and unknown levels) after the replay', () => {
+  it('samples the hard and master bots (and unknown levels) after the replay', () => {
     const randInt = (n: number): number => n - 1;
     const now = (): number => 0;
-    for (const level of ['hard', 'master'] as BotLevelId[]) {
+    for (const level of ['hard', 'master', UNKNOWN_LEVEL]) {
       const policy = serverCheckPolicy(level, randInt, now);
       expect(policy).toEqual({
         sample: { randInt, budgetMs: VERIFY_BUDGET_MS, maxChecks: HARD_CHECK_MAX },
@@ -593,7 +609,8 @@ describe.skipIf(env?.['VERIFY_COST'] === undefined)('verification cost (slow)', 
       const policyMs: number[] = [];
       const picksPerMatch: number[] = [];
       const roundsPerMatch: number[] = [];
-      const hardByRound = new Map<number, number[]>();
+      const sampled = serverCheckPolicy(level, () => 0, clock).sample !== undefined;
+      const decisionsByRound = new Map<number, number[]>();
       const checkedPerMatch: number[] = [];
       const cloneMs: number[] = [];
       const cloneKb: number[] = [];
@@ -613,10 +630,10 @@ describe.skipIf(env?.['VERIFY_COST'] === undefined)('verification cost (slow)', 
           const kb = JSON.stringify(copy).length / 1024;
           cloneKb.push(kb);
           matchKb += kb;
-          if (level !== 'hard') return;
-          const list = hardByRound.get(state.round) ?? [];
+          if (!sampled) return;
+          const list = decisionsByRound.get(state.round) ?? [];
           list.push(ms);
-          hardByRound.set(state.round, list);
+          decisionsByRound.set(state.round, list);
         });
         clonesKbPerMatch.push(matchKb);
         picksPerMatch.push(played.picks.length);
@@ -629,7 +646,7 @@ describe.skipIf(env?.['VERIFY_COST'] === undefined)('verification cost (slow)', 
         replayMs.push(ms);
         expect(replay.ok).toBe(true);
 
-        if (level === 'hard') {
+        if (sampled) {
           t = clock();
           const policy = serverCheckPolicy(level, (n) => Math.floor(Math.random() * n), clock);
           const result = verifyBotMatch(ticket, played.picks, policy);
@@ -646,17 +663,17 @@ describe.skipIf(env?.['VERIFY_COST'] === undefined)('verification cost (slow)', 
         `=== ${level}: ${MATCHES} matches, picks ${stats(picksPerMatch).replaceAll(' ms', '')}, rounds ${stats(roundsPerMatch).replaceAll(' ms', '')}`,
         `replay without bot checks: ${stats(replayMs)} (first, cold: ${firstReplay.toFixed(1)} ms)`,
       ];
-      if (level === 'hard') {
+      if (sampled) {
         lines.push(
-          `server policy (hard sample, max ${HARD_CHECK_MAX}, budget ${VERIFY_BUDGET_MS} ms): ${stats(policyMs)}`,
+          `server policy (${level} sample, max ${HARD_CHECK_MAX}, budget ${VERIFY_BUDGET_MS} ms): ${stats(policyMs)}`,
         );
         lines.push(
-          `checked hard decisions per match: ${stats(checkedPerMatch).replace(' ms', '')}`,
+          `checked ${level} decisions per match: ${stats(checkedPerMatch).replace(' ms', '')}`,
         );
-        for (const [round, list] of [...hardByRound].sort((a, b) => a[0] - b[0])) {
-          lines.push(`hard decision, round ${round}: ${stats(list)}`);
+        for (const [round, list] of [...decisionsByRound].sort((a, b) => a[0] - b[0])) {
+          lines.push(`${level} decision, round ${round}: ${stats(list)}`);
         }
-        lines.push(`hard decision, all: ${stats([...hardByRound.values()].flat())}`);
+        lines.push(`${level} decision, all: ${stats([...decisionsByRound.values()].flat())}`);
       } else {
         lines.push(`full verification (all bot decisions): ${stats(fullMs)}`);
       }

@@ -146,7 +146,7 @@ describe.skipIf(!CONFIGURED)('error codes', () => {
       token: p.token,
       body: JSON.stringify({
         action: 'create_match',
-        botLevel: 'master',
+        botLevel: 'legend',
         engineVersion: ENGINE_VERSION,
       }),
     });

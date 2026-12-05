@@ -164,6 +164,7 @@ const FRESH_ELO_DELTA: Record<BotLevelId, Record<MatchOutcome, number>> = {
   easy: { win: 6, draw: -6, loss: -18 },
   medium: { win: 12, draw: 0, loss: -12 },
   hard: { win: 19, draw: 7, loss: -5 },
+  master: { win: 23, draw: 11, loss: -1 },
 };
 
 // ---------------------------------------------------------------------------
@@ -795,19 +796,20 @@ describe('report_match', () => {
   });
 
   it('closes a match with a bot level the engine does not know without booking', async () => {
-    // The database allows levels the engine does not have yet (e.g. 'master'); invalid picks
-    // are found before the ticket is looked at, but the broken ticket is not the player's fault.
+    // A level the engine does not know (a broken row, or a level removed from the engine);
+    // invalid picks are found before the ticket is looked at, but the broken ticket is not the
+    // player's fault.
     const { store, env } = await world();
     const ticket = await newMatch(store, env, A, 'easy');
     const masterly = override(store, {
       getMatch: async (user, id) => {
         const m = await store.getMatch(user, id);
-        return m === null ? null : { ...m, bot_level: 'master' as BotLevelId };
+        return m === null ? null : { ...m, bot_level: 'legend' as BotLevelId };
       },
     });
     const e = failure(await report(masterly, env, A, ticket.matchId, [99]));
     expect(e.code).toBe('internal');
-    expect(e.detail).toContain('unknown bot level master');
+    expect(e.detail).toContain('unknown bot level legend');
     expect((await store.getMatch(A, ticket.matchId))?.result).toBe('abandoned');
     expect(await profile(store, A)).toMatchObject({ elo: ELO.start, games_played: 0, gold: 0 });
   });
