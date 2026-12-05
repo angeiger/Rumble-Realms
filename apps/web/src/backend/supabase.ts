@@ -9,11 +9,13 @@ import {
   type ApiResponse,
   type ApiResponseOf,
   type DeckRow,
+  type FriendshipRow,
   type OwnedCard,
   type PackRow,
   type PendingMatchRow,
   type PlayerCardRow,
   type ProfileRow,
+  type PublicProfileRow,
 } from '@rumble-realms/shared';
 import {
   createClient,
@@ -21,7 +23,14 @@ import {
   type SupabaseClient,
   type User,
 } from '@supabase/supabase-js';
-import { BackendUnavailableError, type AuthUser, type Backend, type PlayerState } from './types.ts';
+import { buildFriends, toPublicPlayer } from './friendsMapping.ts';
+import {
+  BackendUnavailableError,
+  type AuthUser,
+  type Backend,
+  type PlayerState,
+  type SocialBackend,
+} from './types.ts';
 
 export interface SupabaseBackendConfig {
   url: string;
@@ -145,8 +154,54 @@ export function createSupabaseBackend(
     if (error) throw new BackendUnavailableError(`${what} failed`, { cause: error });
   }
 
+  const social: SocialBackend = {
+    async loadFriends() {
+      const user = await requireUser();
+      const result = await supabase
+        .from('friendships')
+        .select('user_id, friend_id, status, created_at');
+      const friendRows = rows<FriendshipRow>(result, 'friendships');
+      const others = [
+        ...new Set(friendRows.map((r) => (r.user_id === user.id ? r.friend_id : r.user_id))),
+      ];
+      const profiles =
+        others.length === 0
+          ? []
+          : rows<PublicProfileRow>(
+              await supabase
+                .from('public_profiles')
+                .select('id, username, elo, highest_arena')
+                .in('id', others),
+              'public profiles',
+            );
+      return buildFriends(user.id, friendRows, profiles);
+    },
+
+    async loadTop(limit) {
+      const result = await supabase
+        .from('public_profiles')
+        .select('id, username, elo, highest_arena')
+        .not('username', 'is', null)
+        .order('elo', { ascending: false })
+        .order('id', { ascending: true })
+        .limit(limit);
+      return rows<PublicProfileRow>(result, 'leaderboard').flatMap((r) => toPublicPlayer(r) ?? []);
+    },
+
+    async countAbove(elo) {
+      const { count, error } = await supabase
+        .from('public_profiles')
+        .select('id', { head: true, count: 'exact' })
+        .not('username', 'is', null)
+        .gt('elo', elo);
+      check(error, 'rank count');
+      return count ?? 0;
+    },
+  };
+
   const backend: Backend = {
     mode: 'supabase',
+    social,
     authMethods: { guest: true, google: config.google, email: config.email },
 
     async getUser() {

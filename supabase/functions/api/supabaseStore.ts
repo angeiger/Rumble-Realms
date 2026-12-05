@@ -15,6 +15,8 @@ import type { BotLevelId, PlayerConfig } from '../_shared/packages/engine/src/in
 import type {
   FinishMatchInput,
   FinishMatchOutput,
+  FriendInfo,
+  FriendshipStatus,
   MatchResult,
   MatchRow,
   PackReward,
@@ -62,6 +64,7 @@ const MATCH_COLUMNS =
 const PACK_COLUMNS = 'id, kind, match_id, opened, contents';
 
 const MATCH_RESULTS: readonly MatchResult[] = ['pending', 'a_won', 'b_won', 'draw', 'abandoned'];
+const FRIENDSHIP_STATES: readonly FriendshipStatus[] = ['pending', 'accepted'];
 
 type Row = Record<string, unknown>;
 
@@ -154,6 +157,22 @@ function matchOf(row: Row, result?: MatchResult): MatchRow {
     setup: setupOf(row.setup),
     result: stored as MatchResult,
     elo_delta_a: result === undefined ? intOrNull(row, 'elo_delta_a') : null,
+  };
+}
+
+function friendshipStatusOf(value: unknown): FriendshipStatus {
+  if (typeof value !== 'string' || !(FRIENDSHIP_STATES as readonly string[]).includes(value)) {
+    throw unexpected('friendship status');
+  }
+  return value as FriendshipStatus;
+}
+
+function friendOf(row: Row): FriendInfo {
+  return {
+    id: str(row, 'friend_id'),
+    username: str(row, 'username'),
+    elo: int(row, 'elo'),
+    highestArena: int(row, 'highest_arena'),
   };
 }
 
@@ -412,5 +431,30 @@ export class SupabaseStore implements Store {
       const row = SupabaseStore.#single(fn, data);
       return { cardUnlocked: bool(row, 'card_unlocked') };
     });
+  }
+
+  requestFriend(user: string, username: string, maxRows: number) {
+    const fn = 'rr_friend_request';
+    return this.#call(fn, { p_user: user, p_username: username, p_max_rows: maxRows }, (data) => {
+      const row = SupabaseStore.#single(fn, data);
+      return { friend: friendOf(row), status: friendshipStatusOf(row.status) };
+    });
+  }
+
+  respondFriend(user: string, from: string, accept: boolean) {
+    const fn = 'rr_friend_respond';
+    return this.#call(fn, { p_user: user, p_from: from, p_accept: accept }, (data) => {
+      // A scalar function: PostgREST returns the text itself.
+      if (data !== 'accepted' && data !== 'declined') throw unexpected(`result of ${fn}`);
+      const status: 'accepted' | 'declined' = data;
+      return { status };
+    });
+  }
+
+  removeFriend(user: string, other: string) {
+    const fn = 'rr_friend_remove';
+    return this.#call(fn, { p_user: user, p_other: other }, (data) => ({
+      status: friendshipStatusOf(data),
+    }));
   }
 }

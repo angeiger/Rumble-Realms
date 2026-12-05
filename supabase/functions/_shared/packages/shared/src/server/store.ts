@@ -15,7 +15,14 @@
  * integration tests against the real database.
  */
 import type { BotLevelId, PlayerConfig } from '../../../engine/src/index.ts';
-import type { PackReward, PackRow, PlayerCardRow, ProfileRow } from '../protocol.ts';
+import type {
+  FriendInfo,
+  FriendshipStatus,
+  PackReward,
+  PackRow,
+  PlayerCardRow,
+  ProfileRow,
+} from '../protocol.ts';
 
 /** Guard failures of the write methods; the names follow the SQL errors `rr:<code>`. */
 export const STORE_ERROR_CODES = [
@@ -41,6 +48,12 @@ export const STORE_ERROR_CODES = [
   'match_not_pending',
   'pack_not_found',
   'pack_already_opened',
+  /** No player with this name, or no such friendship row (same meaning as in the API). */
+  'player_not_found',
+  'friend_self',
+  'already_friends',
+  'request_pending',
+  'friend_limit',
 ] as const;
 
 export type StoreErrorCode = (typeof STORE_ERROR_CODES)[number];
@@ -185,6 +198,40 @@ export interface Store {
     packId: string,
     contents: PackReward,
   ): Promise<StoreResult<{ cardUnlocked: boolean }>>;
+
+  // --- Friends (D-094). `friendships` has at most one row per pair; user_id sent the request.
+
+  /**
+   * Friend request from `user` to the player named `username` (ignoring case; players without
+   * a name cannot be found). An open request of that player to `user` is accepted instead
+   * (status 'accepted'); else a pending row is created. A new row needs fewer than `maxRows`
+   * rows (both directions, both states) for BOTH players. `friend` is the other player.
+   * Errors in this order: bad_request, not_found, username_missing (the caller has no name),
+   * player_not_found, friend_self, already_friends, request_pending (the caller's own request
+   * is still open), friend_limit.
+   */
+  requestFriend(
+    user: string,
+    username: string,
+    maxRows: number,
+  ): Promise<StoreResult<{ friend: FriendInfo; status: FriendshipStatus }>>;
+
+  /**
+   * Answers the open request of `from` to `user`: accept makes the row 'accepted', decline
+   * deletes it. Errors: bad_request, not_found, player_not_found (no open request from `from`).
+   */
+  respondFriend(
+    user: string,
+    from: string,
+    accept: boolean,
+  ): Promise<StoreResult<{ status: FriendshipStatus | 'declined' }>>;
+
+  /**
+   * Deletes the row between `user` and `other`, whatever its direction and state (remove a
+   * friend, withdraw an own request, drop a received one); `status` is the state it had.
+   * Errors: bad_request, not_found, player_not_found (no such row).
+   */
+  removeFriend(user: string, other: string): Promise<StoreResult<{ status: FriendshipStatus }>>;
 }
 
 /** Everything the handlers need from the outside besides the store. */

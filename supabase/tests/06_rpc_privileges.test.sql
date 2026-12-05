@@ -20,13 +20,16 @@ begin
       where n.nspname = 'public' and p.proname like 'rr\_%'),
     array['rr_create_match(uuid,text,text,bigint,integer)',
           'rr_finish_match(uuid,uuid,text,jsonb,integer,integer,integer,boolean)',
+          'rr_friend_remove(uuid,uuid)',
+          'rr_friend_request(uuid,text,integer)',
+          'rr_friend_respond(uuid,uuid,boolean)',
           'rr_level_up_card(uuid,text,integer,integer,integer)',
           'rr_open_pack(uuid,uuid,jsonb)',
           'rr_set_deck(uuid,text[])',
           'rr_set_username(uuid,text,integer)',
           'rr_spend_jokers(uuid,text,integer,integer)',
           'rr_unlock_upgrade(uuid,text,integer,integer,integer)'],
-    'schema public has exactly the eight write functions with these signatures');
+    'schema public has exactly the eleven write functions with these signatures');
 
   for fn in
     select p.oid, p.oid::regprocedure::text as sig, p.prosecdef, p.proconfig, p.proacl, l.lanname
@@ -76,6 +79,12 @@ select tests.throws($$select * from public.rr_finish_match('00000000-0000-0000-0
                     '42501', 'authenticated cannot call rr_finish_match');
 select tests.throws($$select * from public.rr_open_pack('00000000-0000-0000-0000-000000000061', '30000000-0000-0000-0000-000000000061', '{"kind": "gold", "gold": 9999}')$$,
                     '42501', 'authenticated cannot call rr_open_pack');
+select tests.throws($$select * from public.rr_friend_request('00000000-0000-0000-0000-000000000061', 'Alice_1', 100)$$,
+                    '42501', 'authenticated cannot call rr_friend_request');
+select tests.throws($$select public.rr_friend_respond('00000000-0000-0000-0000-000000000061', '00000000-0000-0000-0000-00000000000a', true)$$,
+                    '42501', 'authenticated cannot call rr_friend_respond');
+select tests.throws($$select public.rr_friend_remove('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$$,
+                    '42501', 'authenticated cannot call rr_friend_remove');
 
 -- ... and still cannot write the tables directly.
 select tests.throws($$update public.profiles set gold = 99999 where id = '00000000-0000-0000-0000-000000000061'$$,
@@ -107,6 +116,12 @@ select tests.throws($$select * from public.rr_finish_match('00000000-0000-0000-0
                     '42501', 'anon cannot call rr_finish_match');
 select tests.throws($$select * from public.rr_open_pack('00000000-0000-0000-0000-000000000061', '30000000-0000-0000-0000-000000000061', '{"kind": "gold", "gold": 9999}')$$,
                     '42501', 'anon cannot call rr_open_pack');
+select tests.throws($$select * from public.rr_friend_request('00000000-0000-0000-0000-000000000061', 'Alice_1', 100)$$,
+                    '42501', 'anon cannot call rr_friend_request');
+select tests.throws($$select public.rr_friend_respond('00000000-0000-0000-0000-000000000061', '00000000-0000-0000-0000-00000000000a', true)$$,
+                    '42501', 'anon cannot call rr_friend_respond');
+select tests.throws($$select public.rr_friend_remove('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$$,
+                    '42501', 'anon cannot call rr_friend_remove');
 select tests.throws($$insert into public.packs (user_id) values ('00000000-0000-0000-0000-000000000061')$$,
                     '42501', 'anon still cannot create a pack');
 
@@ -129,6 +144,9 @@ begin
                    array['archer', 'knight', 'skeleton', 'healer'], 'deck of F is unchanged');
   perform tests.eq((select count(*) from public.player_cards where user_id = f and level = 1 and copies = 1),
                    6::bigint, 'cards of F are unchanged');
+  perform tests.eq((select count(*) from public.friendships
+                     where '00000000-0000-0000-0000-00000000000a' in (user_id, friend_id)),
+                   1::bigint, 'the friendships of fixture player A are unchanged');
 end;
 $$;
 

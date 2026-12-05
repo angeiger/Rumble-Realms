@@ -16,9 +16,24 @@ function str(value: string | boolean | undefined): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/** Pure: reads the VITE_* variables. */
+/**
+ * Keeps only scheme and host of the server address (D-096): a trailing slash or a pasted path
+ * such as `/rest/v1/` is dropped. Anything that is not a valid http(s) URL gives ''.
+ */
+export function cleanServerUrl(raw: string): string {
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    return u.host ? `${u.protocol}//${u.host}` : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Pure: reads the VITE_* variables. An invalid server address counts as missing (local mode). */
 export function readConfig(env: EnvLike): BackendConfig {
-  const url = str(env['VITE_SUPABASE_URL']);
+  const url = cleanServerUrl(str(env['VITE_SUPABASE_URL']));
   const key = str(env['VITE_SUPABASE_PUBLISHABLE_KEY']) || str(env['VITE_SUPABASE_ANON_KEY']);
   if (!url || !key) return { supabase: null };
   return {

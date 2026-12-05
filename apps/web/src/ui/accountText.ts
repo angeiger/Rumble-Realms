@@ -8,6 +8,12 @@ const ERROR_KEYS: Partial<Record<UiErrorCode, MessageKey>> = {
   username_blocked: 'error.username_blocked',
   username_invalid: 'error.username_invalid',
   username_locked: 'error.username_locked',
+  player_not_found: 'error.player_not_found',
+  friend_self: 'error.friend_self',
+  already_friends: 'error.already_friends',
+  request_pending: 'error.request_pending',
+  friend_limit: 'error.friend_limit',
+  username_missing: 'error.username_missing',
   unavailable: 'error.unavailable',
 };
 

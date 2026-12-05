@@ -123,6 +123,17 @@ wichtigen Fehlermeldungen, die Sicherheit (keine fremden Daten, kein direktes Sc
 Ohne geladene Adresse und Schlüssel werden sie mit einem Hinweis übersprungen. Die lokalen Schlüssel sind die
 öffentlich bekannten Standardschlüssel des lokalen Stacks; sie werden nirgends gespeichert.
 
+Der Stack liefert die Function aus dem Verzeichnis aus, in dem er gestartet wurde. Soll die Function aus einem
+anderen Git-Worktree getestet werden, ohne den Stack umzubauen, startet man sie dort mit Deno und gibt ihre Adresse
+in `FUNCTION_URL` an (neue Migrationen vorher mit `supabase migration up --local` aus dem Worktree einspielen):
+
+```bash
+eval "$(bash supabase/tests/stack.sh env)"
+SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" DENO_SERVE_ADDRESS=tcp:127.0.0.1:8123 \
+  deno run --allow-net --allow-env --config supabase/functions/api/deno.json supabase/functions/api/index.ts &
+FUNCTION_URL=http://127.0.0.1:8123/ pnpm test:backend
+```
+
 ### Ende-zu-Ende-Tests gegen den Stack
 
 ```bash

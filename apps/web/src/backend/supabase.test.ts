@@ -77,6 +77,72 @@ function stub(opts: {
   return { backend, calls, invoked };
 }
 
+describe('social reads', () => {
+  it('loadFriends reads own rows then the profiles of the others', async () => {
+    const { backend, calls } = stub({
+      tables: {
+        friendships: {
+          data: [
+            { user_id: 'u1', friend_id: 'a', status: 'accepted', created_at: 'x' },
+            { user_id: 'b', friend_id: 'u1', status: 'pending', created_at: 'x' },
+          ],
+          error: null,
+        },
+        public_profiles: {
+          data: [
+            { id: 'a', username: 'Anna', elo: 1000, highest_arena: 1 },
+            { id: 'b', username: 'Ben', elo: 1100, highest_arena: 2 },
+          ],
+          error: null,
+        },
+      },
+    });
+    const r = await backend.social!.loadFriends();
+    expect(r.friends.map((p) => p.username)).toEqual(['Anna']);
+    expect(r.incoming.map((p) => p.username)).toEqual(['Ben']);
+    expect(calls.map((c) => c.table)).toEqual(['friendships', 'public_profiles']);
+    expect(calls[1]?.ops).toContainEqual(['in', ['id', ['a', 'b']]]);
+  });
+
+  it('loadTop asks for named players by Elo then id, limited', async () => {
+    const { backend, calls } = stub({
+      tables: {
+        public_profiles: {
+          data: [
+            { id: 'a', username: 'Anna', elo: 1500, highest_arena: 3 },
+            { id: 'z', username: null, elo: 1400, highest_arena: 1 },
+          ],
+          error: null,
+        },
+      },
+    });
+    const top = await backend.social!.loadTop(100);
+    expect(top.map((p) => p.id)).toEqual(['a']);
+    const ops = calls[0]?.ops ?? [];
+    expect(ops).toContainEqual(['not', ['username', 'is', null]]);
+    expect(ops).toContainEqual(['order', ['elo', { ascending: false }]]);
+    expect(ops).toContainEqual(['order', ['id', { ascending: true }]]);
+    expect(ops).toContainEqual(['limit', [100]]);
+  });
+
+  it('countAbove counts players with more Elo (head, exact)', async () => {
+    const { backend, calls } = stub({
+      tables: { public_profiles: { data: null, error: null, count: 41 } },
+    });
+    expect(await backend.social!.countAbove(1100)).toBe(41);
+    const ops = calls[0]?.ops ?? [];
+    expect(ops).toContainEqual(['select', ['id', { head: true, count: 'exact' }]]);
+    expect(ops).toContainEqual(['gt', ['elo', 1100]]);
+  });
+
+  it('a read error means the server is unavailable', async () => {
+    const { backend } = stub({
+      tables: { public_profiles: { data: null, error: { message: 'x' } } },
+    });
+    await expect(backend.social!.loadTop(10)).rejects.toBeInstanceOf(BackendUnavailableError);
+  });
+});
+
 describe('loadPlayer', () => {
   it('maps rows to the player state and skips unknown cards', async () => {
     const { backend, calls } = stub({

@@ -182,6 +182,30 @@ export function ProfileIcon({ size = 26 }: IconProps): ReactElement {
   );
 }
 
+/** Friends tab: two heads and shoulders. */
+export function FriendsIcon({ size = 26 }: IconProps): ReactElement {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="16.5" cy="8.6" r="3.4" fill="currentColor" stroke={STROKE} strokeWidth="1.8" />
+      <path
+        d="M10.5 20.5c0-3.6 2.6-5.8 6-5.8s6 2.2 6 5.8Z"
+        fill="currentColor"
+        stroke={STROKE}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <circle cx="8" cy="7.6" r="3.9" fill="currentColor" stroke={STROKE} strokeWidth="1.8" />
+      <path
+        d="M1.5 21c0-4.2 2.9-6.7 6.5-6.7s6.5 2.5 6.5 6.7Z"
+        fill="currentColor"
+        stroke={STROKE}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** Elo: a small trophy. */
 export function TrophyIcon({ size = 18 }: IconProps): ReactElement {
   return (

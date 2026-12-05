@@ -38,14 +38,14 @@ import type {
   ProfileRow,
 } from '@rumble-realms/shared';
 import { expect } from 'vitest';
-import { ADMIN_KEY, API_URL, CLIENT_KEY } from './env.ts';
+import { ADMIN_KEY, API_URL, CLIENT_KEY, FUNCTION_URL } from './env.ts';
 
 const NO_SESSION = {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 } as const;
 
 export function functionUrl(): string {
-  return `${API_URL}/functions/v1/${API_FUNCTION}`;
+  return FUNCTION_URL ?? `${API_URL}/functions/v1/${API_FUNCTION}`;
 }
 
 /** A client with only the public key (role anon). */

@@ -50,6 +50,7 @@ function fake(initialUser: AuthUser | null): Fake {
   let listener: ((u: AuthUser | null) => void) | null = null;
   const f: Fake = {
     mode: 'local',
+    social: null,
     authMethods: { guest: true, google: false, email: false },
     state: { user: initialUser, player: player(), down: false },
     calls: [],

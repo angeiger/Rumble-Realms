@@ -3,6 +3,7 @@ import { getBackend } from './backend/index.ts';
 import type { PlayerState } from './backend/types.ts';
 import { type AccountStatus, useAccountStore } from './game/accountStore.ts';
 import { useBotStore } from './game/botStore.ts';
+import { useFriendsStore } from './game/friendsStore.ts';
 import { usePackUi } from './game/packUi.ts';
 import { type Screen, type Tab, useGameStore } from './game/store.ts';
 import { useLocale } from './i18n/useLocale.ts';
@@ -13,6 +14,7 @@ import { PackModal, type OpenOutcome } from './ui/PackModal.tsx';
 import { welcomeToOpen } from './ui/packLogic.ts';
 import { BattleScreen } from './ui/BattleScreen.tsx';
 import { DeckScreen } from './ui/DeckScreen.tsx';
+import { FriendsScreen } from './ui/FriendsScreen.tsx';
 import { ProfileScreen, type ProfileScreenProps } from './ui/ProfileScreen.tsx';
 import { StatBar } from './ui/StatBar.tsx';
 import { TabBar } from './ui/TabBar.tsx';
@@ -75,6 +77,7 @@ function Menu({
               extra={<PackButton count={player.packs.length} onClick={onShowPacks} />}
             />
           ),
+          friends: <FriendsScreen player={player} active={tab === 'friends'} />,
           profile: <ProfileScreen {...profile} player={player} />,
         }}
       />
@@ -216,6 +219,7 @@ export function App(): ReactElement {
         onLinkEmail: account.linkEmail,
         onSignOut: () => {
           setTab('battle');
+          useFriendsStore.getState().reset();
           void account.signOut();
         },
       }}
