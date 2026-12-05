@@ -6,7 +6,7 @@
  * Built only on the public engine exports (the single-card battles use the army and
  * placement functions the same way `applyPick` does, see `duelBattle`).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
   ALL_UPGRADES_MASK,
@@ -39,6 +39,7 @@ import type {
   PlayerIndex,
 } from '@rumble-realms/engine';
 
+import { botSection, withBotSection } from './botDuel.ts';
 import {
   PICK_STREAM,
   ci95,
@@ -780,7 +781,10 @@ export function runBalance(o: BalanceOptions): number {
     ),
     '',
   ].join('\n');
-  const text = `${header}\n${sections.join('\n')}`.replace(/\n+$/, '\n');
+  const generated = `${header}\n${sections.join('\n')}`.replace(/\n+$/, '\n');
+  // Keep the section of `pnpm sim bots --out` (bot against bot), it is written separately.
+  const kept = existsSync(o.out) ? botSection(readFileSync(o.out, 'utf8')) : null;
+  const text = kept === null ? generated : withBotSection(generated, kept);
   mkdirSync(dirname(o.out), { recursive: true });
   writeFileSync(o.out, text);
   console.log(`Engine version: ${ENGINE_VERSION}, seed ${o.seed}`);

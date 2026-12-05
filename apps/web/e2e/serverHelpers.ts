@@ -31,6 +31,12 @@ export interface PackDb {
   contents: unknown;
 }
 
+export interface FriendshipDb {
+  user_id: string;
+  friend_id: string;
+  status: 'pending' | 'accepted';
+}
+
 export interface MatchDb {
   id: string;
   result: string;
@@ -99,13 +105,21 @@ export function matchesOf(id: string): Promise<MatchDb[]> {
   return rest<MatchDb[]>(`matches?select=id,result,bot_level&player_a=eq.${id}&order=created_at`);
 }
 
+/** All friendship rows (either direction) that involve the user. */
+export function friendshipsOf(id: string): Promise<FriendshipDb[]> {
+  return rest<FriendshipDb[]>(
+    `friendships?select=user_id,friend_id,status&or=(user_id.eq.${id},friend_id.eq.${id})`,
+  );
+}
+
 /** Test preparation only: credits gold, jokers and copies of cards directly in the database. */
 export async function grant(
   id: string,
-  gift: { gold?: number; jokers?: number; copies?: Record<string, number> },
+  gift: { gold?: number; jokers?: number; elo?: number; copies?: Record<string, number> },
 ): Promise<void> {
-  if (gift.gold !== undefined || gift.jokers !== undefined) {
+  if (gift.gold !== undefined || gift.jokers !== undefined || gift.elo !== undefined) {
     const body: Record<string, number> = {};
+    if (gift.elo !== undefined) body['elo'] = gift.elo;
     if (gift.gold !== undefined) body['gold'] = gift.gold;
     if (gift.jokers !== undefined) body['jokers'] = gift.jokers;
     await rest(`profiles?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(body) });

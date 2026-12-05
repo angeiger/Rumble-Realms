@@ -977,3 +977,114 @@ Die echte Datenbank wird dabei nie berührt.
   Bots. Verglichen wurden alle 20 Decks aus Musketier plus drei Karten der Arena 1.
 - `ENGINE_VERSION` bleibt 4: Version 4 ist noch nirgends ausgeliefert, es gibt also keine gespeicherten Matches mit
   dem alten Deck. Ab dem Merge gilt: Jede Änderung an einem Bot-Deck braucht eine neue Version (D-084).
+
+### D-091 Migrationen und Edge Function spielt Andreas von Hand ein (ändert D-083 und M4-BACKEND)
+
+- Beim Merge von M4 hat die GitHub-Integration von Supabase weder die Migration eingespielt noch die Function
+  ausgeliefert. Beides wurde am 17.11.2026 von Hand mit der Supabase CLI nachgeholt.
+- Ab jetzt gehört das Einspielen fest zum Ablauf nach jedem Merge, der etwas unter `supabase/` ändert. Die
+  Schritte stehen in `docs/DEPLOY.md`. Wichtig: Die CLI 3 spielt ohne `--remote` in den **lokalen** Test-Stack
+  ein, nicht ins echte Projekt.
+- Das Anmelden an der CLI (`supabase login`) und das Einspielen in die echte Datenbank macht Andreas selbst; der
+  Agent zeigt vorher mit einem Probelauf (`--dry-run`), was eingespielt wird.
+- Die Kopie von Engine und gemeinsamem Code im Function-Ordner (D-083) bleibt: Mit der CLI funktioniert sie
+  nachweislich.
+
+### D-092 M5 in zwei Schritten (wie M3, D-051)
+
+M5 ist groß und braucht für das Spiel gegen Menschen einen neuen Teil (Echtzeit). Deshalb zwei Gates:
+
+- **M5a Freunde, Rangliste, Meister:** Freundesliste (per Benutzername hinzufügen, Anfragen annehmen oder
+  ablehnen, entfernen), Rangliste (Freunde und global), Bot „Meister“, robustere Server-Adresse in der App (D-096).
+  Läuft ohne Echtzeit.
+- **M5b Online-Kämpfe:** Freundschaftskampf (Freund herausfordern, Einladungslink `/join/<code>`), Matchmaking nach
+  Elo mit Bot nach 20 s, Wiederverbinden, Zug-Zeitlimit und Gnadenfrist. Plan in D-093.
+
+### D-093 Plan für die Online-Kämpfe in M5b (zu SPEC 14.3; wird zu Beginn von M5b bestätigt)
+
+- **Der Server führt die Picks**, nicht die Clients untereinander: Jeder Pick geht als Aktion `submit_pick` an die
+  Function. Sie spielt das Match bis zu diesem Pick nach (unter 0,1 s), prüft, dass der Spieler am Zug ist und der
+  Platz im Angebot liegt, hängt ihn an `matches.picks` an und meldet ihn in derselben Buchung über Realtime
+  Broadcast auf dem privaten Kanal `match:<id>` (`{ pickIndex, slot }`, wie SPEC 14.3). Nur die beiden Teilnehmer
+  dürfen den Kanal lesen, senden darf nur der Server. Grund: Bei reinem Austausch zwischen den Clients könnte ein
+  Client dem Gegner andere Picks schicken als dem Server, und Zeitlimits ließen sich nicht durchsetzen.
+- **Ergebnis:** Mit dem letzten Pick kennt der Server das Ergebnis aus der eigenen Simulation und bucht sofort.
+  Die Meldung von Ergebnis-Hashes durch die Clients (SPEC 14.3) entfällt; die Clients vergleichen ihren Hash nur
+  noch zur Fehlersuche.
+- **Wiederverbinden:** Der Stand liegt vollständig in `matches.picks`. Die App liest die Zeile, spielt die Picks
+  nach und abonniert den Kanal wieder. Fällt Realtime aus, fragt sie alle paar Sekunden die Zeile ab.
+- **Zeitlimit und Gnadenfrist:** Jeder Zug hat 15 s; nach einem Kampf beginnt die Uhr erst, wenn der Kampf bei
+  normaler Geschwindigkeit zu Ende gezeigt ist. Läuft die Zeit ab, kann der Gegner das beim Server melden; der
+  Server prüft die Zeit selbst und wählt für den Säumigen automatisch. Zwei Zeitüberschreitungen in Folge
+  (etwa 30 s ohne Lebenszeichen) zählen als Aufgabe. Der Server braucht so keinen eigenen Zeitgeber.
+- **Matchmaking:** Warteschlange in der Datenbank; die App fragt alle 2–3 s nach (`queue_poll`), dabei wird mit
+  dem gewachsenen Elo-Fenster neu gesucht (≤ 100, alle 5 s +50). Nach 20 s gibt der Server einen Bot mit
+  passender Elo, deutlich als Bot gekennzeichnet.
+- **Freundschaftskampf:** Einladung mit Code (Link `/join/<code>`) oder gezielt an einen Freund; ohne Elo, ohne
+  Pack, ohne Trost-Gold.
+- **Ranglisten-Kampf gegen Menschen:** Elo für beide Seiten nach SPEC 7.5 (volles K), Sieger bekommt ein Pack,
+  Verlierer 10 Gold wie gegen Bots.
+- **Engine-Seiten:** Spieler A ist Engine-Spieler 0, Spieler B Engine-Spieler 1. Die App von Spieler B zeigt das
+  Feld gespiegelt, damit jeder seine Einheiten unten in Blau sieht.
+
+### D-094 Freunde und Rangliste (SPEC 10, M5a)
+
+- **Hinzufügen** per Benutzername (Groß-/Kleinschreibung egal). Hat der andere schon eine Anfrage an mich
+  geschickt, macht meine Anfrage uns sofort zu Freunden. Abgelehnte Anfragen und entfernte Freunde verschwinden
+  ohne Nachricht an den anderen; danach ist eine neue Anfrage möglich.
+- Höchstens 100 Einträge pro Spieler (Freunde plus offene Anfragen), nur als Schutz gegen Spam.
+- Geschrieben wird wie bisher nur über die Function (`friend_request`, `friend_respond`, `friend_remove`); gelesen
+  wird direkt (`friendships`, `public_profiles`).
+- **Rangliste:** „Freunde“ (ich und meine Freunde) und „Global“ (die besten 100 nach Elo). Mein Platz wird auch
+  angezeigt, wenn ich nicht unter den besten 100 bin: Platz = 1 + Zahl der Spieler mit mehr Elo. Bei gleicher Elo
+  teilen sich Spieler den Platz. Spieler ohne Benutzernamen erscheinen nicht, Bots auch nicht.
+- **Tabs:** Deck | Kampf | Freunde | Profil. Der Freunde-Tab enthält Freundesliste, Anfragen und die Rangliste.
+  „Herausfordern“ kommt mit M5b.
+- Im lokalen Modus (ohne Server) zeigt der Freunde-Tab nur einen Hinweis, dass es Freunde und Rangliste nur online
+  gibt.
+- Kontolöschung gibt es in der App weiterhin nicht; die offene Frage aus M4 (gemeinsame Matches verschwinden beim
+  Gegner) bleibt bis dahin liegen.
+
+### D-095 Bot „Meister“ (SPEC 8.1)
+
+- Elo 1500, alle Karten auf Level 4 mit allen drei Upgrades („gute Upgrades“), Decks aus den Karten bis Arena 5.
+- Entscheidet wie „Schwer“, mit mehr Simulationen. Obergrenze: Eine Entscheidung darf in der VM höchstens rund
+  0,8 s dauern, damit sie auf dem Handy erträglich bleibt und der Server sie in seinen 2 s Rechenzeit sicher
+  nachprüfen kann. Der Server prüft wie bei „Schwer“ eine Stichprobe (D-084).
+- Wählbar von Anfang an wie die anderen Stufen (D-087).
+- `ENGINE_VERSION` wird 5 (neue Bot-Decks und -Stufe, D-084). Offene Matches der Version 4 werden beim nächsten
+  Start ohne Wertung verworfen.
+
+### D-096 Server-Adresse in der App bereinigen
+
+Am 17.11.2026 stand in Vercel als `VITE_SUPABASE_URL` die Adresse der REST-Schnittstelle (`…supabase.co/rest/v1/`).
+Die App meldete deshalb „Keine Verbindung“. Die App entfernt jetzt Schrägstriche am Ende und einen angehängten
+Pfad wie `/rest/v1` selbst und benutzt nur `https://<projekt>.supabase.co`.
+
+### D-097 Stand von M5a zum Gate (05.12.2026)
+
+Fertig und geprüft (Lint, Typecheck, 540 Engine-Tests, 195 Tests der Server-Logik, 347 Client-Tests, 32 Tests der
+Werkzeuge, 736 SQL-Prüfungen, 36 Backend-Tests gegen den lokalen Stack, 19 Browser-Tests ohne Server, 8 Browser-Tests
+gegen den lokalen Stack):
+
+- **Freunde (D-094):** hinzufügen per Benutzername, Anfragen annehmen oder ablehnen, entfernen bzw. zurückziehen.
+  Neue Migration `20261117120000_friends.sql` (drei Schreibfunktionen, nur für die Function aufrufbar) und drei
+  neue Aktionen der Function.
+- **Rangliste (D-094):** „Freunde“ und „Global“ (beste 100) im Freunde-Tab, eigener Platz auch außerhalb der 100.
+- **Bot „Meister“ (D-095):** drei Profile (Drachenmutter Glutschuppe, Väterchen Frostbeule, Fürst Finsterzahn),
+  Karten auf Level 4 mit allen drei Upgrades, 8 Simulationen pro Platz (Schwer: 6). Gegen „Schwer“ gewinnt er
+  80 % von 100 Matches. Rechenzeit in der VM: im Mittel 0,12 s, höchstens 0,42 s pro Entscheidung; der Server
+  braucht für Nachspielen plus die langsamste Entscheidung unter 0,5 s (Grenze 2 s). Werte in `docs/BALANCE.md`.
+- **`ENGINE_VERSION` 5**, das Referenz-Match ist neu erzeugt. Offene Matches der Version 4 verwirft der Server beim
+  nächsten Start ohne Wertung (D-095).
+- **Server-Adresse (D-096):** Die App kürzt eine falsch eingetragene Adresse selbst auf `https://<projekt>.supabase.co`.
+- Die Bot-Auswahl zeigt beim Meister „alle 3 Upgrades“ statt der Upgrades, die Level 4 allein freischalten würde.
+
+Beim Gate am Gerät bitte besonders prüfen:
+
+- Im Browser-Test hat ein emulierter Mausklick auf „Hinzufügen“ den Tab seitlich weitergeschoben (der Test drückt
+  deshalb Enter). Mit echtem Tippen tritt das vermutlich nicht auf. Bitte am Handy prüfen, ob Tippen auf
+  „Hinzufügen“ bei offener Tastatur auf dem Freunde-Tab bleibt.
+
+Nach dem Merge nötig (docs/DEPLOY.md): Migration einspielen **und** Function ausliefern. Ohne die neue Function
+meldet die App wegen `ENGINE_VERSION` 5 beim Start eines Bot-Matches „neue Version“.

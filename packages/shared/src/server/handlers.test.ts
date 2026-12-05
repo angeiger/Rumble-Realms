@@ -29,10 +29,14 @@ import type { BotLevelId } from '../../../engine/src/index.ts';
 import { BOT, matchConfigOf, nextBotPick, outcomeOf } from '../match.ts';
 import { arenaForElo, packRewardValid } from '../progression.ts';
 import type { ApiError, ApiResponse, MatchOutcome, MatchTicket } from '../protocol.ts';
+import { MAX_FRIENDSHIPS } from '../data/server.ts';
 import {
   handleApiBody,
   handleApiCall,
   handleCreateMatch,
+  handleFriendRemove,
+  handleFriendRequest,
+  handleFriendRespond,
   handleLevelUpCard,
   handleOpenPack,
   handleReportMatch,
@@ -164,6 +168,7 @@ const FRESH_ELO_DELTA: Record<BotLevelId, Record<MatchOutcome, number>> = {
   easy: { win: 6, draw: -6, loss: -18 },
   medium: { win: 12, draw: 0, loss: -12 },
   hard: { win: 19, draw: 7, loss: -5 },
+  master: { win: 23, draw: 11, loss: -1 },
 };
 
 // ---------------------------------------------------------------------------
@@ -201,6 +206,9 @@ describe('handleApiBody / handleApiCall', () => {
       { action: 'create_match', botLevel: 'easy', engineVersion: ENGINE_VERSION },
       { action: 'report_match', matchId: UNKNOWN_ID, picks: [] },
       { action: 'open_pack', packId: UNKNOWN_ID },
+      { action: 'friend_request', username: 'Bob' },
+      { action: 'friend_respond', playerId: UNKNOWN_ID, accept: true },
+      { action: 'friend_remove', playerId: UNKNOWN_ID },
     ]) {
       expect(failure(await handleApiBody(store, env, ghost, body)).code, body.action).toBe(
         'unauthorized',
@@ -222,6 +230,171 @@ describe('handleApiBody / handleApiCall', () => {
     await expect(
       handleCreateMatch(broken, env, A, { botLevel: 'easy', engineVersion: ENGINE_VERSION }),
     ).rejects.toThrow('database down');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Friends
+// ---------------------------------------------------------------------------
+
+describe('friends', () => {
+  /** Real uuids, so that the calls also pass parseApiCall. */
+  const P = '00000000-0000-4000-8000-0000000000a1';
+  const Q = '00000000-0000-4000-8000-0000000000a2';
+  const R = '00000000-0000-4000-8000-0000000000a3';
+
+  async function friendsWorld() {
+    const store = createMemoryStore();
+    const env = makeEnv();
+    for (const [id, name] of [
+      [P, 'Paula'],
+      [Q, 'Quentin'],
+      [R, null],
+    ] as const) {
+      store.addUser(id);
+      if (name !== null) data(await handleSetUsername(store, env, id, { username: name }));
+    }
+    store.patchProfile(Q, { elo: 1150, highest_arena: 2 });
+    return { store, env };
+  }
+
+  const QUENTIN = { id: Q, username: 'Quentin', elo: 1150, highestArena: 2 };
+
+  it('sends a request, the receiver accepts, either side removes', async () => {
+    const { store, env } = await friendsWorld();
+    expect(data(await handleFriendRequest(store, env, P, { username: 'quentin' }))).toEqual({
+      friend: QUENTIN,
+      status: 'pending',
+    });
+    expect(data(await handleFriendRespond(store, env, Q, { playerId: P, accept: true }))).toEqual({
+      playerId: P,
+      status: 'accepted',
+    });
+    expect(await store.listFriendships(P)).toEqual([
+      { user_id: P, friend_id: Q, status: 'accepted' },
+    ]);
+    expect(data(await handleFriendRemove(store, env, Q, { playerId: P }))).toEqual({
+      playerId: P,
+    });
+    expect(await store.listFriendships(P)).toEqual([]);
+  });
+
+  it('a request back makes both friends at once', async () => {
+    const { store, env } = await friendsWorld();
+    data(await handleFriendRequest(store, env, Q, { username: 'Paula' }));
+    expect(data(await handleFriendRequest(store, env, P, { username: 'QUENTIN' }))).toEqual({
+      friend: QUENTIN,
+      status: 'accepted',
+    });
+  });
+
+  it('a declined request disappears and can be sent again', async () => {
+    const { store, env } = await friendsWorld();
+    data(await handleFriendRequest(store, env, P, { username: 'Quentin' }));
+    expect(data(await handleFriendRespond(store, env, Q, { playerId: P, accept: false }))).toEqual({
+      playerId: P,
+      status: 'declined',
+    });
+    expect(await store.listFriendships(Q)).toEqual([]);
+    expect(data(await handleFriendRequest(store, env, P, { username: 'Quentin' })).status).toBe(
+      'pending',
+    );
+  });
+
+  it('answers the errors of the store with the same codes', async () => {
+    const { store, env } = await friendsWorld();
+    const request = async (user: string, username: string) =>
+      failure(await handleFriendRequest(store, env, user, { username })).code;
+    expect(await request(R, 'Paula')).toBe('username_missing');
+    expect(await request(P, 'Nobody')).toBe('player_not_found');
+    expect(await request(P, 'no such name!')).toBe('player_not_found');
+    expect(await request(P, 'paula')).toBe('friend_self');
+    data(await handleFriendRequest(store, env, P, { username: 'Quentin' }));
+    expect(await request(P, 'Quentin')).toBe('request_pending');
+    data(await handleFriendRespond(store, env, Q, { playerId: P, accept: true }));
+    expect(await request(P, 'Quentin')).toBe('already_friends');
+    expect(await request(Q, 'Paula')).toBe('already_friends');
+
+    for (const accept of [true, false]) {
+      // Already answered, and the sender cannot answer his own request.
+      expect(failure(await handleFriendRespond(store, env, Q, { playerId: P, accept })).code).toBe(
+        'player_not_found',
+      );
+      expect(failure(await handleFriendRespond(store, env, P, { playerId: Q, accept })).code).toBe(
+        'player_not_found',
+      );
+    }
+    expect(failure(await handleFriendRemove(store, env, P, { playerId: R })).code).toBe(
+      'player_not_found',
+    );
+    expect(failure(await handleFriendRemove(store, env, P, { playerId: UNKNOWN_ID })).code).toBe(
+      'player_not_found',
+    );
+  });
+
+  it(`stops at MAX_FRIENDSHIPS (${MAX_FRIENDSHIPS}) rows of either player`, async () => {
+    const { store, env } = await friendsWorld();
+    // P sends MAX_FRIENDSHIPS - 1 requests to fresh players, then one more fills the list.
+    for (let i = 0; i < MAX_FRIENDSHIPS - 1; i++) {
+      const id = `fan-${i}`;
+      store.addUser(id);
+      data(await handleSetUsername(store, env, id, { username: `Fan_${i}` }));
+      data(await handleFriendRequest(store, env, P, { username: `Fan_${i}` }));
+    }
+    data(await handleFriendRequest(store, env, P, { username: 'Quentin' }));
+    expect((await store.listFriendships(P)).length).toBe(MAX_FRIENDSHIPS);
+    store.addUser('late');
+    data(await handleSetUsername(store, env, 'late', { username: 'Late' }));
+    expect(failure(await handleFriendRequest(store, env, P, { username: 'Late' })).code).toBe(
+      'friend_limit',
+    );
+    expect(failure(await handleFriendRequest(store, env, 'late', { username: 'Paula' })).code).toBe(
+      'friend_limit',
+    );
+    // Answering a request adds no row; removing one makes room again.
+    data(await handleFriendRequest(store, env, 'fan-0', { username: 'Paula' }));
+    data(await handleFriendRemove(store, env, P, { playerId: 'fan-1' }));
+    expect(data(await handleFriendRequest(store, env, 'late', { username: 'Paula' })).status).toBe(
+      'pending',
+    );
+  });
+
+  it('runs through handleApiBody with ids in any case', async () => {
+    const { store, env } = await friendsWorld();
+    data(await handleApiBody(store, env, P, { action: 'friend_request', username: 'Quentin' }));
+    const r = await handleApiBody(store, env, Q, {
+      action: 'friend_respond',
+      playerId: P.toUpperCase(),
+      accept: true,
+    });
+    expect(data(r)).toEqual({ playerId: P, status: 'accepted' });
+    expect(
+      data(await handleApiBody(store, env, P, { action: 'friend_remove', playerId: Q })),
+    ).toEqual({ playerId: Q });
+    for (const body of [
+      { action: 'friend_request', username: 7 },
+      { action: 'friend_respond', playerId: P, accept: 'yes' },
+      { action: 'friend_remove', playerId: 'Quentin' },
+    ]) {
+      expect(failure(await handleApiBody(store, env, P, body)).code).toBe('bad_request');
+    }
+  });
+
+  it('maps unexpected store errors to internal', async () => {
+    const { store, env } = await friendsWorld();
+    const broken = override(store, {
+      requestFriend: async () => ({ ok: false, code: 'stale' }),
+      respondFriend: async () => ({ ok: false, code: 'friend_limit' }),
+      removeFriend: async () => ({ ok: false, code: 'already_friends' }),
+    });
+    const e = failure(await handleFriendRequest(broken, env, P, { username: 'Quentin' }));
+    expect(e).toEqual({ code: 'internal', detail: 'friend_request: unexpected store error stale' });
+    expect(
+      failure(await handleFriendRespond(broken, env, Q, { playerId: P, accept: true })).code,
+    ).toBe('internal');
+    expect(failure(await handleFriendRemove(broken, env, Q, { playerId: P })).code).toBe(
+      'internal',
+    );
   });
 });
 
@@ -795,19 +968,20 @@ describe('report_match', () => {
   });
 
   it('closes a match with a bot level the engine does not know without booking', async () => {
-    // The database allows levels the engine does not have yet (e.g. 'master'); invalid picks
-    // are found before the ticket is looked at, but the broken ticket is not the player's fault.
+    // A level the engine does not know (a broken row, or a level removed from the engine);
+    // invalid picks are found before the ticket is looked at, but the broken ticket is not the
+    // player's fault.
     const { store, env } = await world();
     const ticket = await newMatch(store, env, A, 'easy');
     const masterly = override(store, {
       getMatch: async (user, id) => {
         const m = await store.getMatch(user, id);
-        return m === null ? null : { ...m, bot_level: 'master' as BotLevelId };
+        return m === null ? null : { ...m, bot_level: 'legend' as BotLevelId };
       },
     });
     const e = failure(await report(masterly, env, A, ticket.matchId, [99]));
     expect(e.code).toBe('internal');
-    expect(e.detail).toContain('unknown bot level master');
+    expect(e.detail).toContain('unknown bot level legend');
     expect((await store.getMatch(A, ticket.matchId))?.result).toBe('abandoned');
     expect(await profile(store, A)).toMatchObject({ elo: ELO.start, games_played: 0, gold: 0 });
   });

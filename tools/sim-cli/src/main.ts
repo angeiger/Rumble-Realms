@@ -3,9 +3,12 @@
  * special cards and upgrades since M3b).
  * No dependencies: arguments are parsed by hand. Node APIs and timing are allowed here.
  */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ALL_UPGRADES_MASK,
+  BOT_LEVELS,
   CARD_IDS,
   DECK_SIZE,
   ENGINE_VERSION,
@@ -26,10 +29,21 @@ import {
   stepTick,
 } from '@rumble-realms/engine';
 import { BALANCE_PARTS, DEFAULT_BALANCE_SEED, runBalance } from './balance.ts';
+import {
+  botDuelMarkdown,
+  firstShare,
+  maxByRound,
+  quantile,
+  runBotDuel,
+  withBotSection,
+} from './botDuel.ts';
+import type { DecisionTimes } from './botDuel.ts';
+import { ci95 } from './deckStats.ts';
 import type { BalancePart } from './balance.ts';
 import { DEFAULT_TUNE_SEED, runTune } from './tune.ts';
 import type {
   BattleEvent,
+  BotLevelId,
   CardId,
   MatchConfig,
   MatchState,
@@ -45,6 +59,8 @@ const PICK_STREAM = 100;
 const DEFAULT_SEED = 1;
 const DEFAULT_ROBUST_MATCHES = 10000;
 const NAMES = ['A', 'B'] as const;
+const DEFAULT_BOT_MATCHES = 100;
+const DEFAULT_BOT_SEED = 9500;
 
 class UsageError extends Error {}
 
@@ -90,6 +106,14 @@ Commands:
             --duels N       seeds per pair for the final card duel ranking, 0 = off (default 1)
             --picks N       picks per side in that ranking (default 3)
             --out PATH      also write the result as Markdown
+  bots    Bot against bot with their own profiles, card levels and upgrades (SPEC 8.1):
+          win share and time per decision, plus the time to replay a match (server check)
+            --first L       first bot level (default master); levels: ${Object.keys(BOT_LEVELS).join(', ')}
+            --second L      second bot level (default hard)
+            --matches N     number of matches (default ${DEFAULT_BOT_MATCHES})
+            --seed N        seed of the first match, then +1 per match (default ${DEFAULT_BOT_SEED})
+            --out PATH      also write the result into the bot section of this Markdown file
+                            (e.g. docs/BALANCE.md; \`balance\` keeps that section)
   golden  Print the JSON for packages/engine/src/golden/replay.json (use: pnpm --silent sim golden > file)
 
 Default decks: ${START_DECK.join(', ')}
@@ -603,6 +627,85 @@ function runTuneCommand(args: string[]): number {
   return 0;
 }
 
+// ---------------------------------------------------------------------------
+// bots
+// ---------------------------------------------------------------------------
+
+function levelOption(options: Options, name: string, fallback: BotLevelId): BotLevelId {
+  const raw = options.get(name);
+  if (raw === undefined) return fallback;
+  if (typeof raw !== 'string' || !Object.hasOwn(BOT_LEVELS, raw)) {
+    throw new UsageError(`${name} must be one of ${Object.keys(BOT_LEVELS).join(', ')}.`);
+  }
+  return raw as BotLevelId;
+}
+
+function timesText(level: BotLevelId, t: DecisionTimes): string {
+  const mean = t.ms.reduce((a, b) => a + b, 0) / Math.max(1, t.ms.length);
+  const rounds = maxByRound(t)
+    .map((ms, i) => `R${i + 1} ${ms.toFixed(0)}`)
+    .join(', ');
+  return (
+    `${level}: ${t.ms.length} decisions, mean ${mean.toFixed(0)} ms, ` +
+    `p95 ${quantile(t.ms, 0.95).toFixed(0)} ms, p99 ${quantile(t.ms, 0.99).toFixed(0)} ms, ` +
+    `max ${quantile(t.ms, 1).toFixed(0)} ms\n  max per round (ms): ${rounds}`
+  );
+}
+
+function runBotsCommand(args: string[]): number {
+  const options = parseOptions(args, ['--first', '--second', '--matches', '--seed', '--out'], []);
+  const first = levelOption(options, '--first', 'master');
+  const second = levelOption(options, '--second', 'hard');
+  const matches = intOption(options, '--matches', DEFAULT_BOT_MATCHES, 1, 100_000);
+  const seed = intOption(options, '--seed', DEFAULT_BOT_SEED, 0, 1_000_000_000);
+  const rawOut = options.get('--out');
+  // pnpm runs the script in tools/sim-cli: resolve against the directory pnpm was called from.
+  const out =
+    typeof rawOut === 'string' ? resolve(process.env['INIT_CWD'] ?? process.cwd(), rawOut) : null;
+  if (out !== null && !existsSync(dirname(out))) {
+    throw new UsageError(`--out: folder ${dirname(out)} does not exist.`);
+  }
+  const started = performance.now();
+  const r = runBotDuel({
+    first,
+    second,
+    matches,
+    seed,
+    onMatch: (i, res) => {
+      if ((i + 1) % 10 === 0) {
+        console.log(`${i + 1} matches: ${first} ${(100 * firstShare(res)).toFixed(1)} %`);
+      }
+    },
+  });
+  const share = firstShare(r);
+  console.log('');
+  console.log(
+    `${first} against ${second}, ${r.matches} matches (seed ${seed}): ` +
+      `${r.wins} won, ${r.draws} draw, ${r.losses} lost = ` +
+      `${(100 * share).toFixed(1)} % +- ${(100 * ci95(share, r.matches)).toFixed(1)} %`,
+  );
+  for (const [id, p] of r.byProfile) {
+    console.log(`  ${id}: ${((100 * p.points) / p.matches).toFixed(1)} % of ${p.matches}`);
+  }
+  const meanRounds = r.rounds.reduce((a, b) => a + b, 0) / Math.max(1, r.rounds.length);
+  console.log(`Rounds per match: mean ${meanRounds.toFixed(1)}, max ${Math.max(...r.rounds)}`);
+  console.log(timesText(first, r.times.first));
+  console.log(timesText(second, r.times.second));
+  const replayMax = quantile(r.replayMs, 1);
+  console.log(
+    `Replay of a match: mean ${(r.replayMs.reduce((a, b) => a + b, 0) / r.replayMs.length).toFixed(0)} ms, ` +
+      `max ${replayMax.toFixed(0)} ms; replay + slowest ${first} decision: ` +
+      `${(replayMax + quantile(r.times.first.ms, 1)).toFixed(0)} ms`,
+  );
+  if (out !== null) {
+    const before = existsSync(out) ? readFileSync(out, 'utf8') : '';
+    writeFileSync(out, withBotSection(before, botDuelMarkdown(r, seed, ENGINE_VERSION)));
+    console.log(`Written: ${out}`);
+  }
+  console.log(`Run time: ${((performance.now() - started) / 1000).toFixed(1)} s`);
+  return 0;
+}
+
 /** docs/BALANCE.md in the repo root, wherever pnpm runs the script from. */
 function defaultBalancePath(): string {
   return fileURLToPath(new URL('../../../docs/BALANCE.md', import.meta.url));
@@ -631,6 +734,8 @@ function main(argv: string[]): number {
         return runBalanceCommand(rest);
       case 'tune':
         return runTuneCommand(rest);
+      case 'bots':
+        return runBotsCommand(rest);
       case 'golden':
         parseOptions(rest, [], []);
         console.log(JSON.stringify(createGoldenReplay(), null, 2));

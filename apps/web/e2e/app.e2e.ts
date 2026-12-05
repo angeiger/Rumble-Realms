@@ -452,17 +452,23 @@ test('Querformat: Dreh-Hinweis nur im Querformat sichtbar', async ({ page }) => 
   await expect(hint).toBeHidden();
 });
 
-test('Tabs: Deck | Kampf | Profil, Wechsel per Tippen und per Wischen', async ({ page }) => {
+test('Tabs: Deck | Kampf | Freunde | Profil, Wechsel per Tippen und per Wischen', async ({
+  page,
+}) => {
   const errors = collectErrors(page);
   await enterGame(page);
   const pager = page.getByTestId('tab-pager');
   await expect(pager).toHaveAttribute('data-tab', 'battle');
-  // Order in the tab bar: Deck | Kampf | Profil; the battle tab is active at start
+  // Order in the tab bar: Deck | Kampf | Freunde | Profil; the battle tab is active at start
   const deckTab = await page.getByTestId('tab-deck').boundingBox();
   const battleTab = await page.getByTestId('tab-battle').boundingBox();
   expect((deckTab?.x ?? 1e9) + (deckTab?.width ?? 0)).toBeLessThanOrEqual((battleTab?.x ?? 0) + 1);
-  const profileTab = await page.getByTestId('tab-profile').boundingBox();
+  const friendsTab = await page.getByTestId('tab-friends').boundingBox();
   expect((battleTab?.x ?? 1e9) + (battleTab?.width ?? 0)).toBeLessThanOrEqual(
+    (friendsTab?.x ?? 0) + 1,
+  );
+  const profileTab = await page.getByTestId('tab-profile').boundingBox();
+  expect((friendsTab?.x ?? 1e9) + (friendsTab?.width ?? 0)).toBeLessThanOrEqual(
     (profileTab?.x ?? 0) + 1,
   );
   await expect(page.getByTestId('tab-battle')).toHaveAttribute('aria-current', 'page');
@@ -477,10 +483,20 @@ test('Tabs: Deck | Kampf | Profil, Wechsel per Tippen und per Wischen', async ({
   await expect(pager).toHaveAttribute('data-tab', 'deck');
   await expect.poll(scrollLeft).toBeLessThan(2);
   await expect(page.getByTestId('deck-screen')).toBeInViewport();
+  await page.getByTestId('tab-friends').click();
+  await expect(pager).toHaveAttribute('data-tab', 'friends');
+  await expect
+    .poll(async () => Math.abs((await width()) * 2 - (await scrollLeft())))
+    .toBeLessThan(2);
+  // Local mode: no server, so the tab only shows the online-only hint
+  await expect(page.getByTestId('friends-screen')).toBeInViewport();
+  await expect(page.getByTestId('friends-local-note')).toBeVisible();
+  await expect(page.getByTestId('friends-local-note')).toContainText(/online/i);
+  await expect(page.getByTestId('friend-add-form')).toHaveCount(0);
   await page.getByTestId('tab-profile').click();
   await expect(pager).toHaveAttribute('data-tab', 'profile');
   await expect
-    .poll(async () => Math.abs((await width()) * 2 - (await scrollLeft())))
+    .poll(async () => Math.abs((await width()) * 3 - (await scrollLeft())))
     .toBeLessThan(2);
   await expect(page.getByTestId('profile-screen')).toBeInViewport();
   await page.getByTestId('tab-battle').click();
@@ -523,9 +539,13 @@ test('Tabs: Deck | Kampf | Profil, Wechsel per Tippen und per Wischen', async ({
   await swipe(380, 60, 300);
   await expect(pager).toHaveAttribute('data-tab', 'battle');
   await expect(page.getByTestId('play-button')).toBeInViewport();
-  // Swipe left again = on to the profile page, swipe right = back
+  // Swipe left again = on to the friends page, then the profile page; swipe right = back
+  await swipe(380, 60, 300);
+  await expect(pager).toHaveAttribute('data-tab', 'friends');
   await swipe(380, 60, 300);
   await expect(pager).toHaveAttribute('data-tab', 'profile');
+  await swipe(60, 380, 300);
+  await expect(pager).toHaveAttribute('data-tab', 'friends');
   await swipe(60, 380, 300);
   await expect(pager).toHaveAttribute('data-tab', 'battle');
   await expect.poll(offBattle).toBeLessThan(2);

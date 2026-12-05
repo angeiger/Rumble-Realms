@@ -13,11 +13,19 @@
  *   state with random picks for both sides, the battle simulated and the result scored. The
  *   simulations only see the current round, so the estimate of the medium bot is added with
  *   a weight: it rates what the pick means for the growing army (D-079).
+ * - master: like hard with more simulations (D-095); its strength mainly comes from its
+ *   cards (level 4, all upgrades, up to arena 5).
  *
  * Everything is integer arithmetic and depends only on the state and the bot stream.
  */
 import { simulateToEnd } from './battle/sim.ts';
-import { BOT_LEVELS, MEDIUM_HEURISTIC, type BotLevelId } from './data/bots.ts';
+import {
+  BOT_LEVELS,
+  botUpgradeMask,
+  MEDIUM_HEURISTIC,
+  type BotLevelId,
+  type BotProfile,
+} from './data/bots.ts';
 import {
   BPS,
   DECK_SIZE,
@@ -38,6 +46,7 @@ import type {
   MatchState,
   Offer,
   OfferSlot,
+  PlayerConfig,
   PlayerIndex,
   RngState,
   UpgradeDef,
@@ -661,7 +670,7 @@ export function rollout(state: MatchState, slot: number, seed: number): number {
 }
 
 /** Points per unit of `estimateShare`: a lead of all hit points on the field. */
-const ESTIMATE_SCALE = 1000;
+export const ESTIMATE_SCALE = 1000;
 
 /**
  * The medium estimate of every slot as a share of the hit points on the field, times
@@ -681,10 +690,12 @@ export function estimateShares(state: MatchState, offer: Offer): number[] {
 
 /**
  * The same seeds are used for every slot (common random numbers), so the slots are compared
- * under the same follow-up luck. With `estimateWeight` the medium estimate counts as well:
+ * under the same follow-up luck. Runs per slot and `estimateWeight` come from the bot data of
+ * `level`. With `estimateWeight` the medium estimate counts as well:
  * `estimateWeight` points per simulation for a lead of all hit points on the field.
  */
-function hardWith(simulations: number, estimateWeight: number): Strategy {
+function hardWith(level: BotLevelId): Strategy {
+  const { simulations, estimateWeight } = BOT_LEVELS[level];
   return (state, offer, rng) => {
     const seeds: number[] = [];
     for (let i = 0; i < simulations; i++) seeds.push(nextU32(rng));
@@ -702,8 +713,27 @@ function hardWith(simulations: number, estimateWeight: number): Strategy {
 const STRATEGIES: Record<BotLevelId, Strategy> = {
   easy: (_state, offer, rng) => nextInt(rng, offer.slots.length),
   medium,
-  hard: hardWith(BOT_LEVELS.hard.simulations, BOT_LEVELS.hard.estimateWeight),
+  hard: hardWith('hard'),
+  master: hardWith('master'),
 };
+
+/**
+ * Engine setup of a bot profile: its deck, every card at the card level of its bot level and
+ * with the upgrades of that level (`botUpgradeMask`: those the card level unlocks, D-073, or
+ * all three for master, D-095). The server's ticket (`botPlayerConfig` in packages/shared),
+ * the app and the tools all use this, so they set the bot up identically.
+ */
+export function botProfileConfig(profile: BotProfile): PlayerConfig {
+  const level = BOT_LEVELS[profile.level].cardLevel;
+  const mask = botUpgradeMask(profile.level);
+  const levels: Partial<Record<CardId, number>> = {};
+  const upgrades: Partial<Record<CardId, number>> = {};
+  for (const card of profile.deck) {
+    levels[card] = level;
+    upgrades[card] = mask;
+  }
+  return { deck: [...profile.deck], levels, upgrades };
+}
 
 /** Slot (index into the current offer) the bot picks. Throws outside the draft. */
 export function chooseBotPick(state: MatchState, level: BotLevelId, rng: RngState): number {

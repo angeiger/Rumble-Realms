@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_IDS } from '../../engine/src/index.ts';
+import { BOT_LEVELS, CARD_IDS } from '../../engine/src/index.ts';
 import { MAX_REPORTED_PICKS } from './data/server.ts';
 import type { ApiAction, ApiCall } from './protocol.ts';
 import { API_ACTIONS } from './protocol.ts';
@@ -17,6 +17,9 @@ const VALID: Record<ApiAction, ApiCall> = {
   create_match: { action: 'create_match', botLevel: 'hard', engineVersion: 4 },
   report_match: { action: 'report_match', matchId: UUID, picks: [0, 1, 2, 2, 1, 0] },
   open_pack: { action: 'open_pack', packId: UUID },
+  friend_request: { action: 'friend_request', username: 'Bob_2' },
+  friend_respond: { action: 'friend_respond', playerId: UUID, accept: false },
+  friend_remove: { action: 'friend_remove', playerId: UUID },
 };
 
 /** `base` with `key` replaced (or removed with `undefined`). */
@@ -152,7 +155,9 @@ describe('parseApiCall: per action', () => {
   });
 
   it('create_match: a bot level, an engine version >= 1 and an optional pending mode', () => {
-    for (const botLevel of ['easy', 'medium', 'hard']) {
+    // Every level of the engine's bot data, master included (D-095), and nothing else.
+    expect(Object.keys(BOT_LEVELS).sort()).toEqual(['easy', 'hard', 'master', 'medium']);
+    for (const botLevel of Object.keys(BOT_LEVELS)) {
       expect(parseApiCall({ action: 'create_match', botLevel, engineVersion: 1 })).toEqual({
         action: 'create_match',
         botLevel,
@@ -165,7 +170,7 @@ describe('parseApiCall: per action', () => {
       ).toEqual({ action: 'create_match', botLevel: 'easy', engineVersion: 4, pending });
     }
     const base = { action: 'create_match', botLevel: 'easy', engineVersion: 4 };
-    for (const botLevel of ['master', 'Easy', 'toString', '', 1, null]) {
+    for (const botLevel of ['legend', 'Master', 'Easy', 'toString', '', 1, null]) {
       expect(parseApiCall({ ...base, botLevel })).toBeNull();
     }
     for (const engineVersion of [0, -1, 1.5, '4', null, 2 ** 53]) {
@@ -217,6 +222,40 @@ describe('parseApiCall: per action', () => {
     ]) {
       expect(parseApiCall({ action: 'open_pack', packId: id })).toBeNull();
       expect(parseApiCall({ action: 'report_match', matchId: id, picks: [] })).toBeNull();
+    }
+  });
+
+  it('friend_request: any string (a name nobody has gives player_not_found)', () => {
+    for (const username of ['', 'bob_2', 'BOB_2', 'with space', 'ä'.repeat(50)]) {
+      expect(parseApiCall({ action: 'friend_request', username })).toEqual({
+        action: 'friend_request',
+        username,
+      });
+    }
+    for (const username of [null, 1, ['Bob_2'], { a: 1 }, true]) {
+      expect(parseApiCall({ action: 'friend_request', username })).toBeNull();
+    }
+  });
+
+  it('friend_respond: a player uuid in lower case and accept as a boolean', () => {
+    for (const accept of [true, false]) {
+      expect(
+        parseApiCall({ action: 'friend_respond', playerId: UUID.toUpperCase(), accept }),
+      ).toEqual({ action: 'friend_respond', playerId: UUID, accept });
+    }
+    for (const accept of [null, 0, 1, 'true', 'yes', [], {}]) {
+      expect(parseApiCall({ action: 'friend_respond', playerId: UUID, accept })).toBeNull();
+    }
+  });
+
+  it('friend_respond and friend_remove: ids in uuid format, returned in lower case', () => {
+    expect(parseApiCall({ action: 'friend_remove', playerId: UUID.toUpperCase() })).toEqual({
+      action: 'friend_remove',
+      playerId: UUID,
+    });
+    for (const id of ['', 'Bob_2', UUID.slice(1), `${UUID}0`, ` ${UUID}`, 1, null, [UUID]]) {
+      expect(parseApiCall({ action: 'friend_remove', playerId: id })).toBeNull();
+      expect(parseApiCall({ action: 'friend_respond', playerId: id, accept: true })).toBeNull();
     }
   });
 });

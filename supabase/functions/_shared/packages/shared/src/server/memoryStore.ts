@@ -23,7 +23,14 @@ import {
   UPGRADES_PER_CARD,
 } from '../../../engine/src/index.ts';
 import type { BotLevelId, CardId, PlayerConfig } from '../../../engine/src/index.ts';
-import type { DeckRow, PackReward, PackRow, PlayerCardRow, ProfileRow } from '../protocol.ts';
+import type {
+  DeckRow,
+  FriendshipStatus,
+  PackReward,
+  PackRow,
+  PlayerCardRow,
+  ProfileRow,
+} from '../protocol.ts';
 import { USERNAME_PATTERN } from '../username.ts';
 import type {
   FinishMatchInput,
@@ -76,6 +83,14 @@ export interface MemoryPackRow extends PackRow {
   user_id: string;
 }
 
+/** A row of `friendships` (without `created_at`; the store has no clock). */
+export interface MemoryFriendshipRow {
+  /** The player who sent the request. */
+  user_id: string;
+  friend_id: string;
+  status: FriendshipStatus;
+}
+
 /** The whole state as plain JSON (`snapshot`). Rows are in the order they were created. */
 export interface MemoryStoreData {
   format: typeof MEMORY_STORE_FORMAT;
@@ -86,6 +101,8 @@ export interface MemoryStoreData {
   decks: MemoryDeckRow[];
   matches: MemoryMatchRow[];
   packs: MemoryPackRow[];
+  /** Missing in snapshots from before M5a; loaded as no rows. */
+  friendships: MemoryFriendshipRow[];
 }
 
 export interface MemoryStoreOptions {
@@ -111,6 +128,8 @@ export interface MemoryStore extends Store {
   getDeck(user: string): Promise<DeckRow | null>;
   /** All packs of the player, opened or not, oldest first. */
   listPacks(user: string): Promise<PackRow[]>;
+  /** The `friendships` rows of the player (both directions, both states), oldest first. */
+  listFriendships(user: string): Promise<MemoryFriendshipRow[]>;
   /** The whole state as plain JSON (a fresh copy). */
   snapshot(): MemoryStoreData;
   /**
@@ -140,6 +159,7 @@ export function emptyMemoryStoreData(): MemoryStoreData {
     decks: [],
     matches: [],
     packs: [],
+    friendships: [],
   };
 }
 
@@ -392,6 +412,22 @@ function copyMatch(m: MemoryMatchRow): MatchRow {
   };
 }
 
+/** A friendship row (table `friendships`), or null. */
+function friendshipOf(v: unknown): MemoryFriendshipRow | null {
+  if (!isPlainObject(v)) return null;
+  const { user_id, friend_id, status } = v;
+  if (typeof user_id !== 'string' || typeof friend_id !== 'string' || user_id === friend_id) {
+    return null;
+  }
+  if (status !== 'pending' && status !== 'accepted') return null;
+  return { user_id, friend_id, status };
+}
+
+/** Key of the pair regardless of direction, like the unique index `friendships_pair_key`. */
+function pairKey(a: string, b: string): string {
+  return a < b ? `${a}\n${b}` : `${b}\n${a}`;
+}
+
 function copyCard(c: PlayerCardRow): PlayerCardRow {
   return {
     card_id: c.card_id,
@@ -415,7 +451,9 @@ function copyCard(c: PlayerCardRow): PlayerCardRow {
  * - a deck that is invalid or uses cards the player does not own is replaced by the start
  *   deck if the player owns it, else the player has no deck,
  * - a second pending match of a player is closed as 'abandoned',
- * - a second welcome pack of a player and a second pack of the same match are dropped.
+ * - a second welcome pack of a player and a second pack of the same match are dropped,
+ * - a second friendship row of the same pair (either direction) is dropped; a missing list of
+ *   friendships (snapshots from before M5a) gives none.
  */
 export function loadMemoryStoreData(input: unknown): MemoryStoreData {
   const out = emptyMemoryStoreData();
@@ -506,6 +544,17 @@ export function loadMemoryStoreData(input: unknown): MemoryStoreData {
     packIds.add(k.id);
     out.packs.push(k);
   }
+
+  const pairs = new Set<string>();
+  const friendships = Array.isArray(input.friendships) ? (input.friendships as unknown[]) : [];
+  for (const raw of friendships) {
+    const f = friendshipOf(raw);
+    if (f === null || !users.has(f.user_id) || !users.has(f.friend_id)) continue;
+    const key = pairKey(f.user_id, f.friend_id);
+    if (pairs.has(key)) continue;
+    pairs.add(key);
+    out.friendships.push(f);
+  }
   return out;
 }
 
@@ -543,6 +592,8 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
   }
   for (const m of data.matches) matches.set(m.id, m);
   for (const k of data.packs) packs.set(k.id, k);
+  /** In the order the rows were created. */
+  let friendships: MemoryFriendshipRow[] = data.friendships;
 
   const generate = options.newId ?? (() => sequentialId(nextId++));
 
@@ -578,6 +629,22 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
   function ownPack(user: string, id: string): MemoryPackRow | null {
     const k = packs.get(id);
     return k !== undefined && k.user_id === user ? k : null;
+  }
+
+  /** The row between a and b in either direction, if any. */
+  function friendshipOfPair(a: string, b: string): MemoryFriendshipRow | undefined {
+    return friendships.find(
+      (f) => (f.user_id === a && f.friend_id === b) || (f.user_id === b && f.friend_id === a),
+    );
+  }
+
+  /** Rows of a player: both directions, both states. */
+  function friendshipCount(user: string): number {
+    return friendships.filter((f) => f.user_id === user || f.friend_id === user).length;
+  }
+
+  function dropFriendship(row: MemoryFriendshipRow): void {
+    friendships = friendships.filter((f) => f !== row);
   }
 
   function userOrThrow(id: string): UserState {
@@ -885,6 +952,71 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
       return done({ cardUnlocked });
     },
 
+    async requestFriend(user, username, maxRows) {
+      if (typeof username !== 'string' || !isInt(maxRows, 0, INT32_MAX)) {
+        return fail('bad_request');
+      }
+      const u = users.get(user);
+      if (u === undefined) return fail('not_found');
+      if (u.profile.username === null) return fail('username_missing');
+      // Only a name of the valid format can belong to a player (and case folding stays ASCII).
+      let target: UserState | undefined;
+      if (USERNAME_PATTERN.test(username)) {
+        const lower = lowerName(username);
+        for (const other of users.values()) {
+          const name = other.profile.username;
+          if (name !== null && lowerName(name) === lower) target = other;
+        }
+      }
+      if (target === undefined) return fail('player_not_found');
+      const t = target.profile;
+      if (t.id === user) return fail('friend_self');
+      const friend = {
+        id: t.id,
+        username: t.username as string,
+        elo: t.elo,
+        highestArena: t.highest_arena,
+      };
+
+      const row = friendshipOfPair(user, t.id);
+      if (row !== undefined) {
+        if (row.status === 'accepted') return fail('already_friends');
+        if (row.user_id === user) return fail('request_pending');
+        // The other player asked first: this request accepts his.
+        row.status = 'accepted';
+        return done({ friend, status: 'accepted' as const });
+      }
+      if (friendshipCount(user) >= maxRows || friendshipCount(t.id) >= maxRows) {
+        return fail('friend_limit');
+      }
+      friendships.push({ user_id: user, friend_id: t.id, status: 'pending' });
+      return done({ friend, status: 'pending' as const });
+    },
+
+    async respondFriend(user, from, accept) {
+      if (typeof from !== 'string' || typeof accept !== 'boolean') return fail('bad_request');
+      if (!users.has(user)) return fail('not_found');
+      const row = friendships.find(
+        (f) => f.user_id === from && f.friend_id === user && f.status === 'pending',
+      );
+      if (row === undefined) return fail('player_not_found');
+      if (accept) {
+        row.status = 'accepted';
+        return done({ status: 'accepted' as const });
+      }
+      dropFriendship(row);
+      return done({ status: 'declined' as const });
+    },
+
+    async removeFriend(user, other) {
+      if (typeof other !== 'string') return fail('bad_request');
+      if (!users.has(user)) return fail('not_found');
+      const row = friendshipOfPair(user, other);
+      if (row === undefined) return fail('player_not_found');
+      dropFriendship(row);
+      return done({ status: row.status });
+    },
+
     // --- Helpers ---
 
     addUser(id) {
@@ -923,6 +1055,12 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
       return [...packs.values()].filter((k) => k.user_id === user).map(copyPack);
     },
 
+    async listFriendships(user) {
+      return friendships
+        .filter((f) => f.user_id === user || f.friend_id === user)
+        .map((f) => ({ ...f }));
+    },
+
     snapshot() {
       const out = emptyMemoryStoreData();
       out.nextId = nextId;
@@ -935,6 +1073,7 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
         out.matches.push({ ...copyMatch(m), player_a: m.player_a, picks: [...m.picks] });
       }
       for (const k of packs.values()) out.packs.push({ ...copyPack(k), user_id: k.user_id });
+      for (const f of friendships) out.friendships.push({ ...f });
       return out;
     },
 

@@ -11,9 +11,9 @@
  */
 import {
   applyPick,
-  BOT_LEVELS,
   BOT_PROFILES,
   botPickRng,
+  botProfileConfig,
   chooseBotPick,
   cloneMatchState,
   createMatch,
@@ -23,12 +23,10 @@ import {
   OFFER_SIZE,
   simulateToEnd,
   startBattle,
-  upgradesForLevel,
 } from '../../engine/src/index.ts';
 import type {
   BotLevelId,
   BotProfile,
-  CardId,
   MatchConfig,
   MatchState,
   PlayerConfig,
@@ -57,18 +55,11 @@ export function botProfileOf(id: string): BotProfile | null {
 
 /**
  * Engine setup of a bot: the profile's deck, every card at the card level of its bot level
- * and with every upgrade that level allows (D-073).
+ * and with the upgrades of that level (`botProfileConfig` of the engine: those the card level
+ * allows, D-073, or all three for master, D-095).
  */
 export function botPlayerConfig(profile: BotProfile): PlayerConfig {
-  const level = BOT_LEVELS[profile.level].cardLevel;
-  const mask = upgradesForLevel(level);
-  const levels: Partial<Record<CardId, number>> = {};
-  const upgrades: Partial<Record<CardId, number>> = {};
-  for (const card of profile.deck) {
-    levels[card] = level;
-    upgrades[card] = mask;
-  }
-  return { deck: [...profile.deck], levels, upgrades };
+  return botProfileConfig(profile);
 }
 
 /** A random profile of `level`. Throws if the level has no profile or `randInt` is out of range. */
@@ -329,9 +320,9 @@ export function verifyBotMatch(
 
 /**
  * The server's check plan (D-084): every decision of the easy and medium bots, in one pass
- * (they are cheap). The hard bot (and any other, future level) is checked by a random sample
- * after the replay: at most HARD_CHECK_MAX decisions, in random order, none started after
- * VERIFY_BUDGET_MS, but always at least one.
+ * (they are cheap). The hard and master bots (and any other, future level) are checked by a
+ * random sample after the replay: at most HARD_CHECK_MAX decisions, in random order, none
+ * started after VERIFY_BUDGET_MS, but always at least one (D-095).
  */
 export function serverCheckPolicy(
   level: BotLevelId,

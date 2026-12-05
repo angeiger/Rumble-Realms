@@ -157,3 +157,32 @@ Ein unentschiedenes Match zählt halb.
 | Sprengtrupp    | 28        | 5       | 22       | 95        | 0         | -           | 63     | 5          | **31,1** |
 | Magier         | 83        | 85      | 48       | 55        | 100       | 38          | -      | 95         | **71,8** |
 | Ausgewogen     | 70        | 95      | 70       | 28        | 88        | 95          | 5      | -          | **64,3** |
+
+<!-- bots:start -->
+
+## Bot gegen Bot: master gegen hard
+
+> Erzeugt mit `pnpm sim bots --first master --second hard --matches 100 --seed 9500 --out docs/BALANCE.md` (ENGINE_VERSION 5). Jede Stufe spielt mit ihren eigenen Profilen, Kartenleveln und Upgrades wie in einem echten Bot-Match; jede Paarung der Profile auf beiden Seiten. Die Zeiten hängen vom Rechner ab (gemessen in der VM). `pnpm sim balance` lässt diesen Abschnitt stehen.
+
+**Siegquote master:** 80,0 % ± 7,8 % (80 Siege, 0 Unentschieden, 20 Niederlagen in 100 Matches; Unentschieden zählt halb, ± ist das 95-%-Intervall).
+
+| Profil (master)           | Matches | Siegquote % |
+| ------------------------- | ------- | ----------- |
+| Drachenmutter Glutschuppe | 34      | 82,4        |
+| Väterchen Frostbeule      | 33      | 72,7        |
+| Fürst Finsterzahn         | 33      | 84,8        |
+
+Runden pro Match: im Mittel 5,5, höchstens 7.
+
+### Rechenzeit pro Bot-Entscheidung (ms)
+
+| Stufe  | Entscheidungen | Mittel | 95 % | Max | Max späte Runden    |
+| ------ | -------------- | ------ | ---- | --- | ------------------- |
+| master | 1809           | 123    | 222  | 421 | 329 (Runde 6 bis 7) |
+| hard   | 1934           | 106    | 267  | 537 | 537 (Runde 6 bis 7) |
+
+Höchstwert je Runde: master R1 144, R2 203, R3 263, R4 421, R5 300, R6 278, R7 329 ms; hard R1 89, R2 104, R3 194, R4 304, R5 412, R6 353, R7 537 ms.
+
+Nachspielen eines Matches (Server, D-084): im Mittel 31 ms, höchstens 75 ms. Nachspielen plus die langsamste Entscheidung von master: 496 ms.
+
+<!-- bots:end -->

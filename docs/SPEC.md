@@ -1,6 +1,6 @@
 # Rumble Realms – Coding-Protokoll für den Coding-Agenten
 
-Version 1.3 · Stand 16.11.2026 · Auftraggeber: Andreas
+Version 1.4 · Stand 17.11.2026 · Auftraggeber: Andreas
 
 > **An den Agenten:** Dieses Dokument ist die verbindliche Spezifikation. Lies es vollständig, bevor du Code schreibst. Lege es als `docs/SPEC.md` ins Repository. Wo es eine Frage offen lässt: triff eine vernünftige Annahme, halte sie in `docs/DECISIONS.md` fest und arbeite weiter. Frag nur bei Entscheidungen, die Geld kosten, etwas veröffentlichen oder nicht rückgängig zu machen sind.
 
@@ -343,7 +343,7 @@ Jedes Pack enthält **eine** zufällige Belohnung (serverseitig gewürfelt):
 | Leicht | 800 | 1 | zufällig |
 | Mittel | 1000 | 2 | Heuristik: Konter wählen (z. B. Fernkampf gegen Flieger, Flächenschaden gegen Schwärme) |
 | Schwer | 1250 | 3 | für jede der 3 Optionen den Rest der Runde mehrfach simulieren (Monte Carlo mit zufälligen Folge-Picks), beste wählen |
-| Meister | 1500 | 4–5 | wie Schwer, mehr Simulationen, gute Upgrades |
+| Meister | 1500 | 4 (alle Upgrades, D-095) | wie Schwer, mehr Simulationen, gute Upgrades |
 
 Bot-Decks: vordefinierte, thematisch sinnvolle Decks aus dem Pool der Arena des Spielers. Bots bekommen comichafte Namen („Goblin-Gustav“, „Lady Knochenkralle“ …).
 
@@ -382,8 +382,8 @@ Ziel: vom ersten Öffnen bis zum ersten echten Kampf unter 3 Minuten.
 | Deck | 4 Plätze, Karten per Tippen tauschen, freigeschaltete Upgrades pro Karte als Symbole sichtbar |
 | Kampf | oben Gegnername + Leben (Herzen), Spielfeld, unten die 3 Angebotskarten + „Ausspielen“; Anzeige, wer am Zug ist und wie viele Picks übrig sind; während des Kampfes verschwindet die Kartenleiste und das Feld wird größer |
 | Ergebnis | Sieg/Niederlage, Elo-Änderung, Pack öffnen |
-| Rangliste | Freunde und global |
-| Freunde | per Benutzername hinzufügen, Anfragen, Herausfordern |
+| Rangliste | Freunde und global (im Freunde-Tab, D-094) |
+| Freunde | per Benutzername hinzufügen, Anfragen, Herausfordern (ab M5b) |
 | Profil / Einstellungen | Ton, Sprache, Kampfgeschwindigkeit, Konto verknüpfen, Abmelden |
 
 **Layout-Hinweis:** 24 Reihen passen auf dem Handy nur knapp. Das Feld skaliert auf den verfügbaren Platz; Figuren werden etwa 1,3-mal so groß wie ein Feld gezeichnet (dürfen überlappen), damit sie gut erkennbar bleiben.
@@ -420,7 +420,8 @@ Ziel: vom ersten Öffnen bis zum ersten echten Kampf unter 3 Minuten.
 | M2 | Spielbarer Prototyp | Kampf-Renderer (PixiJS), Draft-Oberfläche, lokales Spiel gegen Bot „Leicht“ mit festen Decks; als PWA auf dem Handy installierbar und flüssig |
 | M3 | Volle Kampfmechanik | Sonderkarten, alle 48 Upgrades, alle 16 Einheiten, Bots „Mittel“ und „Schwer“, Balance-Tool, erste Balance-Runde |
 | M4 | Konten und Fortschritt | Supabase: Login, Onboarding, Benutzername, Sammlung, Level-Up, Upgrades freischalten, Packs, Gold, Joker, Deck-Builder, Arenen, Elo gegen Bots – alles serverseitig abgesichert |
-| M5 | Online gegen Freunde | Freundesliste, Freundschaftskampf per Einladung, Matchmaking nach Elo, Wiederverbinden, Bot „Meister“ |
+| M5a | Freunde und Rangliste | Freundesliste (hinzufügen, Anfragen, entfernen), Rangliste (Freunde und global), Bot „Meister“ (D-092, D-094, D-095) |
+| M5b | Online gegen Freunde | Freundschaftskampf per Einladung, Matchmaking nach Elo, Wiederverbinden, Zeitlimits (D-093) |
 | M6 | Feinschliff | Tutorial, Pack-Animationen, Ton, Kulissen pro Arena, Leistungsoptimierung, weitere Sonderkarten, optional Push-Benachrichtigungen und Capacitor-Verpackung |
 
 ---
@@ -458,7 +459,7 @@ Die Kartendefinitionen liegen **im Code** (`packages/engine/src/data`), nicht in
 
 ### 14.3 Online-Mehrspieler (Meilenstein 5)
 
-- Weil der Kampf deterministisch ist, werden **nur die Picks** übertragen (Lockstep).
+- Weil der Kampf deterministisch ist, werden **nur die Picks** übertragen (Lockstep). Die Picks laufen über den Server, der sie prüft und weitermeldet (Plan in D-093).
 - Kanal: Supabase Realtime Broadcast `match:<id>`. Nachricht: `{ pickIndex, slot }`.
 - Angebote werden aus dem Server-Seed abgeleitet, beide Clients berechnen sie identisch.
 - Jeder Pick wird zusätzlich in `matches.picks` gespeichert (für Wiederverbinden und Prüfung).

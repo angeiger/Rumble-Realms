@@ -4,6 +4,9 @@ Stand 16.11.2026. Grundlage: SPEC 7, 9 und 14, Entscheidungen D-082 bis D-090.
 
 ## Achtung: Der Merge ändert die echte Datenbank und liefert die Serverfunktion aus
 
+> **Überholt (D-091):** Die GitHub-Integration hat beim Merge nichts eingespielt. Migrationen und Function werden
+> von Hand ausgeliefert, siehe `docs/DEPLOY.md`.
+
 Im Supabase-Projekt ist die GitHub-Integration mit **Deploy to production** eingeschaltet. Sobald dieser Branch nach
 `main` gemergt wird, passiert zweierlei von selbst:
 
@@ -119,6 +122,17 @@ Die Tests legen für jeden Fall eigene Gastkonten an, spielen Matches wie die Ap
 wichtigen Fehlermeldungen, die Sicherheit (keine fremden Daten, kein direktes Schreiben) und doppelte Klicks.
 Ohne geladene Adresse und Schlüssel werden sie mit einem Hinweis übersprungen. Die lokalen Schlüssel sind die
 öffentlich bekannten Standardschlüssel des lokalen Stacks; sie werden nirgends gespeichert.
+
+Der Stack liefert die Function aus dem Verzeichnis aus, in dem er gestartet wurde. Soll die Function aus einem
+anderen Git-Worktree getestet werden, ohne den Stack umzubauen, startet man sie dort mit Deno und gibt ihre Adresse
+in `FUNCTION_URL` an (neue Migrationen vorher mit `supabase migration up --local` aus dem Worktree einspielen):
+
+```bash
+eval "$(bash supabase/tests/stack.sh env)"
+SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" DENO_SERVE_ADDRESS=tcp:127.0.0.1:8123 \
+  deno run --allow-net --allow-env --config supabase/functions/api/deno.json supabase/functions/api/index.ts &
+FUNCTION_URL=http://127.0.0.1:8123/ pnpm test:backend
+```
 
 ### Ende-zu-Ende-Tests gegen den Stack
 

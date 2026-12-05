@@ -45,12 +45,15 @@ describe('AppView by account status', () => {
 });
 
 describe('menu tabs', () => {
-  it('has three pages Deck | Kampf | Profil, only the active one reachable', () => {
+  it('has four pages Deck | Kampf | Freunde | Profil, only the active one reachable', () => {
     const html = renderToString(<AppView {...viewProps()} />);
     const at = (id: string): number => html.indexOf(`data-testid="${id}"`);
     expect(at('page-deck')).toBeGreaterThan(-1);
     expect(at('page-deck')).toBeLessThan(at('page-battle'));
-    expect(at('page-battle')).toBeLessThan(at('page-profile'));
+    expect(at('page-battle')).toBeLessThan(at('page-friends'));
+    expect(at('page-friends')).toBeLessThan(at('page-profile'));
+    expect(at('tab-battle')).toBeLessThan(at('tab-friends'));
+    expect(at('tab-friends')).toBeLessThan(at('tab-profile'));
     expect(at('tab-deck')).toBeLessThan(at('tab-battle'));
     expect(at('tab-battle')).toBeLessThan(at('tab-profile'));
     expect(html).toMatch(/<div class="pager__page"[^>]*data-testid="page-deck"[^>]*inert/);
@@ -59,7 +62,7 @@ describe('menu tabs', () => {
   });
 
   it('marks the active tab with aria-current', () => {
-    for (const tab of ['deck', 'battle', 'profile'] as const) {
+    for (const tab of ['deck', 'battle', 'friends', 'profile'] as const) {
       const html = renderToString(<AppView {...viewProps({ tab })} />);
       expect(html).toMatch(
         new RegExp(

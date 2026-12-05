@@ -1,4 +1,4 @@
-import { BOT_LEVELS, CARD_IDS, upgradesForLevel, type BotLevelId } from '@rumble-realms/engine';
+import { BOT_LEVELS, botUpgradeMask, CARD_IDS, type BotLevelId } from '@rumble-realms/engine';
 import { botProfileOf } from '@rumble-realms/shared';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import type { PlayerState } from '../backend/types.ts';
@@ -16,7 +16,7 @@ function upgradesText(count: number): string {
   return count === 1 ? t('botLevel.upgradesOne') : t('botLevel.upgradesMany', { count });
 }
 
-/** Three buttons for the bot level and a line with the card level of the chosen one (D-073). */
+/** One button per bot level and a line with the card level of the chosen one (D-073). */
 export function BotLevelPicker({
   value,
   onChange,
@@ -48,7 +48,7 @@ export function BotLevelPicker({
       <span className="bot-picker__info" data-testid="bot-level-info">
         {t('botLevel.info', {
           level: info.cardLevel,
-          upgrades: upgradesText(maskIndices(upgradesForLevel(info.cardLevel)).length),
+          upgrades: upgradesText(maskIndices(botUpgradeMask(value)).length),
         })}
       </span>
     </div>
