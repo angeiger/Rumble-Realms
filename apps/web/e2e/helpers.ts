@@ -77,7 +77,7 @@ export async function handleWelcomePack(
   return card;
 }
 
-const TAB_INDEX = { deck: 0, battle: 1, profile: 2 } as const;
+const TAB_INDEX = { deck: 0, battle: 1, friends: 2, profile: 3 } as const;
 
 /** Taps a tab and waits until the pager has come to rest on its page (the scroll animates). */
 export async function openTab(page: Page, tab: keyof typeof TAB_INDEX): Promise<void> {

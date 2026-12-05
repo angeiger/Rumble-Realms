@@ -25,6 +25,7 @@ import {
   cardOf,
   cardsOf,
   expectStatBarMatchesDb,
+  friendshipsOf,
   grant,
   matchesOf,
   packsOf,
@@ -365,4 +366,91 @@ test('Abmelden im Profil führt zum Willkommensbildschirm', async ({ page }) => 
   await page.reload();
   await expect(page.getByTestId('welcome-screen')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('Freunde: Anfrage per Benutzername, Annahme, Liste, Rangliste, Entfernen', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const errorsA = collectErrors(page);
+  const { name: nameA } = await enterGame(page);
+  const idA = (await profileByName(nameA)).id;
+
+  const contextB = await browser.newContext({
+    ...(baseURL === undefined ? {} : { baseURL }),
+    viewport: { width: 412, height: 915 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const pageB = await contextB.newPage();
+    const errorsB = collectErrors(pageB);
+    const { name: nameB } = await enterGame(pageB);
+    const idB = (await profileByName(nameB)).id;
+
+    // The global board only lists the top of all players: lift both into it (database preparation)
+    await grant(idA, { elo: 4000 });
+    await grant(idB, { elo: 3990 });
+
+    // A asks B by name, with other letter case than the stored name
+    await openTab(page, 'friends');
+    await expect(page.getByTestId('friends-empty')).toBeVisible();
+    await expect(page.getByTestId('board-loading')).toHaveCount(0);
+    await expect(page.getByTestId('friends-refresh')).toBeEnabled();
+    await page.getByTestId('friend-add-input').fill(nameB.toUpperCase());
+    // Submit with Enter: a click makes Playwright scroll the pager sideways (the button is still
+    // animating), which switches the tab under it. A real tap does not do that.
+    await expect(page.getByTestId('friend-add-submit')).toBeEnabled();
+    await page.getByTestId('friend-add-input').press('Enter');
+    await expect(page.getByTestId('friend-add-notice')).toBeVisible();
+    await expect(page.getByTestId(`friend-outgoing-${idB}`)).toBeVisible();
+    expect(await friendshipsOf(idA)).toEqual([{ user_id: idA, friend_id: idB, status: 'pending' }]);
+
+    // B sees the request (the tab loads when it becomes active) and accepts
+    await openTab(pageB, 'friends');
+    await expect(pageB.getByTestId(`friend-incoming-${idA}`)).toContainText(nameA);
+    await pageB.getByTestId(`friend-accept-${idA}`).click();
+    await expect(pageB.getByTestId(`friend-row-${idA}`)).toBeVisible();
+    await expect(pageB.getByTestId('friends-incoming')).toHaveCount(0);
+    expect(await friendshipsOf(idA)).toEqual([
+      { user_id: idA, friend_id: idB, status: 'accepted' },
+    ]);
+
+    // A sees B in the list after reloading
+    await reloadToMenu(page);
+    await openTab(page, 'friends');
+    await expect(page.getByTestId(`friend-row-${idB}`)).toContainText(nameB);
+    await expect(page.getByTestId('friends-outgoing')).toHaveCount(0);
+
+    // Leaderboard "Freunde" and "Global" show both players, each side marks itself
+    for (const [p, me, other] of [
+      [page, idA, idB],
+      [pageB, idB, idA],
+    ] as const) {
+      await p.getByTestId('board-friends').click();
+      await expect(p.getByTestId(`board-row-${me}`)).toHaveAttribute('aria-current', 'true');
+      await expect(p.getByTestId(`board-row-${other}`)).toBeVisible();
+      await p.getByTestId('board-global').click();
+      await expect(p.getByTestId(`board-row-${me}`)).toBeVisible();
+      await expect(p.getByTestId(`board-row-${other}`)).toBeVisible();
+    }
+
+    // A removes B (with confirmation); after a reload B no longer sees A
+    await page.getByTestId(`friend-remove-${idB}`).click();
+    await page.getByTestId(`friend-remove-yes-${idB}`).click();
+    await expect(page.getByTestId(`friend-row-${idB}`)).toHaveCount(0);
+    await expect(page.getByTestId('friends-empty')).toBeVisible();
+    expect(await friendshipsOf(idA)).toEqual([]);
+    await reloadToMenu(pageB);
+    await openTab(pageB, 'friends');
+    await expect(pageB.getByTestId('friends-empty')).toBeVisible();
+    await expect(pageB.getByTestId(`friend-row-${idA}`)).toHaveCount(0);
+    await pageB.getByTestId('board-friends').click();
+    await expect(pageB.getByTestId(`board-row-${idA}`)).toHaveCount(0);
+    expect(errorsB).toEqual([]);
+  } finally {
+    await contextB.close();
+  }
+  expect(errorsA).toEqual([]);
 });
