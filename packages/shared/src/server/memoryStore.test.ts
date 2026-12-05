@@ -247,7 +247,7 @@ describe('createMatch', () => {
     expect(code(await store.createMatch('nobody', LEVEL, PROFILE, 1, 1))).toBe('not_found');
     expect(code(await store.createMatch(B, LEVEL, PROFILE, 1, 1))).toBe('username_missing');
     for (const args of [
-      ['master', PROFILE, 1, 1],
+      ['legend', PROFILE, 1, 1],
       [LEVEL, 'Bad Profile', 1, 1],
       [LEVEL, PROFILE, -1, 1],
       [LEVEL, PROFILE, 2 ** 53, 1],

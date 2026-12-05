@@ -11,12 +11,12 @@
 export const MAX_REPORTED_PICKS = 400;
 
 /**
- * Most decisions of the hard bot (and of any future, expensive level) the server recomputes
- * per report. They are expensive (Monte Carlo: about 20 ms in round 1, up to about 0.4 s in
- * late rounds in the VM), so the server checks a random sample: after the replay, in random
- * order, every decision of the match with the same chance. The client cannot know which. In
- * practice VERIFY_BUDGET_MS usually ends the sample earlier; this cap keeps the cost bounded on
- * fast machines too. A cheat that changes k of n bot picks stays undetected with probability
+ * Most decisions of the hard and master bots (and of any future, expensive level) the server
+ * recomputes per report. They are expensive (Monte Carlo: tens of milliseconds in round 1, up
+ * to about 0.8 s for master and about 1 s for hard in late rounds in the VM, D-095), so the
+ * server checks a random sample: after the replay, in random order, every decision of the
+ * match with the same chance. The client cannot know which. In practice VERIFY_BUDGET_MS
+ * usually ends the sample earlier; this cap keeps the cost bounded on fast machines too. A cheat that changes k of n bot picks stays undetected with probability
  * C(n - k, c) / C(n, c) for c checked decisions (one changed pick: 1 - c / n).
  */
 export const HARD_CHECK_MAX = 6;

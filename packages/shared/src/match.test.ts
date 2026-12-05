@@ -407,7 +407,7 @@ describe('serverCheckPolicy', () => {
   it('samples the hard and master bots (and unknown levels) after the replay', () => {
     const randInt = (n: number): number => n - 1;
     const now = (): number => 0;
-    for (const level of ['hard', 'master', UNKNOWN_LEVEL]) {
+    for (const level of ['hard', 'master', UNKNOWN_LEVEL] as BotLevelId[]) {
       const policy = serverCheckPolicy(level, randInt, now);
       expect(policy).toEqual({
         sample: { randInt, budgetMs: VERIFY_BUDGET_MS, maxChecks: HARD_CHECK_MAX },
