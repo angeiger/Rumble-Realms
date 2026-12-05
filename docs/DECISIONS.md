@@ -1060,3 +1060,31 @@ M5 ist groß und braucht für das Spiel gegen Menschen einen neuen Teil (Echtzei
 Am 17.11.2026 stand in Vercel als `VITE_SUPABASE_URL` die Adresse der REST-Schnittstelle (`…supabase.co/rest/v1/`).
 Die App meldete deshalb „Keine Verbindung“. Die App entfernt jetzt Schrägstriche am Ende und einen angehängten
 Pfad wie `/rest/v1` selbst und benutzt nur `https://<projekt>.supabase.co`.
+
+### D-097 Stand von M5a zum Gate (05.12.2026)
+
+Fertig und geprüft (Lint, Typecheck, 540 Engine-Tests, 195 Tests der Server-Logik, 347 Client-Tests, 32 Tests der
+Werkzeuge, 736 SQL-Prüfungen, 36 Backend-Tests gegen den lokalen Stack, 19 Browser-Tests ohne Server, 8 Browser-Tests
+gegen den lokalen Stack):
+
+- **Freunde (D-094):** hinzufügen per Benutzername, Anfragen annehmen oder ablehnen, entfernen bzw. zurückziehen.
+  Neue Migration `20261117120000_friends.sql` (drei Schreibfunktionen, nur für die Function aufrufbar) und drei
+  neue Aktionen der Function.
+- **Rangliste (D-094):** „Freunde“ und „Global“ (beste 100) im Freunde-Tab, eigener Platz auch außerhalb der 100.
+- **Bot „Meister“ (D-095):** drei Profile (Drachenmutter Glutschuppe, Väterchen Frostbeule, Fürst Finsterzahn),
+  Karten auf Level 4 mit allen drei Upgrades, 8 Simulationen pro Platz (Schwer: 6). Gegen „Schwer“ gewinnt er
+  80 % von 100 Matches. Rechenzeit in der VM: im Mittel 0,12 s, höchstens 0,42 s pro Entscheidung; der Server
+  braucht für Nachspielen plus die langsamste Entscheidung unter 0,5 s (Grenze 2 s). Werte in `docs/BALANCE.md`.
+- **`ENGINE_VERSION` 5**, das Referenz-Match ist neu erzeugt. Offene Matches der Version 4 verwirft der Server beim
+  nächsten Start ohne Wertung (D-095).
+- **Server-Adresse (D-096):** Die App kürzt eine falsch eingetragene Adresse selbst auf `https://<projekt>.supabase.co`.
+- Die Bot-Auswahl zeigt beim Meister „alle 3 Upgrades“ statt der Upgrades, die Level 4 allein freischalten würde.
+
+Beim Gate am Gerät bitte besonders prüfen:
+
+- Im Browser-Test hat ein emulierter Mausklick auf „Hinzufügen“ den Tab seitlich weitergeschoben (der Test drückt
+  deshalb Enter). Mit echtem Tippen tritt das vermutlich nicht auf. Bitte am Handy prüfen, ob Tippen auf
+  „Hinzufügen“ bei offener Tastatur auf dem Freunde-Tab bleibt.
+
+Nach dem Merge nötig (docs/DEPLOY.md): Migration einspielen **und** Function ausliefern. Ohne die neue Function
+meldet die App wegen `ENGINE_VERSION` 5 beim Start eines Bot-Matches „neue Version“.
