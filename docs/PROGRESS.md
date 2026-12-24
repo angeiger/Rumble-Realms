@@ -8,7 +8,8 @@ Stand: 24.12.2026, 12:40 UTC. Gearbeitet wird in `.claude/worktrees/m6` (Branch 
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
-- **Weiterarbeiten, bis er stoppt**, auch über einen Reset des 5-Stunden-Limits hinweg. Die 90-%-Regel gilt nicht mehr.
+- **Nach dem M6-Gate ist erst einmal Schluss** (neueste Vorgabe): laufende Pakete, Selbsttest und Pull Request von M6 noch
+  fertigstellen, danach nichts Neues anfangen.
 - Er testet am Abend **mehrere Gates auf einmal** (M5a, M5b, M6). Der Koordinator prüft jedes Gate vorher selbst (D-098).
   Gemergt wird nichts.
 - Bis zu 5 Subagenten, benannt mit Modell und Aufgabe („Opus high · M6 Ton“).
