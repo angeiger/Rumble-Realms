@@ -45,9 +45,10 @@ import {
   handleSpendJokers,
   handleUnlockUpgrade,
   ticketOfMatch,
+  type ServerStore,
 } from './handlers.ts';
 import { createMemoryStore, type MemoryStore } from './memoryStore.ts';
-import type { ServerEnv, Store } from './store.ts';
+import type { ServerEnv } from './store.ts';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -90,18 +91,18 @@ function failure(r: ApiResponse<unknown>): ApiError {
   return r.error;
 }
 
-async function profile(store: Store, user: string) {
+async function profile(store: ServerStore, user: string) {
   const p = await store.getProfile(user);
   if (p === null) throw new Error('no profile');
   return p;
 }
 
-async function card(store: Store, user: string, id: string) {
+async function card(store: ServerStore, user: string, id: string) {
   return (await store.getCards(user)).find((c) => c.card_id === id);
 }
 
 /** A store with some methods replaced (the MemoryStore's methods do not use `this`). */
-function override(store: MemoryStore, methods: Partial<Store>): Store {
+function override(store: MemoryStore, methods: Partial<ServerStore>): ServerStore {
   return { ...store, ...methods };
 }
 
@@ -112,7 +113,7 @@ function maxOutDeck(store: MemoryStore, user: string): void {
   }
 }
 
-async function newMatch(store: Store, env: ServerEnv, user: string, botLevel: BotLevelId) {
+async function newMatch(store: ServerStore, env: ServerEnv, user: string, botLevel: BotLevelId) {
   return data(
     await handleCreateMatch(store, env, user, { botLevel, engineVersion: ENGINE_VERSION }),
   ).ticket;
@@ -159,7 +160,13 @@ function playFor(ticket: MatchTicket, want: MatchOutcome): Played {
   throw new Error(`playFor: no ${want} in ${MAX_TRIES} tries`);
 }
 
-function report(store: Store, env: ServerEnv, user: string, matchId: string, picks: number[]) {
+function report(
+  store: ServerStore,
+  env: ServerEnv,
+  user: string,
+  matchId: string,
+  picks: number[],
+) {
   return handleReportMatch(store, env, user, { matchId, picks });
 }
 
