@@ -130,7 +130,7 @@ export class FakeContext {
     this.filters.push(f);
     return f;
   }
-  createDynamicsCompressor(): FakeNode & Record<string, FakeParam> {
+  createDynamicsCompressor() {
     return Object.assign(new FakeNode(), {
       threshold: new FakeParam(),
       knee: new FakeParam(),
@@ -139,10 +139,13 @@ export class FakeContext {
       release: new FakeParam(),
     });
   }
-  createWaveShaper(): FakeNode & { curve: unknown; oversample: string } {
+  createWaveShaper() {
     return Object.assign(new FakeNode(), { curve: null as unknown, oversample: 'none' });
   }
-  createBuffer(_channels: number, length: number): { duration: number; getChannelData: () => Float32Array } {
+  createBuffer(
+    _channels: number,
+    length: number,
+  ): { duration: number; getChannelData: () => Float32Array } {
     const data = new Float32Array(length);
     return { duration: length / this.sampleRate, getChannelData: () => data };
   }

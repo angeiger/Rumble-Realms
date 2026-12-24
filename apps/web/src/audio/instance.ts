@@ -55,4 +55,3 @@ export function playBattleEvent(e: BattleEvent, shooter?: CardId): void {
     // Sound never breaks the game.
   }
 }
-

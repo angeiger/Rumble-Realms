@@ -181,7 +181,11 @@ export class AudioEngine {
     try {
       if (ctx !== null) {
         if (hidden) void ctx.suspend().catch(() => undefined);
-        else void ctx.resume().then(() => this.notify(), () => undefined);
+        else
+          void ctx.resume().then(
+            () => this.notify(),
+            () => undefined,
+          );
       }
     } catch {
       // Ignored: sound must never break the app.
@@ -199,7 +203,7 @@ function makeNoise(ctx: AudioContext): AudioBuffer {
   let seed = 22222;
   for (let i = 0; i < length; i++) {
     seed = (seed * 1664525 + 1013904223) >>> 0;
-    data[i] = (seed / 0x80000000) - 1;
+    data[i] = seed / 0x80000000 - 1;
   }
   return buffer;
 }
