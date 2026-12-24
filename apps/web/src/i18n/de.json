@@ -364,6 +364,7 @@
   "pack.gold": "+{n} Gold",
   "pack.jokers": "+{n} Joker",
   "pack.newCard": "Neue Karte!",
+  "pack.remainingOne": "Noch 1 weiteres Pack wartet.",
   "pack.remaining": "Noch {n} weitere Packs warten.",
   "pack.button": "Pack öffnen",
   "pack.buttonCount": "Pack öffnen ({n} warten)",

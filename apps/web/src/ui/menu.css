@@ -597,50 +597,302 @@
   opacity: 0.8;
 }
 
-.pack-stage {
-  display: grid;
-  place-items: center;
-  margin: 6px 0 14px;
+/* Pack opening (SPEC 7.4): fixed-size stage and info slot, so nothing jumps between the phases. */
+.pack-show {
+  --tone: #ffc83a;
+  --tone-dark: #c27a00;
+  --tone-glow: #fff1b8;
 }
 
-.pack-stage .chest {
+.pack-show[data-tone='joker'] {
+  --tone: #b27bff;
+  --tone-dark: #6d3fc0;
+  --tone-glow: #ece0ff;
+}
+
+.pack-show[data-tone='common'] {
+  --tone: #c5ccdb;
+  --tone-dark: #8791aa;
+  --tone-glow: #f4f6fb;
+}
+
+.pack-show[data-tone='rare'] {
+  --tone: #ffb02e;
+  --tone-dark: #c27a00;
+  --tone-glow: #fff1b8;
+}
+
+.pack-show[data-tone='epic'] {
+  --tone: #b27bff;
+  --tone-dark: #6d3fc0;
+  --tone-glow: #ece0ff;
+}
+
+.pack-stage {
+  position: relative;
+  height: 190px;
+  margin: 0 -6px;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 14px;
+  cursor: pointer;
+}
+
+.pack-show:not(.pack-show--closed) .pack-stage {
+  cursor: default;
+}
+
+.pack-chest-wrap {
+  position: relative;
+  z-index: 2;
+}
+
+.pack-chest-wrap .chest {
+  display: block;
+  overflow: visible;
+  transform-origin: 50% 100%;
   animation: chest-bob 1.6s ease-in-out infinite;
 }
 
-.pack-stage--shake .chest {
-  animation: chest-shake 0.4s linear infinite;
+.pack-show--shaking .chest {
+  animation:
+    chest-shake-grow 0.7s linear,
+    chest-shake-loop 0.16s linear 0.7s infinite;
+}
+
+.pack-show--bursting .chest {
+  animation: chest-pop 0.5s ease-out forwards;
+}
+
+.pack-show--bursting .pack-chest-wrap,
+.pack-show--reward .pack-chest-wrap {
+  animation: chest-away 0.4s ease-in 0.45s forwards;
 }
 
 .chest__lid {
-  transition: transform 0.3s var(--ease-spring);
+  transition:
+    transform 0.28s var(--ease-spring),
+    opacity 0.28s;
+}
+
+.chest--open .chest__lid {
+  transform: translate(-6px, -38px) rotate(-24deg);
 }
 
 @keyframes chest-bob {
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
-@keyframes chest-shake {
   0%,
   100% {
-    transform: rotate(0);
+    transform: scale(1, 1);
   }
-  25% {
-    transform: rotate(-6deg) scale(1.04);
-  }
-  75% {
-    transform: rotate(6deg) scale(1.04);
+  50% {
+    transform: translateY(-4px) scale(0.97, 1.04);
   }
 }
 
-.pack-reward {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  margin: 8px 0 16px;
-  animation: pop-in 0.4s var(--ease-spring);
+@keyframes chest-shake-grow {
+  0% {
+    transform: rotate(0);
+  }
+  10% {
+    transform: rotate(-2deg);
+  }
+  20% {
+    transform: rotate(2.5deg);
+  }
+  30% {
+    transform: rotate(-3.5deg) scale(1.01);
+  }
+  40% {
+    transform: rotate(4.5deg) scale(1.02);
+  }
+  50% {
+    transform: rotate(-5.5deg) scale(1.03);
+  }
+  60% {
+    transform: rotate(6.5deg) scale(1.04);
+  }
+  70% {
+    transform: rotate(-7.5deg) scale(1.05);
+  }
+  80% {
+    transform: rotate(8deg) scale(1.06);
+  }
+  90% {
+    transform: rotate(-8deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(0) scale(1.06);
+  }
+}
+
+@keyframes chest-shake-loop {
+  0%,
+  100% {
+    transform: rotate(0) scale(1.06);
+  }
+  25% {
+    transform: rotate(-8deg) scale(1.06);
+  }
+  75% {
+    transform: rotate(8deg) scale(1.06);
+  }
+}
+
+/* Squash and stretch when the lid springs open. */
+@keyframes chest-pop {
+  0% {
+    transform: scale(1.06, 0.88);
+  }
+  25% {
+    transform: translateY(-14px) scale(0.9, 1.16);
+  }
+  55% {
+    transform: scale(1.08, 0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes chest-away {
+  to {
+    opacity: 0;
+    transform: translateY(18px) scale(0.85);
+  }
+}
+
+/* Light rays behind the chest; colour follows the reward. */
+.pack-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 280px;
+  height: 280px;
+  margin: -140px 0 0 -140px;
+  border-radius: 50%;
+  opacity: 0;
+  background: repeating-conic-gradient(from 0deg, var(--tone) 0deg 12deg, transparent 12deg 30deg);
+  -webkit-mask-image: radial-gradient(circle, #000 15%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 15%, transparent 68%);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.pack-show--bursting .pack-rays,
+.pack-show--reward .pack-rays {
+  animation:
+    rays-in 0.5s ease-out forwards,
+    rays-spin 6s linear infinite;
+}
+
+.pack-show[data-tone='epic'] .pack-rays,
+.pack-show--new .pack-rays {
+  width: 340px;
+  height: 340px;
+  margin: -170px 0 0 -170px;
+}
+
+@keyframes rays-in {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+  to {
+    opacity: 0.85;
+    scale: 1;
+  }
+}
+
+@keyframes rays-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* Sparks and confetti: at most 16 small squares flying out of the chest. */
+.pack-sparks {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  width: 0;
+  height: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.pack-spark {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--outline);
+  border-radius: 3px;
+  background: var(--tone);
+  opacity: 0;
+  animation: spark-fly 0.9s ease-out var(--delay) forwards;
+}
+
+.pack-spark--1 {
+  background: var(--tone-glow);
+  border-radius: 50%;
+}
+
+.pack-spark--2 {
+  background: #fff;
+}
+
+@keyframes spark-fly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.4);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1);
+  }
+}
+
+/* The reward flies in an arc (x linear, y with a rise and fall) and lands big in the middle. */
+.pack-fly {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  margin: -65px 0 0 -65px;
+  animation: fly-x 0.6s linear backwards;
+}
+
+.pack-fly__y {
+  animation: fly-y 0.6s cubic-bezier(0.3, 0.6, 0.4, 1) backwards;
+}
+
+@keyframes fly-x {
+  from {
+    transform: translateX(-46px);
+  }
+}
+
+@keyframes fly-y {
+  0% {
+    transform: translateY(70px) scale(0.25) rotate(-20deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  55% {
+    transform: translateY(-14px) scale(1.1) rotate(6deg);
+  }
+  80% {
+    transform: translateY(6px) scale(0.94);
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(0);
+  }
 }
 
 .pack-reward__art {
@@ -650,11 +902,24 @@
   height: 130px;
   border: 4px solid var(--outline);
   border-radius: 18px;
-  background: linear-gradient(180deg, #ffd95e 0%, #c27a00 100%);
+  background: linear-gradient(180deg, var(--tone) 0%, var(--tone-dark) 100%);
+  box-shadow: 0 0 0 4px var(--tone-glow);
 }
 
 .pack-reward__art--icon {
-  background: radial-gradient(circle, #fff1b8 0%, #ffc83a 100%);
+  background: radial-gradient(circle, var(--tone-glow) 0%, var(--tone) 100%);
+}
+
+.pack-show--new .pack-reward__art {
+  animation: art-glow 0.9s ease-in-out 0.6s 2;
+}
+
+@keyframes art-glow {
+  50% {
+    box-shadow:
+      0 0 0 6px var(--tone-glow),
+      0 0 26px 10px var(--tone);
+  }
 }
 
 .pack-reward__art .figure {
@@ -662,6 +927,33 @@
   width: auto;
   aspect-ratio: 100 / 110;
   filter: drop-shadow(0 3px 0 rgb(20 23 46 / 0.35));
+}
+
+/* The rays reach far; title and texts stay above them. */
+.pack-dialog .dialog__title,
+.pack-info-slot {
+  position: relative;
+  z-index: 1;
+}
+
+.pack-info-slot {
+  min-height: 104px;
+  margin: 6px 0 10px;
+}
+
+.pack-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  animation: info-in 0.25s ease-out 0.6s backwards;
+}
+
+@keyframes info-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 .pack-reward__name {
@@ -673,6 +965,7 @@
   font-family: var(--font-display);
   font-size: 1.7rem;
   color: #1d7a34;
+  font-variant-numeric: tabular-nums;
 }
 
 .pack-reward__new {
@@ -683,6 +976,41 @@
   font-family: var(--font-display);
   font-size: 1rem;
   transform: rotate(-3deg);
+  animation: new-badge 0.5s var(--ease-spring) 0.75s backwards;
+}
+
+@keyframes new-badge {
+  from {
+    opacity: 0;
+    transform: rotate(-12deg) scale(2.2);
+  }
+}
+
+/* Skipped by a tap: straight to the final state. */
+.pack-show--skipped .pack-fly,
+.pack-show--skipped .pack-fly__y,
+.pack-show--skipped .pack-info,
+.pack-show--skipped .pack-reward__new,
+.pack-show--skipped .pack-reward__art,
+.pack-show--skipped .pack-chest-wrap {
+  animation: none;
+}
+
+.pack-show--skipped .pack-chest-wrap {
+  opacity: 0;
+}
+
+.pack-show--skipped .pack-sparks {
+  display: none;
+}
+
+.pack-show--skipped .pack-rays {
+  opacity: 0.85;
+  animation: rays-spin 6s linear infinite;
+}
+
+.pack-dialog__later--hidden {
+  visibility: hidden;
 }
 
 .result__open-pack {
@@ -691,10 +1019,31 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tile__up,
-  .pack-stage .chest,
-  .pack-stage--shake .chest,
-  .pack-reward {
+  .pack-chest-wrap .chest,
+  .pack-show--shaking .chest,
+  .pack-show--bursting .chest,
+  .pack-show--bursting .pack-chest-wrap,
+  .pack-show--reward .pack-chest-wrap,
+  .pack-fly__y,
+  .pack-reward__art,
+  .pack-reward__new {
     animation: none;
+  }
+
+  .pack-show--bursting .pack-chest-wrap,
+  .pack-show--reward .pack-chest-wrap {
+    opacity: 0;
+  }
+
+  .pack-rays,
+  .pack-sparks {
+    display: none;
+  }
+
+  /* Only a short fade-in of the reward. */
+  .pack-fly,
+  .pack-info {
+    animation: fade-in 0.25s ease-out;
   }
 }
 
