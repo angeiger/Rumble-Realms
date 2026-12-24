@@ -208,7 +208,8 @@ export async function mountPerfHarness(root: HTMLElement): Promise<void> {
     int('arena', 1),
   );
   if (renderer === null) throw new Error('No renderer');
-  const clockwork = tickers[0];
+  // Pixi starts a ticker of its own first; the last one belongs to the application.
+  const clockwork = tickers.at(-1);
   if (clockwork === undefined) throw new Error('No ticker');
   clockwork.lastTime = 0;
   let clock = 0;
