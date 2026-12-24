@@ -4,7 +4,7 @@
 Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
 in `docs/DECISIONS.md` (D-098 bis D-112).
 
-Stand: 24.12.2026, 19:05 UTC. Alle Meilensteine sind gebaut und warten auf Andreas; für den Abschluss läuft der Selbsttest.
+Stand: 24.12.2026, 19:50 UTC. Alle Meilensteine sind gebaut und selbst getestet. Jetzt ist Andreas dran: testen und mergen.
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
@@ -21,7 +21,7 @@ Stand: 24.12.2026, 19:05 UTC. Alle Meilensteine sind gebaut und warten auf Andre
 | M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8 → `main`      | Selbsttest grün, wartet auf Andreas |
 | M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | 9 → M5a-Branch  | Selbsttest grün, wartet auf Andreas |
 | M6 Feinschliff                  | `m6-feinschliff` (auf M5b)     | 10 → M5b-Branch | Selbsttest grün, wartet auf Andreas |
-| Abschluss (M7)                  | `m7-abschluss` (auf M6)        | 11 → M6-Branch  | Selbsttest läuft                    |
+| Abschluss (M7)                  | `m7-abschluss` (auf M6)        | 11 → M6-Branch  | Selbsttest grün, wartet auf Andreas |
 
 Die Branches bauen aufeinander auf: erst M5a mergen, dann M5b, dann M6, dann den Abschluss. Nach dem Mergen sind Migration und Function
 von Hand einzuspielen: `docs/DEPLOY.md`.
@@ -112,17 +112,23 @@ Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen,
 | Server-Härtung nach der Sicherheitsprüfung                              | fertig und zusammengeführt (D-111), Tests mit lokalem Stack grün |
 | Bots im Web Worker                                                      | fertig, zusammengeführt und nachgemessen (D-109)                 |
 | Pakete zusammenführen, danach `pnpm sync:functions`                     | fertig                                                           |
-| Selbsttest (auch mit lokalem Stack), Robustheitslauf mit 10 000 Matches | läuft                                                            |
-| Pull Request auf `m6-feinschliff`, Gate-Bericht                         | offen als #11, Testergebnisse und GitHub-Prüfungen fehlen noch   |
+| Selbsttest (auch mit lokalem Stack), Robustheitslauf mit 10 000 Matches | fertig, Zahlen unten                                             |
+| Pull Request auf `m6-feinschliff`, Gate-Bericht                         | offen als #11, der Stand der GitHub-Prüfungen steht dort         |
 
 Push-Nachrichten und Capacitor (App-Verpackung) lässt Andreas weg (D-107). Gehen Agenten durch eine neue Sitzung verloren:
 die genannten Branches ansehen und die Aufgabe mit deren Stand neu vergeben. Schwere Läufe immer über
 `flock /tmp/rr-heavy.lock`.
+
+**Selbsttest vom 24.12.2026:** Lint, Typecheck, 1740 Unit-Tests (App 804, Engine 597, Server-Logik 303, Werkzeuge 36), Build,
+10 000 Matches im Robustheitslauf, 1305 SQL-Prüfungen, Deno-Prüfung (39), 61 Backend-Tests, 30 Browser-Tests ohne Server und 12
+mit Server. Die Functions von `main` und M6 bestehen ihre Backend-Tests auch mit der neuen Datenbank.
+
+Drei Browser-Tests waren unterwegs rot, jedes Mal wegen des Tests: Sonderkarten im Angebot, neuer Umschalter im Freunde-Tab,
+zweizeiliger Hinweis. Sie sind berichtigt.
 
 ## Nächster Schritt
 
 1. **Andreas:** testen und mergen. Reihenfolge: M5a (8), M5b (9), M6 (10), Abschluss (11). Testlisten stehen in den Pull
    Requests 10 und 11. Vor dem Mergen von 9, 10 und 11 jeweils **das Ziel umstellen:** oben neben dem Titel **Edit**, bei
    **base** `main` wählen. Zum Schluss einmal die Schritte in `docs/DEPLOY.md` (drei neue Migrationen, dann die Function).
-2. **Agent:** Selbsttest auswerten, Ergebnis in Pull Request 11 eintragen, GitHub-Prüfungen abwarten. Danach nur noch
-   Rückmeldungen aus Andreas' Test beheben.
+2. **Agent:** nur noch Rückmeldungen aus Andreas' Test beheben.
