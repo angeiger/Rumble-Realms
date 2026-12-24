@@ -18,18 +18,34 @@ begin
     (select array_agg(p.oid::regprocedure::text order by p.proname)
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.proname like 'rr\_%'),
-    array['rr_create_match(uuid,text,text,bigint,integer)',
+    array['rr_append_pick(uuid,uuid,integer,integer,integer[],integer,integer)',
+          'rr_create_match(uuid,text,text,bigint,integer)',
+          'rr_deck_setup(uuid)',
           'rr_finish_match(uuid,uuid,text,jsonb,integer,integer,integer,boolean)',
+          'rr_finish_online(uuid,uuid,integer,jsonb,text,integer[],integer[],integer[],integer[],boolean[])',
           'rr_friend_remove(uuid,uuid)',
           'rr_friend_request(uuid,text,integer)',
           'rr_friend_respond(uuid,uuid,boolean)',
+          'rr_has_open_match(uuid)',
+          'rr_invite_accept(uuid,text,bigint,integer,integer)',
+          'rr_invite_cancel(uuid,uuid)',
+          'rr_invite_create(uuid,uuid,text,integer,integer)',
           'rr_level_up_card(uuid,text,integer,integer,integer)',
+          'rr_match_starts(uuid[])',
+          'rr_new_online_match(text,uuid,uuid,jsonb,jsonb,bigint,integer,integer)',
+          'rr_online_match(uuid,uuid)',
+          'rr_open_online_match(uuid)',
+          'rr_open_online_match_id(uuid)',
           'rr_open_pack(uuid,uuid,jsonb)',
+          'rr_queue_leave(uuid)',
+          'rr_queue_poll(uuid,integer,integer,integer,integer,bigint,integer,integer)',
+          'rr_send(text,text,jsonb)',
+          'rr_send_state(jsonb)',
           'rr_set_deck(uuid,text[])',
           'rr_set_username(uuid,text,integer)',
           'rr_spend_jokers(uuid,text,integer,integer)',
           'rr_unlock_upgrade(uuid,text,integer,integer,integer)'],
-    'schema public has exactly the eleven write functions with these signatures');
+    'schema public has exactly these server functions with these signatures');
 
   for fn in
     select p.oid, p.oid::regprocedure::text as sig, p.prosecdef, p.proconfig, p.proacl, l.lanname
