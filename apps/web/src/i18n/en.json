@@ -288,6 +288,7 @@
   "username.state.free": "The name is free!",
   "username.state.unknown": "The name could not be checked. You can still try it.",
   "username.next": "Continue",
+  "username.back": "Back to sign-in",
   "username.save": "Save",
   "username.cancel": "Cancel",
   "error.username_taken": "This name is already taken.",

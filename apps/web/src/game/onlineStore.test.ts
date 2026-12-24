@@ -476,6 +476,18 @@ describe('match on the screen', () => {
     expect(server.playerLoads).toBe(playerLoads + 1);
   });
 
+  it('going back from the choice of a name to the sign-in keeps the invitation link', async () => {
+    await start();
+    const { player } = useAccountStore.getState();
+    useAccountStore.setState({
+      status: 'onboarding',
+      player: player === null ? null : { ...player, username: null },
+    });
+    store().setJoinCode('ABCDEFGH');
+    await useAccountStore.getState().signOut();
+    expect(store().joinCode).toBe('ABCDEFGH');
+  });
+
   it('signing out ends everything', async () => {
     await start();
     store().setJoinCode('ABCDEFGH');

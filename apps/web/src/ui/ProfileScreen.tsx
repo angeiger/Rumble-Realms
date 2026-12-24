@@ -5,7 +5,7 @@ import { fromPercent, toPercent, useAudioSettings } from '../audio/settings.ts';
 import type { AuthUser, PlayerState } from '../backend/types.ts';
 import { chooseLocale, t } from '../i18n/index.ts';
 import { useLocale } from '../i18n/useLocale.ts';
-import type { UiErrorCode } from './accountText.ts';
+import { errorText, type UiErrorCode } from './accountText.ts';
 import { EmailForm } from './EmailForm.tsx';
 import { InstallProfileEntry } from './InstallCard.tsx';
 import { LOCALES } from './LanguageSwitch.tsx';
@@ -27,15 +27,17 @@ export interface ProfileScreenProps {
   checkFree: (name: string) => Promise<boolean>;
   /** Saves the new name; resolves to the error to show, or null on success. */
   onRename: (name: string) => Promise<UiErrorCode | null>;
-  onLinkGoogle: () => Promise<boolean>;
-  onLinkEmail: (email: string) => Promise<boolean>;
-  onSignOut: () => void;
+  /** The account actions resolve like `onRename`. */
+  onLinkGoogle: () => Promise<UiErrorCode | null>;
+  onLinkEmail: (email: string) => Promise<UiErrorCode | null>;
+  onSignOut: () => Promise<UiErrorCode | null>;
   /** Plays the practice fight of the tutorial again (D-102). */
   onReplayTutorial?: () => void;
   /** Only for tests. */
   initialRenaming?: boolean;
   initialConfirmSignOut?: boolean;
   initialLinkingEmail?: boolean;
+  initialAccountError?: UiErrorCode | null;
 }
 
 function Row({ id, label, value }: { id: string; label: string; value: string }): ReactElement {
@@ -162,11 +164,20 @@ export function ProfileScreen({
   initialRenaming = false,
   initialConfirmSignOut = false,
   initialLinkingEmail = false,
+  initialAccountError = null,
 }: ProfileScreenProps): ReactElement {
   const locale = useLocale();
   const [renaming, setRenaming] = useState(initialRenaming);
   const [confirmSignOut, setConfirmSignOut] = useState(initialConfirmSignOut);
   const [linkingEmail, setLinkingEmail] = useState(initialLinkingEmail);
+  const [accountError, setAccountError] = useState(initialAccountError);
+  /** Runs an action of the account section and shows its failure there. */
+  const runAccount = async (action: () => Promise<UiErrorCode | null>): Promise<boolean> => {
+    setAccountError(null);
+    const failure = await action();
+    setAccountError(failure);
+    return failure === null;
+  };
   const isGuest = user?.isGuest ?? false;
   const renameAllowed = canRename(player);
   return (
@@ -268,7 +279,7 @@ export function ProfileScreen({
                 type="button"
                 className="btn btn--small profile-card__button"
                 data-testid="link-google"
-                onClick={() => void onLinkGoogle()}
+                onClick={() => void runAccount(onLinkGoogle)}
               >
                 {t('profile.linkGoogle')}
               </button>
@@ -284,9 +295,20 @@ export function ProfileScreen({
               </button>
             )}
             {isGuest && methods.email && linkingEmail && (
-              <EmailForm onSubmit={onLinkEmail} onCancel={() => setLinkingEmail(false)} />
+              <EmailForm
+                onSubmit={(email) => runAccount(() => onLinkEmail(email))}
+                onCancel={() => {
+                  setLinkingEmail(false);
+                  setAccountError(null);
+                }}
+              />
             )}
           </>
+        )}
+        {accountError !== null && (
+          <p className="field__error" data-testid="account-error" role="alert">
+            {errorText(accountError)}
+          </p>
         )}
         {confirmSignOut ? (
           <div className="pending-match__ask" data-testid="sign-out-ask" role="alertdialog">
@@ -300,7 +322,7 @@ export function ProfileScreen({
                 data-testid="sign-out-yes"
                 onClick={() => {
                   setConfirmSignOut(false);
-                  onSignOut();
+                  void runAccount(onSignOut);
                 }}
               >
                 {t('profile.signOutYes')}

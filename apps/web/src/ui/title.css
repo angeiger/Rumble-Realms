@@ -307,6 +307,31 @@
   margin: 0 0 8px;
 }
 
+/* A way out that does not compete with the main button. */
+.text-link {
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font-family: var(--font-text);
+  font-size: 1rem;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.text-link:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.text-link:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
 .lang-switch {
   display: flex;
   gap: 4px;

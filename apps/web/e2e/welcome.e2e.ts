@@ -1,4 +1,16 @@
 import { expect, test } from '@playwright/test';
+import { collectErrors } from './helpers.ts';
+
+test('Namenswahl: zurück zur Anmeldung und wieder hinein', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await page.getByTestId('welcome-play').click();
+  await page.getByTestId('username-back').click();
+  await expect(page.getByTestId('welcome-screen')).toBeVisible();
+  await page.getByTestId('welcome-play').click();
+  await expect(page.getByTestId('username-screen')).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
 test.describe('englischer Browser', () => {
   test.use({ locale: 'en-US' });

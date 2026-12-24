@@ -8,6 +8,7 @@ import {
   storedUser,
   storeOldSession,
 } from './accountServer.ts';
+import { openTab } from './helpers.ts';
 
 test.use({ baseURL: `http://127.0.0.1:${ACCOUNT_APP_PORT}`, serviceWorkers: 'block' });
 
@@ -75,4 +76,32 @@ test('Gelöschtes Konto: zurück zur Anmeldung, der Einladungslink bleibt gemerk
   await expect(page.getByTestId('username-screen')).toBeVisible();
   expect(await storedUser(page)).toBe(NEW_ID);
   expect(await page.evaluate(() => localStorage.getItem('rr.join.v1'))).toContain('ABCDEFGH');
+});
+
+test('Profil: Fehler beim Sichern und Abmelden sind zu sehen, das Konto bleibt', async ({
+  page,
+  context,
+}) => {
+  const server = await fakeAccountServer(context);
+  await storeOldSession(page);
+  await page.goto('/');
+  await openTab(page, 'profile');
+  await page.getByTestId('link-email').click();
+  await page.getByTestId('email-input').fill('anna@example.com');
+  await page.getByTestId('email-submit').click();
+  await expect(page.getByTestId('account-error')).toContainText('nicht geklappt');
+
+  server.state = 'down';
+  await page.getByTestId('sign-out').click();
+  await expect(page.getByTestId('sign-out-text')).toContainText('für immer verloren');
+  await page.getByTestId('sign-out-yes').click();
+  await expect(page.getByTestId('account-error')).toContainText('Keine Verbindung');
+  await expect(page.getByTestId('profile-username')).toHaveText('AltesKonto');
+  expect(await storedUser(page)).toBe(OLD_ID);
+
+  server.state = 'up';
+  await page.getByTestId('sign-out').click();
+  await page.getByTestId('sign-out-yes').click();
+  await expect(page.getByTestId('welcome-screen')).toBeVisible();
+  expect(await storedUser(page)).toBeNull();
 });

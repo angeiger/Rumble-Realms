@@ -96,7 +96,11 @@ export function viewProps(over: Partial<AppViewProps> = {}): AppViewProps {
       onEmail: yes,
     },
     onRetry: noop,
-    username: { checkFree: async () => true, onSubmit: async () => null },
+    username: {
+      checkFree: async () => true,
+      onSubmit: async () => null,
+      onBack: async () => null,
+    },
     title: {
       botLevel: 'easy',
       onBotLevel: noop,
@@ -112,9 +116,9 @@ export function viewProps(over: Partial<AppViewProps> = {}): AppViewProps {
       methods: { guest: true, google: false, email: false },
       checkFree: async () => true,
       onRename: async () => null,
-      onLinkGoogle: yes,
-      onLinkEmail: yes,
-      onSignOut: noop,
+      onLinkGoogle: async () => null,
+      onLinkEmail: async () => null,
+      onSignOut: async () => null,
     },
     pack: {
       open: false,

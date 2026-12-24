@@ -288,6 +288,7 @@
   "username.state.free": "Der Name ist frei!",
   "username.state.unknown": "Der Name konnte nicht geprüft werden. Du kannst es trotzdem versuchen.",
   "username.next": "Weiter",
+  "username.back": "Zurück zur Anmeldung",
   "username.save": "Speichern",
   "username.cancel": "Abbrechen",
   "error.username_taken": "Dieser Name ist schon vergeben.",

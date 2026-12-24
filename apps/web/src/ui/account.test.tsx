@@ -19,6 +19,7 @@ import {
   localUsernameState,
   type UsernameState,
 } from './usernameCheck.ts';
+import { UsernameScreen } from './UsernameScreen.tsx';
 import {
   LoadingScreen,
   OfflineScreen,
@@ -122,6 +123,14 @@ describe('welcome screen', () => {
     const english = renderToString(<WelcomeScreen {...props} />);
     expect(english).toMatch(/aria-pressed="true"[^>]*data-testid="welcome-lang-en"/);
     expect(english).toContain('>Play<');
+  });
+
+  it('has a way back from the choice of a name', () => {
+    const html = renderToString(
+      <UsernameScreen checkFree={yes} onSubmit={async () => null} onBack={async () => null} />,
+    );
+    expect(html).toContain('data-testid="username-back"');
+    expect(html).toContain('Zurück zur Anmeldung');
   });
 
   it('has a loading screen with the logo', () => {
@@ -422,9 +431,9 @@ describe('profile tab', () => {
     methods: { guest: true, google: false, email: false },
     checkFree: async () => true,
     onRename: async () => null,
-    onLinkGoogle: yes,
-    onLinkEmail: yes,
-    onSignOut: noop,
+    onLinkGoogle: async () => null,
+    onLinkEmail: async () => null,
+    onSignOut: async () => null,
   };
   const view = (over: Partial<ProfileScreenProps> = {}, extra = {}): string =>
     renderToString(<ProfileScreen {...base} {...over} {...extra} />);
@@ -504,6 +513,14 @@ describe('profile tab', () => {
     expect(html).toContain('kein Server');
     expect(html).not.toContain('data-testid="guest-note"');
     expect(html).not.toContain('data-testid="link-google"');
+  });
+
+  it('shows why linking or signing out has failed', () => {
+    expect(view()).not.toContain('data-testid="account-error"');
+    const offline = view({ initialAccountError: 'unavailable' });
+    expect(offline).toContain('data-testid="account-error"');
+    expect(offline).toContain('Keine Verbindung');
+    expect(view({ initialAccountError: 'internal' })).toContain('Das hat nicht geklappt');
   });
 
   it('asks before signing out, guests get a clear warning', () => {
