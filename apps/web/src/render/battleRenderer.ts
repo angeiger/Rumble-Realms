@@ -3,6 +3,7 @@
  * clock once per frame and turns battle state and events into pictures.
  * The battle state is only read (SPEC 6.4).
  */
+import { playBattleEvent } from '../audio/instance.ts';
 import { DESTROY_RENDERER } from './destroy.ts';
 import {
   CARDS,
@@ -253,7 +254,11 @@ class Scene implements BattleRenderer {
     }
 
     const events = frame.events;
-    for (let i = 0; i < events.length; i++) this.handleEvent(events[i] as BattleEvent, battle);
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i] as BattleEvent;
+      playBattleEvent(e, e.type === 'shot' ? this.views.get(e.unit)?.card : undefined);
+      this.handleEvent(e, battle);
+    }
 
     this.views.update(battle, this.me, this.layout, frame.alpha, dt, this.now);
     this.effects.update(battle, this.views, frame.alpha, dt, this.now);

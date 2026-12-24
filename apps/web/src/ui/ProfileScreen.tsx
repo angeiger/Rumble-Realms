@@ -1,5 +1,7 @@
 import { ENGINE_VERSION, FREE_RENAMES } from '@rumble-realms/engine';
-import { useState, type ReactElement } from 'react';
+import { useState, type CSSProperties, type ReactElement } from 'react';
+import { playSfx } from '../audio/instance.ts';
+import { fromPercent, toPercent, useAudioSettings } from '../audio/settings.ts';
 import type { AuthUser, PlayerState } from '../backend/types.ts';
 import { chooseLocale, t, type Locale } from '../i18n/index.ts';
 import { useLocale } from '../i18n/useLocale.ts';
@@ -42,6 +44,96 @@ function Row({ id, label, value }: { id: string; label: string; value: string })
       <dt>{label}</dt>
       <dd data-testid={id}>{value}</dd>
     </div>
+  );
+}
+
+interface VolumeRowProps {
+  id: 'sfx' | 'music';
+  label: string;
+  sliderLabel: string;
+  on: boolean;
+  volume: number;
+  onToggle: (on: boolean) => void;
+  onVolume: (volume: number) => void;
+}
+
+/** Switch and slider of one sound channel. Both work with keyboard and screen reader. */
+export function VolumeRow({
+  id,
+  label,
+  sliderLabel,
+  on,
+  volume,
+  onToggle,
+  onVolume,
+}: VolumeRowProps): ReactElement {
+  const percent = toPercent(volume);
+  return (
+    <div className="sound-row" data-testid={`sound-${id}`}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        className={`sound-switch${on ? ' sound-switch--on' : ''}`}
+        data-testid={`${id}-switch`}
+        onClick={() => onToggle(!on)}
+      >
+        <span className="sound-switch__label">{label}</span>
+        <span className="sound-switch__state">{on ? t('profile.on') : t('profile.off')}</span>
+        <span className="sound-switch__track" aria-hidden="true">
+          <span className="sound-switch__knob" />
+        </span>
+      </button>
+      <input
+        type="range"
+        className="sound-slider"
+        min={0}
+        max={100}
+        step={5}
+        value={percent}
+        disabled={!on}
+        aria-label={sliderLabel}
+        aria-valuetext={t('profile.volumeValue', { percent })}
+        data-testid={`${id}-volume`}
+        style={{ '--fill': `${percent}%` } as CSSProperties}
+        onChange={(e) => onVolume(fromPercent(Number(e.currentTarget.value)))}
+      />
+    </div>
+  );
+}
+
+/** Sound settings: effects and music, each with a switch and a volume (saved in the browser). */
+export function SoundSettings(): ReactElement {
+  const s = useAudioSettings();
+  return (
+    <section className="profile-card" data-testid="sound-section">
+      <h2 className="profile-card__title">{t('profile.sound')}</h2>
+      <VolumeRow
+        id="sfx"
+        label={t('profile.sfx')}
+        sliderLabel={t('profile.volumeSfx')}
+        on={s.sfxOn}
+        volume={s.sfxVolume}
+        onToggle={(on) => {
+          s.setSfxOn(on);
+          if (on) playSfx('preview');
+        }}
+        onVolume={(v) => {
+          s.setSfxVolume(v);
+          playSfx('preview');
+        }}
+      />
+      <VolumeRow
+        id="music"
+        label={t('profile.music')}
+        sliderLabel={t('profile.volumeMusic')}
+        on={s.musicOn}
+        volume={s.musicVolume}
+        onToggle={s.setMusicOn}
+        onVolume={s.setMusicVolume}
+      />
+      <p className="profile-card__hint">{t('profile.soundHint')}</p>
+    </section>
   );
 }
 
@@ -146,6 +238,8 @@ export function ProfileScreen({
           ))}
         </div>
       </section>
+
+      <SoundSettings />
 
       <section className="profile-card" data-testid="account-section">
         <h2 className="profile-card__title">{t('profile.account')}</h2>
