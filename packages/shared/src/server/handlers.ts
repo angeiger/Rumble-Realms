@@ -13,8 +13,8 @@
  */
 import { BOT_LEVELS, ENGINE_VERSION, FREE_RENAMES, LOSS_GOLD } from '../../../engine/src/index.ts';
 import type { BotLevelId, CardId } from '../../../engine/src/index.ts';
-import { MAX_FRIENDSHIPS } from '../data/server.ts';
-import { serverCheckPolicy, verifyBotMatch } from '../match.ts';
+import { MAX_CALLS_PER_MINUTE, MAX_FRIENDSHIPS, REPORT_MIN_SHARE } from '../data/server.ts';
+import { botMatchMinMs, serverCheckPolicy, verifyBotMatch } from '../match.ts';
 import {
   arenaForElo,
   checkDeck,
@@ -33,7 +33,11 @@ import type {
   ApiAction,
   ApiCall,
   ApiResponse,
+  ApiResponseOf,
   MatchOutcome,
+  NoRewardReason,
+  OnlineBooking,
+  PackRow,
   PlayerCardRow,
   ProfileRow,
 } from '../protocol.ts';
@@ -90,6 +94,7 @@ function abandoned(picks: readonly number[]): FinishMatchInput {
     arena: 0,
     gold: 0,
     withPack: false,
+    minAgeMs: 0,
   };
 }
 
@@ -133,7 +138,15 @@ function forfeited(
   picks: readonly number[],
 ): FinishMatchInput {
   const { eloDelta, arena } = eloBooking(profile, botLevel, 'loss');
-  return { result: 'b_won', picks: [...picks], eloDelta, arena, gold: 0, withPack: false };
+  return {
+    result: 'b_won',
+    picks: [...picks],
+    eloDelta,
+    arena,
+    gold: 0,
+    withPack: false,
+    minAgeMs: 0, // giving up is possible at any time
+  };
 }
 
 function isKnownBotLevel(level: string): level is BotLevelId {
@@ -319,6 +332,12 @@ async function bookedResult(
   });
 }
 
+/** A win in a ranked match gives a pack; without one, the match ended too early. */
+function noRewardOf(booking: OnlineBooking, outcome: MatchOutcome): NoRewardReason | null {
+  if (booking.pairLimit) return 'pair_limit';
+  return outcome === 'win' && booking.packId === null ? 'early_end' : null;
+}
+
 /**
  * The booking of a match between humans from the caller's side (protocol.ts). The server ended
  * and booked it already; a friendly match has no booking.
@@ -333,8 +352,10 @@ function onlineBookedResult(
   if (row.result === 'pending') return err('match_rejected', 'incomplete');
   if (row.result === 'abandoned') return err('match_rejected', 'abandoned');
   const booking = row.bookings?.[side];
+  const outcome = onlineOutcomeOf(row.result, side);
+  const noReward = booking === undefined ? null : noRewardOf(booking, outcome);
   return ok({
-    outcome: onlineOutcomeOf(row.result, side),
+    outcome,
     eloDelta: booking?.eloDelta ?? 0,
     elo: profile.elo,
     highestArena: profile.highest_arena,
@@ -342,6 +363,7 @@ function onlineBookedResult(
     gold: booking?.gold ?? 0,
     packId: booking?.packId ?? null,
     repeated: true,
+    ...(noReward === null ? {} : { noReward }),
   });
 }
 
@@ -403,6 +425,7 @@ export const handleReportMatch: ActionHandler<'report_match'> = async (store, en
     arena,
     gold,
     withPack: outcome === 'win',
+    minAgeMs: Math.floor(botMatchMinMs(verdict) * REPORT_MIN_SHARE),
   });
   if (r.ok) {
     return ok({
@@ -426,12 +449,19 @@ export const handleReportMatch: ActionHandler<'report_match'> = async (store, en
     if (now === null) return noProfile();
     return bookedResult(store, user, again, now);
   }
-  return storeFailure('report_match', r.code, ['match_not_found']);
+  return storeFailure('report_match', r.code, ['match_not_found', 'report_too_early']);
 };
 
 // ---------------------------------------------------------------------------
 // Packs
 // ---------------------------------------------------------------------------
+
+/** The answer of `open_pack` for a pack that is open already: what the first call has booked. */
+function openedPack(pack: PackRow | null): ApiResponse<ApiResponseOf<'open_pack'>> {
+  if (pack === null) return err('pack_not_found');
+  if (pack.contents === null) return err('pack_already_opened');
+  return ok({ reward: pack.contents, cardUnlocked: pack.card_unlocked ?? false });
+}
 
 export const handleOpenPack: ActionHandler<'open_pack'> = async (store, env, user, req) => {
   const [profile, pack] = await Promise.all([
@@ -440,11 +470,15 @@ export const handleOpenPack: ActionHandler<'open_pack'> = async (store, env, use
   ]);
   if (profile === null) return noProfile();
   if (pack === null) return err('pack_not_found');
-  if (pack.opened) return err('pack_already_opened');
+  if (pack.opened) return openedPack(pack);
   const reward =
     pack.kind === 'welcome' ? welcomeReward() : rollPack(env.randInt, profile.highest_arena);
   const r = await store.openPack(user, pack.id, reward);
-  if (!r.ok) return storeFailure('open_pack', r.code, ['pack_not_found', 'pack_already_opened']);
+  if (!r.ok) {
+    // Another call was faster, with a reward of its own.
+    if (r.code === 'pack_already_opened') return openedPack(await store.getPack(user, pack.id));
+    return storeFailure('open_pack', r.code, ['pack_not_found']);
+  }
   return ok({ reward, cardUnlocked: r.value.cardUnlocked });
 };
 
@@ -549,13 +583,18 @@ export function handleApiCall(
   }
 }
 
-/** Checks a raw JSON body and runs it; a body that is not a valid call gives `bad_request`. */
+/**
+ * Entry point of the server: counts the call (`rate_limited` above MAX_CALLS_PER_MINUTE), checks
+ * the raw JSON body (`bad_request`) and runs it. The local mode has no server to protect and
+ * calls `handleApiCall` directly.
+ */
 export async function handleApiBody(
   store: ServerStore,
   env: ServerEnv,
   user: string,
   body: unknown,
 ): Promise<ApiResponse<unknown>> {
+  if (!(await store.countCall(user, MAX_CALLS_PER_MINUTE))) return err('rate_limited');
   const call = parseApiCall(body);
   if (call === null) return err('bad_request');
   return handleApiCall(store, env, user, call);

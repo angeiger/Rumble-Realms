@@ -82,13 +82,15 @@ export interface MemoryMatchRow extends MatchRow {
   player_a: string;
   /** All picks of both players as booked; [] while pending. */
   picks: number[];
+  /** By the clock of the store in milliseconds; 0 in snapshots from before this field. */
+  created_at: number;
 }
 
 export interface MemoryPackRow extends PackRow {
   user_id: string;
 }
 
-/** A row of `friendships` (without `created_at`; the store has no clock). */
+/** A row of `friendships` (without `created_at`, which nobody reads here). */
 export interface MemoryFriendshipRow {
   /** The player who sent the request. */
   user_id: string;
@@ -120,8 +122,9 @@ export interface MemoryStoreOptions {
    */
   newId?: () => string;
   /**
-   * Clock of the online part in milliseconds, must never go back (the database's `now()`).
-   * Tests pass their own to move time forward. Default: `Date.now`.
+   * Clock in milliseconds since 1970 UTC, must never go back (the database's `now()`): age of
+   * bot matches, calls per minute, everything of the online part. Tests pass their own to move
+   * time forward. Default: `Date.now`.
    */
   now?: () => number;
 }
@@ -297,6 +300,7 @@ function setupOf(v: unknown): PlayerConfig | null {
 function matchOf(v: unknown): MemoryMatchRow | null {
   if (!isPlainObject(v)) return null;
   const { id, player_a, seed, engine_version, bot_level, bot_profile, result, elo_delta_a } = v;
+  const createdAt = v.created_at ?? 0;
   const setup = setupOf(v.setup);
   if (
     typeof id !== 'string' ||
@@ -308,6 +312,7 @@ function matchOf(v: unknown): MemoryMatchRow | null {
     !isBotProfileFormat(bot_profile) ||
     setup === null ||
     !isPicks(v.picks) ||
+    !isInt(createdAt, 0, Number.MAX_SAFE_INTEGER) ||
     typeof result !== 'string' ||
     !(MATCH_RESULTS as readonly string[]).includes(result) ||
     (elo_delta_a !== null && !isInt(elo_delta_a, -INT32_MAX, INT32_MAX))
@@ -323,6 +328,7 @@ function matchOf(v: unknown): MemoryMatchRow | null {
     bot_profile,
     setup,
     picks: [...v.picks],
+    created_at: createdAt,
     result: result as MatchResult,
     elo_delta_a,
   };
@@ -370,7 +376,9 @@ function packOf(v: unknown): MemoryPackRow | null {
     if (contents === null) return null;
   }
   if (opened && contents === null) return null;
-  return { id, user_id, kind, match_id, opened, contents };
+  // Missing in snapshots from before this field.
+  const card_unlocked = typeof v.card_unlocked === 'boolean' ? v.card_unlocked : null;
+  return { id, user_id, kind, match_id, opened, contents, card_unlocked };
 }
 
 function copyContents(c: PackReward | null): PackReward | null {
@@ -384,6 +392,7 @@ function copyPack(p: MemoryPackRow): PackRow {
     match_id: p.match_id,
     opened: p.opened,
     contents: copyContents(p.contents),
+    card_unlocked: p.card_unlocked,
   };
 }
 
@@ -559,6 +568,7 @@ interface UserState {
 
 export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore {
   const data = loadMemoryStoreData(options.data);
+  const now = options.now ?? (() => Date.now());
   const users = new Map<string, UserState>();
   const matches = new Map<string, MemoryMatchRow>();
   const packs = new Map<string, MemoryPackRow>();
@@ -570,10 +580,16 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
     const u = users.get(d.user_id);
     if (u !== undefined) u.deck = d.cards;
   }
-  for (const m of data.matches) matches.set(m.id, m);
+  for (const m of data.matches) {
+    // The clock of the device was set back in the meantime: the match must not wait for it.
+    m.created_at = Math.min(m.created_at, now());
+    matches.set(m.id, m);
+  }
   for (const k of data.packs) packs.set(k.id, k);
   /** In the order the rows were created. */
   let friendships: MemoryFriendshipRow[] = data.friendships;
+  /** Calls per account in its last minute; not part of the snapshot. */
+  const calls = new Map<string, { minute: number; count: number }>();
 
   const generate = options.newId ?? (() => sequentialId(nextId++));
 
@@ -619,9 +635,16 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
     );
   }
 
-  /** Rows of a player: both directions, both states. */
-  function friendshipCount(user: string): number {
-    return friendships.filter((f) => f.user_id === user || f.friend_id === user).length;
+  /** Friends plus sent requests of a player; requests he has received are not his doing. */
+  function ownFriendships(user: string): number {
+    return friendships.filter(
+      (f) => f.user_id === user || (f.friend_id === user && f.status === 'accepted'),
+    ).length;
+  }
+
+  /** Open requests to a player. */
+  function receivedRequests(user: string): number {
+    return friendships.filter((f) => f.friend_id === user && f.status === 'pending').length;
   }
 
   function dropFriendship(row: MemoryFriendshipRow): void {
@@ -667,6 +690,7 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
         match_id: matchId,
         opened: false,
         contents: null,
+        card_unlocked: null,
       });
     }
     return {
@@ -678,7 +702,7 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
   }
 
   const online = createMemoryOnline({
-    now: options.now ?? (() => Date.now()),
+    now,
     freshId,
     profileOf: (user) => users.get(user)?.profile ?? null,
     setupOf: setupOfUser,
@@ -689,6 +713,15 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
 
   const store: MemoryStore = {
     ...online.store,
+
+    async countCall(user, limit) {
+      if (!users.has(user)) return true;
+      const minute = Math.floor(now() / 60_000);
+      const old = calls.get(user);
+      const count = old?.minute === minute ? old.count + 1 : 1;
+      calls.set(user, { minute, count });
+      return count <= limit;
+    },
 
     // --- Reads ---
 
@@ -754,6 +787,7 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
             match_id: null,
             opened: false,
             contents: null,
+            card_unlocked: null,
           });
         }
       } else {
@@ -867,6 +901,8 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
         bot_profile: botProfile,
         setup,
         picks: [],
+        // Whole milliseconds, also with a clock like performance.now().
+        created_at: Math.floor(now()),
         result: 'pending',
         elo_delta_a: null,
       };
@@ -876,13 +912,14 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
     },
 
     async finishMatch(user, matchId, input: FinishMatchInput) {
-      const { result, picks, eloDelta, arena, gold, withPack } = input;
+      const { result, picks, eloDelta, arena, gold, withPack, minAgeMs } = input;
       if (
         typeof matchId !== 'string' ||
         !isPicks(picks) ||
         !isInt(eloDelta, -INT32_MAX, INT32_MAX) ||
         !isInt(arena, 0, INT32_MAX) ||
         !isInt(gold, 0, INT32_MAX) ||
+        !isInt(minAgeMs, 0, INT32_MAX) ||
         typeof withPack !== 'boolean' ||
         !(['a_won', 'b_won', 'draw', 'abandoned'] as const).includes(result) ||
         (result === 'abandoned' && (eloDelta !== 0 || arena !== 0 || gold !== 0 || withPack)) ||
@@ -896,6 +933,7 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
       const m = ownMatch(user, matchId);
       if (m === null) return fail('match_not_found');
       if (m.result !== 'pending') return fail('match_not_pending');
+      if (now() - m.created_at < minAgeMs) return fail('report_too_early');
       const p = u.profile;
       if (result !== 'abandoned' && p.gold + gold > INT32_MAX) return fail('bad_request');
 
@@ -963,6 +1001,7 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
       } else {
         p.jokers += reward.jokers;
       }
+      k.card_unlocked = cardUnlocked;
       return done({ cardUnlocked });
     },
 
@@ -1000,7 +1039,11 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
         row.status = 'accepted';
         return done({ friend, status: 'accepted' as const });
       }
-      if (friendshipCount(user) >= maxRows || friendshipCount(t.id) >= maxRows) {
+      if (
+        ownFriendships(user) >= maxRows ||
+        ownFriendships(t.id) >= maxRows ||
+        receivedRequests(t.id) >= maxRows
+      ) {
         return fail('friend_limit');
       }
       friendships.push({ user_id: user, friend_id: t.id, status: 'pending' });
@@ -1084,7 +1127,12 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
         if (u.deck !== null) out.decks.push({ user_id: id, cards: [...u.deck] });
       }
       for (const m of matches.values()) {
-        out.matches.push({ ...copyMatch(m), player_a: m.player_a, picks: [...m.picks] });
+        out.matches.push({
+          ...copyMatch(m),
+          player_a: m.player_a,
+          picks: [...m.picks],
+          created_at: m.created_at,
+        });
       }
       for (const k of packs.values()) out.packs.push({ ...copyPack(k), user_id: k.user_id });
       for (const f of friendships) out.friendships.push({ ...f });

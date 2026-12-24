@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createMemoryStore } from '../_shared/packages/shared/src/index.ts';
+import { createMemoryStore, MAX_CALLS_PER_MINUTE } from '../_shared/packages/shared/src/index.ts';
 import type { ServerEnv, ServerStore } from '../_shared/packages/shared/src/index.ts';
 import { createApiHandler } from './handler.ts';
 import type { ApiHandlerDeps } from './handler.ts';
@@ -114,6 +114,22 @@ Deno.test('the friend actions answer their expected errors with status 200', asy
   assert.deepEqual(logs, []);
 });
 
+Deno.test('too many calls in one minute give rate_limited with status 200', async () => {
+  const store = createMemoryStore({ now: () => 60_000 });
+  store.addUser(USER);
+  const { handle, logs } = setup({ store });
+  const call = async () =>
+    (await handle(request('POST', { action: 'set_username', username: 'ab' }))).json();
+  for (let i = 0; i < MAX_CALLS_PER_MINUTE; i++) {
+    assert.equal((await call()).error.code, 'username_invalid');
+  }
+  const res = await handle(request('POST', { action: 'set_username', username: 'Hero_1' }));
+  assert.equal(res.status, 200);
+  assertCors(res);
+  assert.deepEqual(await res.json(), { ok: false, error: { code: 'rate_limited' } });
+  assert.deepEqual(logs, []);
+});
+
 Deno.test('an exception gives 500 and a log line without the token', async () => {
   const store = createMemoryStore();
   store.addUser(USER);
@@ -151,7 +167,7 @@ Deno.test('an unexpected store code (internal) is answered with 500', async () =
   const { handle, logs } = setup({ store: odd });
   const res = await handle(request('POST', { action: 'set_username', username: 'abc' }));
   assert.equal(res.status, 500);
-  const body = await res.json();
-  assert.equal(body.error.code, 'internal');
+  // The reason is for the log, not for the client.
+  assert.deepEqual(await res.json(), { ok: false, error: { code: 'internal' } });
   assert.match(logs[0] ?? '', /set_username: unexpected store error stale/);
 });

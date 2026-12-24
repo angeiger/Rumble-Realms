@@ -33,6 +33,7 @@ import type {
   PlayerIndex,
   Winner,
 } from '../../engine/src/index.ts';
+import { BOT_THINK_MS, INTRO_MS, MAX_BATTLE_SPEED, ROUND_END_MS, TICK_MS } from './data/online.ts';
 import { HARD_CHECK_MAX, MAX_REPORTED_PICKS, VERIFY_BUDGET_MS } from './data/server.ts';
 import type { MatchOutcome, MatchTicket } from './protocol.ts';
 
@@ -148,6 +149,8 @@ export type VerifyResult =
       winner: Winner;
       outcome: MatchOutcome;
       rounds: number;
+      /** Length of all battles together, in engine ticks. */
+      battleTicks: number;
       /** Bot decisions in the match. */
       botPicks: number;
       /** Bot decisions that were recomputed and matched. */
@@ -313,9 +316,28 @@ export function verifyBotMatch(
     winner,
     outcome: outcomeOf(winner),
     rounds: state.rounds.length,
+    battleTicks: state.rounds.reduce((sum, round) => sum + round.result.ticks, 0),
     botPicks,
     botPicksChecked,
   };
+}
+
+/**
+ * The shortest time in milliseconds in which the app can show a whole bot match, from the ticket
+ * to the result: every bot pick with its thinking time, every round with intro, battle at the
+ * highest speed and round end; the human picks at once. Resuming a match never shortens it,
+ * because a battle that was interrupted is shown again from its start.
+ */
+export function botMatchMinMs(match: {
+  rounds: number;
+  battleTicks: number;
+  botPicks: number;
+}): number {
+  return (
+    match.botPicks * BOT_THINK_MS +
+    match.rounds * (INTRO_MS + ROUND_END_MS) +
+    (match.battleTicks * TICK_MS) / MAX_BATTLE_SPEED
+  );
 }
 
 /**

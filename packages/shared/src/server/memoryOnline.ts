@@ -45,7 +45,7 @@ export interface MemoryOnlineHost {
   hasOpenBotMatch(user: string): boolean;
   areFriends(a: string, b: string): boolean;
   /** Books one side of a finished match on the player's profile and creates the pack. */
-  book(user: string, matchId: string, side: SideBooking): OnlineBooking;
+  book(user: string, matchId: string, side: SideBooking): Omit<OnlineBooking, 'pairLimit'>;
 }
 
 export interface MemoryOnline {
@@ -80,6 +80,7 @@ interface QueueEntry {
 
 const FIRST_ARENA = ARENAS[0]?.id ?? 1;
 const LAST_ARENA = ARENAS[ARENAS.length - 1]?.id ?? FIRST_ARENA;
+const DAY_MS = 86_400_000;
 const FINAL_RESULTS: readonly MatchResult[] = ['a_won', 'b_won', 'draw', 'abandoned'];
 
 function isMissed(value: unknown): value is [number, number] {
@@ -113,6 +114,8 @@ function isSide(side: SideBooking, wins: boolean): boolean {
 
 export function createMemoryOnline(host: MemoryOnlineHost): MemoryOnline {
   const matches = new Map<string, OnlineMatch>();
+  /** When each finished match ended, by the clock of the store. */
+  const finishedAt = new Map<string, number>();
   const invites = new Map<string, Invite>();
   const queue = new Map<string, QueueEntry>();
 
@@ -202,7 +205,8 @@ export function createMemoryOnline(host: MemoryOnlineHost): MemoryOnline {
 
   /** Whether the input of `finishOnline` fits the match and can be booked on both profiles. */
   function isFinish(m: OnlineMatch, input: FinishOnlineInput): boolean {
-    const { picks, result, missed, sides } = input;
+    const { picks, result, missed, sides, pairLimit } = input;
+    if (!isInt(pairLimit, 0, INT32_MAX)) return false;
     if (!isPicks(picks) || picks.length < m.picks.length || !isMissed(missed)) return false;
     if (!FINAL_RESULTS.includes(result)) return false;
     if (m.kind === 'friendly' || result === 'abandoned') return sides === null;
@@ -215,6 +219,19 @@ export function createMemoryOnline(host: MemoryOnlineHost): MemoryOnline {
       fits(m.player_a, sides[0], result === 'a_won') &&
       fits(m.player_b, sides[1], result === 'b_won')
     );
+  }
+
+  /** Ranked matches of these two that were finished on the current day (UTC). */
+  function rankedToday(a: string, b: string): number {
+    const today = Math.floor(host.now() / DAY_MS);
+    let count = 0;
+    for (const m of matches.values()) {
+      const at = finishedAt.get(m.id);
+      if (m.kind !== 'ranked' || at === undefined || m.result === 'abandoned') continue;
+      if (sideOf(m, a) === null || sideOf(m, b) === null) continue;
+      if (Math.floor(at / DAY_MS) === today) count++;
+    }
+    return count;
   }
 
   const store: OnlineStore = {
@@ -260,15 +277,21 @@ export function createMemoryOnline(host: MemoryOnlineHost): MemoryOnline {
       if (m.result !== 'pending') return fail('match_not_pending');
       if (input.expected !== m.picks.length) return fail('stale');
       if (!isFinish(m, input)) return fail('bad_request');
+      const { sides } = input;
+      if (sides !== null) {
+        const pairLimit = rankedToday(m.player_a, m.player_b) >= input.pairLimit;
+        const book = (user: string, side: SideBooking): OnlineBooking => {
+          const booked: SideBooking = pairLimit
+            ? { eloDelta: 0, arena: FIRST_ARENA, gold: side.gold, withPack: false }
+            : side;
+          return { ...host.book(user, m.id, booked), pairLimit };
+        };
+        m.bookings = [book(m.player_a, sides[0]), book(m.player_b, sides[1])];
+      }
       m.picks = [...input.picks];
       m.result = input.result;
       m.missed = [input.missed[0], input.missed[1]];
-      if (input.sides !== null) {
-        m.bookings = [
-          host.book(m.player_a, m.id, input.sides[0]),
-          host.book(m.player_b, m.id, input.sides[1]),
-        ];
-      }
+      finishedAt.set(m.id, host.now());
       return done(rowOf(m));
     },
 

@@ -33,6 +33,7 @@ import {
   replayOnline,
   slotsOnOffer,
 } from '../online.ts';
+import { PACK_MIN_ROUNDS, PAIR_DAILY_MATCHES } from '../data/server.ts';
 import { arenaForElo, eloChange } from '../progression.ts';
 import type { MatchOutcome, OnlineMatchState, ProfileRow } from '../protocol.ts';
 import {
@@ -99,6 +100,7 @@ async function abandon(store: ServerStore, user: string, row: OnlineMatchRow): P
       result: 'abandoned',
       missed: current.missed,
       sides: null,
+      pairLimit: PAIR_DAILY_MATCHES,
     });
     if (r.ok) return;
     current = await store.getOnlineMatch(user, row.id);
@@ -116,9 +118,10 @@ async function settleLeft(
   user: string,
   row: OnlineMatchRow,
 ): Promise<OnlineMatchRow | null> {
-  const late = getOffer(stateAfter(row, row.picks.length)).player;
+  const state = stateAfter(row, row.picks.length);
+  const late = getOffer(state).player;
   const missed = withMissed(row.missed, late, row.missed[late] + 1);
-  const r = await giveUp(store, user, row, late, missed);
+  const r = await giveUp(store, user, row, state, late, missed);
   return r.ok ? null : store.getOpenOnlineMatch(user);
 }
 
@@ -258,12 +261,17 @@ export const handleQueueLeave: ActionHandler<'queue_leave'> = async (store, _env
 
 type StateResult = ApiResultOf<'match_pick'>;
 
-/** What is booked for `side`; `quitter` gave up or was away and gets no consolation gold. */
+/**
+ * What is booked for `side`; `quitter` gave up or was away and gets no consolation gold. The
+ * winner gets a pack only if enough rounds were fought: else a second account that gives up at
+ * once would be an endless source of packs.
+ */
 function sideBooking(
   profiles: readonly [ProfileRow, ProfileRow],
   side: PlayerIndex,
   result: 'a_won' | 'b_won' | 'draw',
   quitter: PlayerIndex | null,
+  rounds: number,
 ): SideBooking {
   const { elo, games_played } = profiles[side];
   const outcome = onlineOutcomeOf(result, side);
@@ -278,7 +286,7 @@ function sideBooking(
     eloDelta,
     arena: arenaForElo(elo + eloDelta),
     gold: outcome === 'win' || side === quitter ? 0 : LOSS_GOLD,
-    withPack: outcome === 'win',
+    withPack: outcome === 'win' && rounds >= PACK_MIN_ROUNDS,
   };
 }
 
@@ -292,6 +300,8 @@ async function finish(
     winner: Winner;
     missed: [number, number];
     quitter: PlayerIndex | null;
+    /** Rounds fought to their end. */
+    rounds: number;
   },
 ): Promise<StoreResult<OnlineMatchRow>> {
   const result = onlineResultOf(end.winner);
@@ -305,8 +315,8 @@ async function finish(
     ]);
     if (a === null || b === null) throw new Error(`match ${row.id}: a player has no profile`);
     sides = [
-      sideBooking([a, b], 0, result, end.quitter),
-      sideBooking([a, b], 1, result, end.quitter),
+      sideBooking([a, b], 0, result, end.quitter, end.rounds),
+      sideBooking([a, b], 1, result, end.quitter, end.rounds),
     ];
   }
   return store.finishOnline(user, row.id, {
@@ -315,14 +325,16 @@ async function finish(
     result,
     missed: end.missed,
     sides,
+    pairLimit: PAIR_DAILY_MATCHES,
   });
 }
 
-/** `quitter` gives up: the other player wins. */
+/** `quitter` gives up: the other player wins. `state` is the match after all picks of `row`. */
 function giveUp(
   store: ServerStore,
   user: string,
   row: OnlineMatchRow,
+  state: MatchState,
   quitter: PlayerIndex,
   missed: [number, number] = row.missed,
 ): Promise<StoreResult<OnlineMatchRow>> {
@@ -331,6 +343,7 @@ function giveUp(
     winner: opponentOf(quitter),
     missed,
     quitter,
+    rounds: state.rounds.length,
   });
 }
 
@@ -346,7 +359,8 @@ function play(
   const ticks = playOnlinePick(state, slot);
   if (state.winner !== null) {
     const picks = [...row.picks, slot];
-    return finish(store, user, row, { picks, winner: state.winner, missed, quitter: null });
+    const rounds = state.rounds.length;
+    return finish(store, user, row, { picks, winner: state.winner, missed, quitter: null, rounds });
   }
   return store.appendPick(user, row.id, {
     expected: row.picks.length,
@@ -436,12 +450,14 @@ export const handleMatchTimeout: ActionHandler<'match_timeout'> = (store, env, u
     const count = row.missed[late] + 1;
     const missed = withMissed(row.missed, late, count);
     if (-row.deadline_ms > STALE_MATCH_MS || count >= MISSED_PICKS_LIMIT) {
-      return giveUp(store, user, row, late, missed);
+      return giveUp(store, user, row, state, late, missed);
     }
     return play(store, user, row, state, env.randInt(slotsOnOffer(state)), missed);
   });
 
 export const handleMatchForfeit: ActionHandler<'match_forfeit'> = (store, _env, user, req) =>
   changeMatch(store, 'match_forfeit', user, req.matchId, (row, me) =>
-    row.result === 'pending' ? giveUp(store, user, row, me) : onlineStateOf(row),
+    row.result === 'pending'
+      ? giveUp(store, user, row, stateAfter(row, row.picks.length), me)
+      : onlineStateOf(row),
   );
