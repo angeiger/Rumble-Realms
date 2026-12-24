@@ -11,6 +11,8 @@ import {
   lives,
   openTab,
   reloadToMenu,
+  skipHints,
+  skipPracticeFight,
   stat,
   uniqueName,
   waitForMyTurn,
@@ -68,6 +70,7 @@ test('Onboarding: Namensprüfung, Willkommens-Pack mit Musketier, Neuladen behä
   await expect(status).toHaveAttribute('data-state', 'free');
   await expect(submit).toBeEnabled();
   await submit.click();
+  await skipPracticeFight(page);
 
   // The welcome pack opens by itself and holds the musketeer.
   const modal = page.getByTestId('pack-modal');
@@ -83,6 +86,7 @@ test('Onboarding: Namensprüfung, Willkommens-Pack mit Musketier, Neuladen behä
   await expect(page.getByTestId('pack-reward-new')).toBeVisible();
   await page.getByTestId('pack-next').click();
   await expect(modal).toBeHidden();
+  await skipHints(page);
 
   // Menu: stat bar with name, start Elo, no gold and no jokers; the arena is shown; no pack waits.
   await expect(page.getByTestId('stat-bar')).toBeVisible();

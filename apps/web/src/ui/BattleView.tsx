@@ -58,6 +58,8 @@ export interface BattleViewProps {
   field: ReactNode;
   /** Set during an online match: clock, notices, names without bot badge, other leave dialog. */
   online?: OnlineBattleProps;
+  /** Set during the tutorial: its button instead of "leave", its end instead of the result. */
+  tutorial?: { exit: ReactNode; end: ReactNode };
   /** Only for tests: the leave dialog is open. */
   initialLeaving?: boolean;
 }
@@ -201,6 +203,7 @@ export function BattleView({
   actions,
   field,
   online,
+  tutorial,
   initialLeaving = false,
 }: BattleViewProps): ReactElement {
   const [detail, setDetail] = useState<{ card: CardId; upgrade?: number | undefined } | null>(null);
@@ -284,15 +287,17 @@ export function BattleView({
         >
           {t('battle.speedValue', { speed: snapshot.speed })}
         </button>
-        <button
-          type="button"
-          className="icon-btn"
-          data-testid="leave-button"
-          aria-label={t('battle.leave')}
-          onClick={() => setLeaving(true)}
-        >
-          <CloseIcon />
-        </button>
+        {tutorial?.exit ?? (
+          <button
+            type="button"
+            className="icon-btn"
+            data-testid="leave-button"
+            aria-label={t('battle.leave')}
+            onClick={() => setLeaving(true)}
+          >
+            <CloseIcon />
+          </button>
+        )}
         {online !== undefined && phase !== 'finished' && <OnlineNotices online={online} />}
       </header>
 
@@ -377,7 +382,8 @@ export function BattleView({
         </div>
       )}
 
-      {phase === 'finished' && (
+      {phase === 'finished' && tutorial?.end}
+      {phase === 'finished' && tutorial === undefined && (
         <ResultView
           snapshot={snapshot}
           {...(report !== undefined ? { report } : {})}

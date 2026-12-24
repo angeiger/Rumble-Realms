@@ -1,0 +1,205 @@
+/* Practice fight of the tutorial (D-102) and the hints in the menu after it. */
+.tutorial {
+  position: relative;
+  height: 100%;
+}
+
+.mascot {
+  flex: none;
+  display: block;
+  overflow: visible;
+  animation: mascot-bob 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes mascot-bob {
+  from {
+    transform: translateY(2px) rotate(-2deg);
+  }
+  to {
+    transform: translateY(-3px) rotate(2deg);
+  }
+}
+
+/* Always as large as a touch target; the name of the opponent gives way first. */
+.tutorial-skip {
+  flex: none;
+  padding: 0 10px;
+  background: var(--cream);
+  color: var(--outline);
+  font-size: 0.95rem;
+}
+
+/* Speech bubble with a tail towards the mascot on its left. */
+.bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 4px solid var(--outline);
+  border-radius: 18px;
+  background: var(--cream);
+  color: var(--outline);
+  box-shadow: 0 4px 0 var(--outline);
+  font-family: var(--font-text);
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.bubble > [role='status'] {
+  flex: 1;
+}
+
+.bubble::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: solid var(--outline);
+  border-width: 0 0 4px 4px;
+  background: var(--cream);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.bubble__next {
+  flex: none;
+  font-size: 1.2rem;
+  color: var(--team-orange);
+}
+
+button.bubble {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+button.bubble:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.coach {
+  position: absolute;
+  left: calc(10px + env(safe-area-inset-left));
+  right: calc(10px + env(safe-area-inset-right));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+  animation: pop-in 0.35s var(--ease-spring) backwards;
+}
+
+/* Draft: on the free meadow between the offer (centred on 50%) and the own units. */
+.coach[data-place='draft'] {
+  top: calc(50% + var(--offer-half-height, 112px) + 6px);
+}
+
+/* Battle: just above the line with the own lives. */
+.coach[data-place='battle'] {
+  bottom: calc(50px + env(safe-area-inset-bottom));
+}
+
+/* What the line is about glows. */
+.tutorial[data-line='lives'] .lives-pill,
+.tutorial[data-line='pick'] .draft__slot > .card {
+  outline: 4px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.tutorial-end__title {
+  font-size: clamp(2.6rem, 14vw, 4rem);
+}
+
+.tutorial-end__text {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.tutorial-end__button {
+  min-height: 60px;
+  font-size: 1.5rem;
+}
+
+/* Menu hints: over the pages and the tab bar, below every dialog. */
+.hints {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.hints__ring {
+  position: absolute;
+  border-radius: 16px;
+  outline: 4px solid var(--gold);
+  box-shadow: 0 0 18px 4px rgb(255 200 58 / 0.6);
+}
+
+.hints__arrow {
+  position: absolute;
+  left: calc(50% - 22px);
+  bottom: calc(100% + 6px);
+  animation: arrow-hop 0.6s ease-in-out infinite alternate;
+}
+
+.hints__arrow--below {
+  top: calc(100% + 6px);
+  bottom: auto;
+  rotate: 180deg;
+}
+
+@keyframes arrow-hop {
+  to {
+    transform: translateY(-10px);
+  }
+}
+
+.hints__box {
+  position: absolute;
+  left: calc(10px + env(safe-area-inset-left));
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: calc(136px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  animation: pop-in 0.35s var(--ease-spring) backwards;
+}
+
+/* No arrow between bubble and tab bar while the hint is about the deck. */
+.hints[data-step='swap'] .hints__box {
+  bottom: calc(70px + env(safe-area-inset-bottom));
+}
+
+.bubble--hint {
+  flex-direction: column;
+  align-items: stretch;
+  pointer-events: auto;
+}
+
+.hints__buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
+.hints__skip {
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
