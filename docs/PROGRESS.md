@@ -61,6 +61,7 @@ Laufende Pakete, je ein eigener Arbeitsordner `.claude/worktrees/m6-<name>` und 
 | `tutorial`  | Übungskampf mit Sprechblasen, Hinweise in Deck und Sammlung (D-102)          | in Arbeit |
 | `packs`     | Pack-Animation                                                               | in Arbeit |
 | `leistung`  | Messung und Beschleunigung bei 100 bis 180 Einheiten                         | in Arbeit |
+| `pwa`       | Installationshinweis (SPEC 15) und sicheres Laden neuer Versionen            | in Arbeit |
 
 Danach: Pakete prüfen und mergen, `BALANCE.md` neu erzeugen, Selbsttest, Pull Request auf `m5b-online-kaempfe`.
 
