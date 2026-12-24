@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRID_CELLS, GRID_COLS, START_LIVES, TIME_LIMIT_TICKS } from './data/balance.ts';
+import { DECK_SIZE, GRID_CELLS, GRID_COLS, START_LIVES, TIME_LIMIT_TICKS } from './data/balance.ts';
 import { playMatch, randomConfig, randomPicker } from './play.ts';
 import { seedRng } from './rng.ts';
 import type { BattleState, MatchState } from './types.ts';
@@ -48,10 +48,13 @@ function checkArmy(s: MatchState): void {
       expect(owner.get(u.id)).toBe(u.owner);
     }
   }
-  // Every round adds the cards of its draft (minus upgrade cards) to those of earlier rounds.
-  expect(s.army.filter((e) => e.round === s.round).length).toBeLessThanOrEqual(
+  // Every round adds the cards of its draft (minus upgrade cards) to those of earlier rounds;
+  // reinforcements add up to one entry per deck card.
+  const added = s.army.filter((e) => e.round === s.round);
+  expect(added.filter((e) => e.kind !== 'reinforce').length).toBeLessThanOrEqual(
     s.draft.order.length,
   );
+  expect(added.length).toBeLessThanOrEqual(DECK_SIZE * s.draft.order.length);
 }
 
 describe('robustness (SPEC 12)', () => {

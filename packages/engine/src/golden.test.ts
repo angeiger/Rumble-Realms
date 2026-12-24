@@ -30,7 +30,7 @@ describe('golden replay', () => {
     expect(levels.size).toBeGreaterThanOrEqual(3);
   });
 
-  it('contains double packs, upgrade cards and all six M3b units', () => {
+  it('contains every kind of special card and all six M3b units', () => {
     const state = createMatch(replay.config);
     const kinds = new Set<string>();
     let i = 0;
@@ -43,7 +43,7 @@ describe('golden replay', () => {
         endRound(state);
       }
     }
-    expect([...kinds].sort()).toEqual(['double', 'spawn', 'upgrade']);
+    expect([...kinds].sort()).toEqual(['double', 'drum', 'elite', 'reinforce', 'spawn', 'upgrade']);
     const played = new Set(state.army.map((e) => e.card));
     for (const card of ['pyromancer', 'necromancer', 'beetle', 'golem', 'frost_shaman', 'whelp']) {
       expect(played.has(card as never), card).toBe(true);

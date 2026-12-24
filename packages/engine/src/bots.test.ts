@@ -40,7 +40,7 @@ import { applyPick, createMatch, endRound, getOffer, startBattle } from './match
 import { playMatch } from './play.ts';
 import { idiv } from './math.ts';
 import { nextInt, nextU32, seedRng } from './rng.ts';
-import type { CardId, MatchState, OfferSlot, PlayerIndex, Winner } from './types.ts';
+import type { ArmyKind, CardId, MatchState, OfferSlot, PlayerIndex, Winner } from './types.ts';
 import { ENGINE_VERSION } from './version.ts';
 
 const LEVELS: BotLevelId[] = ['easy', 'medium', 'hard', 'master'];
@@ -49,20 +49,21 @@ const LEVELS: BotLevelId[] = ['easy', 'medium', 'hard', 'master'];
 const simulates = (level: BotLevelId): boolean => BOT_LEVELS[level].simulations > 0;
 
 /**
- * Bot decisions pinned since ENGINE_VERSION 4 (see "keeps the bot decisions ..."). Version 5
- * added the master level (D-095); easy, medium and hard decide exactly as in version 4.
+ * Bot decisions pinned for the current ENGINE_VERSION (see "keeps the bot decisions ..."). Version
+ * 6 changed them with the special cards elite, war drum and reinforcements in the offers.
  */
 const PINNED_PICKS: number[] = [
-  2, 2, 0, 1, 2, 1, 2, 0, 2, 0, 2, 0, 0, 0, 2, 2, 1, 0, 1, 2, 1, 1, 1, 1, 0, 2, 0,
+  2, 2, 0, 1, 2, 1, 2, 0, 2, 0, 2, 1, 0, 0, 0, 2, 2, 0, 1, 2, 1, 1, 1, 0, 0, 2, 0, 1, 0, 2, 1, 1, 2,
+  1, 0, 1, 1, 0, 0, 2, 0,
 ];
 const PINNED_WINNER: Winner = 0;
 /** Hard decisions in `lateState(21)`, `lateState(22)` and `lateState(23)`. */
-const PINNED_HARD: number[] = [1, 0, 2];
+const PINNED_HARD: number[] = [2, 0, 2];
 /**
- * Master decisions (since ENGINE_VERSION 5): in `lateState(21..23)` (round 3) and in round 1
+ * Master decisions: in `lateState(21..23)` (round 3) and in round 1
  * of `matchFor(BOT_PROFILES[0].deck, 21..23)`, two entries of its simulation schedule.
  */
-const PINNED_MASTER: number[] = [1, 0, 0, 0, 2, 0];
+const PINNED_MASTER: number[] = [2, 0, 0, 0, 2, 0];
 
 function matchFor(deck: (typeof BOT_PROFILES)[number]['deck'], seed = 7): MatchState {
   return createMatch({
@@ -75,13 +76,18 @@ function matchFor(deck: (typeof BOT_PROFILES)[number]['deck'], seed = 7): MatchS
 }
 
 /** Adds a played card to the army directly (the heuristic only reads `army`). */
-function addArmy(state: MatchState, player: PlayerIndex, card: CardId, double = false): void {
+function addArmy(
+  state: MatchState,
+  player: PlayerIndex,
+  card: CardId,
+  kind: ArmyKind = 'spawn',
+): void {
   state.army.push({
     player,
     card,
     level: 1,
     round: 1,
-    double,
+    kind,
     unitIds: [],
   });
 }
@@ -335,8 +341,8 @@ describe('botPickRng (one stream per bot decision)', () => {
    * picks of a client against its own. If this test fails, a bot strategy, its data or its
    * stream changed: raise ENGINE_VERSION (D-006) and update the expected picks here.
    */
-  it('keeps the bot decisions of engine version 4 (medium against easy)', () => {
-    expect(ENGINE_VERSION).toBe(5);
+  it('keeps the bot decisions of engine version 6 (medium against easy)', () => {
+    expect(ENGINE_VERSION).toBe(6);
     const deck: CardId[] = ['knight', 'bat', 'archer', 'pyromancer'];
     const who: BotLevelId[] = ['medium', 'easy'];
     const end = playMatch(
@@ -353,7 +359,7 @@ describe('botPickRng (one stream per bot decision)', () => {
     expect(end.winner).toBe(PINNED_WINNER);
   });
 
-  it('keeps the bot decisions of engine version 4 (hard)', () => {
+  it('keeps the bot decisions of engine version 6 (hard)', () => {
     const picks = [21, 22, 23].map((seed) => {
       const state = lateState(seed);
       return chooseBotPick(state, 'hard', botPickRng(state.config.seed, state.picks.length));
@@ -361,7 +367,7 @@ describe('botPickRng (one stream per bot decision)', () => {
     expect(picks).toEqual(PINNED_HARD);
   });
 
-  it('keeps the bot decisions of engine version 5 (master)', () => {
+  it('keeps the bot decisions of engine version 6 (master)', () => {
     const states = [21, 22, 23].flatMap((seed) => [
       lateState(seed),
       matchFor(BOT_PROFILES[0]!.deck, seed),
@@ -563,7 +569,7 @@ describe('medium heuristic: picks', () => {
   it('avoids cards that cannot hit the enemy flyers', () => {
     const state = matchFor(['bat', 'knight', 'archer', 'skeleton']);
     const opponent: PlayerIndex = getOffer(state).player === 0 ? 1 : 0;
-    for (let i = 0; i < 4; i++) addArmy(state, opponent, 'bat', true);
+    for (let i = 0; i < 4; i++) addArmy(state, opponent, 'bat', 'double');
     setOffer(state, [
       { kind: 'spawn', card: 'knight' },
       { kind: 'spawn', card: 'archer' },
@@ -662,7 +668,7 @@ describe('medium heuristic: picks', () => {
     const none = gain(state);
     addArmy(state, me, 'skeleton');
     const one = gain(state);
-    addArmy(state, me, 'skeleton', true);
+    addArmy(state, me, 'skeleton', 'double');
     const three = gain(state);
     expect(none).toBeGreaterThan(0);
     expect(one).toBeGreaterThan(none);
@@ -692,6 +698,100 @@ describe('medium heuristic: picks', () => {
     const fire: OfferSlot = { kind: 'upgrade', card: 'archer', upgrade: 0 };
     const me = getOffer(state).player;
     expect(scoreSlot(state, shield, me)).toBeGreaterThan(scoreSlot(state, fire, me));
+  });
+
+  it('rates an elite card above the normal card; for a single unit about like a double pack', () => {
+    const gain = (card: CardId, kind: 'spawn' | 'elite' | 'double'): number => {
+      const state = scenario(['archer', 'knight'], ['knight', 'archer']);
+      const me = getOffer(state).player;
+      return scoreSlot(state, { kind, card }, me) - baseMargin(state, me);
+    };
+    for (const card of ['golem', 'musketeer', 'skeleton', 'knight'] as const) {
+      expect(gain(card, 'elite'), card).toBeGreaterThan(gain(card, 'spawn'));
+      expect(gain(card, 'elite'), card).toBeLessThanOrEqual(gain(card, 'double') + 1);
+    }
+    // One champion among five skeletons adds less than one among one golem.
+    const extra = (card: CardId): number => gain(card, 'elite') / gain(card, 'spawn');
+    expect(extra('golem')).toBeGreaterThan(extra('skeleton'));
+  });
+
+  it('counts a champion with its hit points, damage and healing, but with normal summons', () => {
+    const groups = (card: CardId, champion: boolean): UnitGroup[] => {
+      const out: UnitGroup[] = [];
+      addGroups(out, card, 2, {}, BPS, champion);
+      return out;
+    };
+    for (const card of ['knight', 'healer', 'necromancer', 'tnt'] as const) {
+      const [normal, ...summons] = groups(card, false);
+      const [elite, ...eliteSummons] = groups(card, true);
+      expect(elite, card).toEqual({
+        ...normal,
+        hp: normal!.hp * 2,
+        dps: elite!.dps,
+        heal: elite!.heal,
+        burst: normal!.burst * 2,
+      });
+      // The level is applied after the doubling: at most one point of rounding.
+      expect(Math.abs(elite!.dps - 2 * normal!.dps), card).toBeLessThanOrEqual(1);
+      expect(Math.abs(elite!.heal - 2 * normal!.heal), card).toBeLessThanOrEqual(1);
+      expect(eliteSummons, card).toEqual(summons);
+    }
+    // The spore cloud of a champion stays normal.
+    expect(groups('shroomling', true)[0]!.burst).toBe(groups('shroomling', false)[0]!.burst);
+  });
+
+  it('rates a war drum by the army it speeds up, more when the match is about to end', () => {
+    const drum: OfferSlot = { kind: 'drum', card: 'healer' };
+    const gain = (own: CardId[], lives: number): number => {
+      const state = scenario(own, ['knight', 'archer', 'knight', 'archer']);
+      state.lives = [lives, lives];
+      const me = getOffer(state).player;
+      return scoreSlot(state, drum, me) - baseMargin(state, me);
+    };
+    const small: CardId[] = ['archer', 'knight'];
+    const large: CardId[] = [...small, ...small, ...small];
+    expect(gain(small, 4)).toBeGreaterThan(0);
+    expect(gain(large, 4)).toBeGreaterThan(gain(small, 4));
+    expect(gain(large, 1)).toBeGreaterThan(gain(large, 4));
+    // Nobody who attacks at an interval: a drum brings nothing.
+    expect(gain(['tnt'], 1)).toBe(0);
+  });
+
+  it('sees the drums already played in this round on both sides', () => {
+    const state = scenario(['archer', 'knight'], ['archer', 'knight']);
+    const me = getOffer(state).player;
+    const opponent: PlayerIndex = me === 0 ? 1 : 0;
+    const before = spawnScore(state, 'archer');
+    state.battle.drums[me] = 1;
+    const own = spawnScore(state, 'archer');
+    expect(own).toBeGreaterThan(before);
+    state.battle.drums[opponent] = 1;
+    expect(spawnScore(state, 'archer')).toBeLessThan(own);
+  });
+
+  it('rates reinforcements by the cards in the army, not by the card of the slot', () => {
+    const score = (own: CardId[], card: CardId): number => {
+      const state = scenario(own, ['knight', 'archer']);
+      const me = getOffer(state).player;
+      return scoreSlot(state, { kind: 'reinforce', card }, me) - baseMargin(state, me);
+    };
+    const one = score(['knight', 'knight'], 'archer');
+    expect(one).toBeGreaterThan(0);
+    expect(score(['knight', 'knight'], 'healer')).toBe(one);
+    expect(score(['knight', 'archer'], 'archer')).toBeGreaterThan(one);
+  });
+
+  it('does not count reinforcements as played cards', () => {
+    const state = scenario(['knight', 'archer'], ['knight']);
+    const me = getOffer(state).player;
+    const opponent: PlayerIndex = me === 0 ? 1 : 0;
+    const copies = futureCopies(state, me, 'knight');
+    const groups = opponentGroups(state, opponent).length;
+    addArmy(state, me, 'knight', 'reinforce');
+    addArmy(state, opponent, 'knight', 'reinforce');
+    expect(futureCopies(state, me, 'knight')).toBe(copies);
+    // One more group for the unit itself; the prior for unknown cards is unchanged.
+    expect(opponentGroups(state, opponent)).toHaveLength(groups + 1);
   });
 
   it('breaks ties with the bot stream', () => {

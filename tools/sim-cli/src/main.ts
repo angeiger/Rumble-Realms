@@ -124,6 +124,7 @@ Commands:
             --matches N     offers per kind, two match ends each (default ${DEFAULT_SPECIAL_MATCHES})
             --level N       level 1..${MAX_LEVEL} of all cards (default 1)
             --seed N        start seed (default ${DEFAULT_SEED})
+            --chooser L     bot whose choice is counted (default medium; hard is slow)
   golden  Print the JSON for packages/engine/src/golden/replay.json (use: pnpm --silent sim golden > file)
 
 Default decks: ${START_DECK.join(', ')}
@@ -739,7 +740,7 @@ function runBotsCommand(args: string[]): number {
 // ---------------------------------------------------------------------------
 
 function runSpecialsCommand(args: string[]): number {
-  const options = parseOptions(args, ['--kind', '--matches', '--level', '--seed'], []);
+  const options = parseOptions(args, ['--kind', '--matches', '--level', '--seed', '--chooser'], []);
   const kind = options.get('--kind');
   if (kind !== undefined && !(SPECIAL_KINDS as readonly unknown[]).includes(kind)) {
     throw new UsageError(`--kind must be one of ${SPECIAL_KINDS.join(', ')}.`);
@@ -747,14 +748,18 @@ function runSpecialsCommand(args: string[]): number {
   const matches = intOption(options, '--matches', DEFAULT_SPECIAL_MATCHES, 1, 1_000_000);
   const level = intOption(options, '--level', 1, 1, MAX_LEVEL);
   const seed = intOption(options, '--seed', DEFAULT_SEED, 0, 1_000_000_000);
+  const chooser = levelOption(options, '--chooser', 'medium');
   for (const k of kind === undefined ? SPECIAL_KINDS : [kind as SpecialKind]) {
     const started = performance.now();
-    const r = runSpecialValue(k, matches, seed, level);
-    console.log(tallyText(k, r.all));
-    r.byRound.forEach((t, i) => console.log(tallyText(`  round ${i + 1}${i === 2 ? '+' : ''}`, t)));
+    const r = runSpecialValue(k, matches, seed, level, chooser);
+    console.log(tallyText(k, r.all, chooser));
+    console.log(tallyText(`  when ${chooser} takes it`, r.whenChosen, chooser));
+    r.byRound.forEach((t, i) => {
+      console.log(tallyText(`  rounds ${['1-2', '3-4', '5+'][i]}`, t, chooser));
+    });
     if (k !== 'drum' && k !== 'reinforce') {
       for (const [count, t] of [...r.byCount].sort((a, b) => a[0] - b[0])) {
-        console.log(tallyText(`  card with ${count} unit${count === 1 ? '' : 's'}`, t));
+        console.log(tallyText(`  card with ${count} unit${count === 1 ? '' : 's'}`, t, chooser));
       }
     }
     console.log(

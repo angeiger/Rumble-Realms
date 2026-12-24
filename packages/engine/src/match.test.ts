@@ -185,8 +185,8 @@ describe('offers', () => {
           const cards = offer.slots.map((slot) => slot.card);
           expect(new Set(cards).size).toBe(OFFER_SIZE);
           for (const slot of offer.slots) {
-            // No upgrades are unlocked in this config, so only double packs can appear.
-            expect(['spawn', 'double']).toContain(slot.kind);
+            // No upgrades are unlocked in this config.
+            expect(slot.kind).not.toBe('upgrade');
             expect(s.config.players[player].deck).toContain(slot.card);
           }
           applyPick(s, seed % OFFER_SIZE);
@@ -566,23 +566,26 @@ describe('growing army (D-046, D-053)', () => {
     let nextId = 1;
     while (s.phase === 'draft') {
       const player = currentPlayer(s);
-      const card = getOffer(s).slots[1]?.card as CardId;
-      const kind = getOffer(s).slots[1]?.kind;
-      const double = kind === 'double';
-      applyPick(s, 1);
+      // The last slot that puts a card into the army (no war drum or reinforcements).
+      const slots = getOffer(s).slots;
+      let slot = slots.length - 1;
+      while (slots[slot]?.kind === 'drum' || slots[slot]?.kind === 'reinforce') slot--;
+      const card = slots[slot]?.card as CardId;
+      const kind = slots[slot]?.kind;
+      applyPick(s, slot);
       const entry = s.army[s.army.length - 1] as ArmyEntry;
       const ids: number[] = [];
-      for (let i = 0; i < CARDS[card].count * (double ? 2 : 1); i++) ids.push(nextId++);
+      for (let i = 0; i < CARDS[card].count * (kind === 'double' ? 2 : 1); i++) ids.push(nextId++);
       expect(entry).toEqual({
         player,
         card,
         level: s.config.players[player].levels[card] ?? 1,
         round: 1,
-        double,
+        kind,
         unitIds: ids,
       });
       expect(s.nextUnitId).toBe(nextId);
-      expect(s.lastPick).toEqual({ player, slot: 1, kind, card, spawned: ids, forfeited: 0 });
+      expect(s.lastPick).toEqual({ player, slot, kind, card, spawned: ids, forfeited: 0 });
     }
     expect(s.army).toHaveLength(6);
   });

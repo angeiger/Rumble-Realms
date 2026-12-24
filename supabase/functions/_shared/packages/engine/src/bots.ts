@@ -35,12 +35,19 @@ import {
   TICKS_PER_SECOND,
 } from './data/balance.ts';
 import { CARD_IDS, CARDS } from './data/cards.ts';
+import {
+  CHAMPION_HP_BPS,
+  CHAMPION_POWER_BPS,
+  DRUM_ATTACK_SPEED_BPS,
+  REINFORCE_UNITS,
+} from './data/specials.ts';
 import { UPGRADES, UPGRADES_PER_CARD } from './data/upgrades.ts';
-import { applyPick, getOffer, picksRemaining, startBattle } from './match.ts';
+import { applyPick, armyCards, getOffer, picksRemaining, startBattle } from './match.ts';
 import { applyBps, idiv, scaleByLevel } from './math.ts';
 import { nextInt, nextU32, seedRng, STREAM_BATTLE, STREAM_OFFERS } from './rng.ts';
 import { AIR } from './types.ts';
 import type {
+  ArmyKind,
   CardId,
   Layer,
   MatchState,
@@ -52,7 +59,7 @@ import type {
   UpgradeDef,
   UpgradeIndex,
 } from './types.ts';
-import { hasUpgrade, summonMax, unitCount, unitStats } from './upgrades.ts';
+import { entryUnitCount, hasUpgrade, summonMax, unitCount, unitStats } from './upgrades.ts';
 
 /** Stream number for bot decisions; 1..4 are used by the match (rng.ts). */
 export const STREAM_BOT = 5;
@@ -211,7 +218,8 @@ type Masks = Readonly<Partial<Record<CardId, number>>>;
 /**
  * Appends the groups of `units` (times BPS) units of `card` at `level` with the owner's
  * upgrade masks: the units themselves and a summoner's summons (with the reduced hit points
- * and damage of a summon, D-077).
+ * and damage of a summon, D-077). With `champion` the units (not their summons) have the
+ * hit points, damage and healing of an elite champion; shield and death cloud stay normal.
  */
 export function addGroups(
   out: UnitGroup[],
@@ -219,6 +227,7 @@ export function addGroups(
   level: number,
   masks: Masks,
   units: number,
+  champion = false,
 ): void {
   const def = CARDS[card];
   const mask = masks[card] ?? 0;
@@ -256,6 +265,11 @@ export function addGroups(
       burstRadius = a.radius;
       break;
   }
+  const power = champion ? CHAMPION_POWER_BPS : BPS;
+  dps = applyBps(dps, power);
+  heal = applyBps(heal, power);
+  burst = applyBps(burst, power);
+  const maxHp = champion ? applyBps(stats.maxHp, CHAMPION_HP_BPS) : stats.maxHp;
   const cloud = def.deathCloud;
   if (cloud !== undefined) {
     burst += idiv(cloud.damagePerSecond * cloud.durationTicks, TICKS_PER_SECOND);
@@ -275,7 +289,7 @@ export function addGroups(
     range,
     speed: stats.speed,
     areaRadius,
-    hp: idiv((stats.maxHp + stats.shield) * BPS, Math.max(1, BPS - stats.armorBps)),
+    hp: idiv((maxHp + stats.shield) * BPS, Math.max(1, BPS - stats.armorBps)),
     dps,
     burst,
     burstRadius,
@@ -300,27 +314,53 @@ export function addGroups(
   }
 }
 
-/** Groups of everything `player` has played, with the given upgrade masks. */
+/** Appends the groups of one army entry: its units, for an elite card one of them a champion. */
+function addEntry(
+  out: UnitGroup[],
+  card: CardId,
+  level: number,
+  masks: Masks,
+  kind: ArmyKind,
+): void {
+  let units = entryUnitCount(card, masks[card] ?? 0, kind);
+  if (kind === 'elite') {
+    addGroups(out, card, level, masks, BPS, true);
+    units--;
+  }
+  if (units > 0) addGroups(out, card, level, masks, units * BPS);
+}
+
+/** Groups of everything `player` has in the army, with the given upgrade masks. */
 export function armyGroups(state: MatchState, player: PlayerIndex, masks: Masks): UnitGroup[] {
   const out: UnitGroup[] = [];
   for (const entry of state.army) {
-    if (entry.player !== player) continue;
-    const units = unitCount(entry.card, masks[entry.card] ?? 0, entry.double);
-    addGroups(out, entry.card, entry.level, masks, units * BPS);
+    if (entry.player === player) addEntry(out, entry.card, entry.level, masks, entry.kind);
   }
   return out;
 }
 
+/** `groups` with the attack speed of `drums` war drums (attacks and healing, not blasts). */
+export function withDrums(groups: UnitGroup[], drums: number): UnitGroup[] {
+  if (drums === 0) return groups;
+  const f = BPS + DRUM_ATTACK_SPEED_BPS * drums;
+  return groups.map((g) => ({ ...g, dps: applyBps(g.dps, f), heal: applyBps(g.heal, f) }));
+}
+
 /**
  * What the medium bot assumes about `opponent`: everything it has played (with its active
- * upgrades) plus its unknown cards (the bot does not know the opponent's deck, D-065):
+ * upgrades and the war drums of this round) plus its unknown cards (the bot does not know the opponent's deck, D-065):
  * `opponentPriorPicks` picks spread evenly over all cards, one pick less for every card the
  * opponent has played, down to `opponentPriorMinPicks`.
  */
 export function opponentGroups(state: MatchState, opponent: PlayerIndex): UnitGroup[] {
-  const out = armyGroups(state, opponent, state.activeUpgrades[opponent]);
+  const out = withDrums(
+    armyGroups(state, opponent, state.activeUpgrades[opponent]),
+    state.battle.drums[opponent],
+  );
   let played = 0;
-  for (const entry of state.army) if (entry.player === opponent) played++;
+  for (const entry of state.army) {
+    if (entry.player === opponent && entry.kind !== 'reinforce') played++;
+  }
   const prior = Math.max(MH.opponentPriorMinPicks, MH.opponentPriorPicks - played);
   if (prior === 0) return out;
   for (const card of CARD_IDS) {
@@ -544,7 +584,7 @@ export function futureCopies(state: MatchState, player: PlayerIndex, card: CardI
   let played = 0;
   let copies = 0;
   for (const entry of state.army) {
-    if (entry.player !== player) continue;
+    if (entry.player !== player || entry.kind === 'reinforce') continue;
     played++;
     if (entry.card === card) copies++;
   }
@@ -553,9 +593,19 @@ export function futureCopies(state: MatchState, player: PlayerIndex, card: CardI
 }
 
 /**
+ * What an effect of this round only is worth (basis points) next to a card that stays for the
+ * match: this round counts fully, every round after it `futureCopiesBps`, like a later copy.
+ */
+export function thisRoundShareBps(state: MatchState): number {
+  return idiv(BPS * BPS, BPS + (roundsLeft(state) - 1) * MH.futureCopiesBps);
+}
+
+/**
  * Heuristic value of one offer slot for the player whose pick is due: the `battleValue` of
- * the own army with the slot against `mediumOpponent`. A normal card or double pack joins
- * the army (a double pack with twice the units). An upgrade lasts for the rest of the match:
+ * the own army with the slot against `mediumOpponent`. A normal card, double pack or elite card
+ * joins the army (with twice the units or a champion), reinforcements add their single units. A
+ * war drum brings the gain of its attack speed, but only for this round (`thisRoundShareBps`).
+ * An upgrade lasts for the rest of the match:
  * it scores the value without a new card plus the gain the upgrade brings to the units
  * already played and to the copies still expected (`futureCopies`: more early in the match,
  * little for a card the bot does not play).
@@ -612,19 +662,34 @@ function scoreAgainst(
   const level = state.config.players[player].levels[card] ?? 1;
   const masks = state.activeUpgrades[player];
   const mask = masks[card] ?? 0;
+  const drums = state.battle.drums[player];
+  const value = (groups: UnitGroup[], n = drums): number => battleValue(withDrums(groups, n), opp);
   const own = armyGroups(state, player, masks);
-  if (slot.kind !== 'upgrade') {
-    addGroups(own, card, level, masks, unitCount(card, mask, slot.kind === 'double') * BPS);
-    return battleValue(own, opp);
+  switch (slot.kind) {
+    case 'reinforce':
+      for (const c of armyCards(state, player)) {
+        const l = state.config.players[player].levels[c] ?? 1;
+        addGroups(own, c, l, masks, REINFORCE_UNITS * BPS);
+      }
+      return value(own);
+    case 'drum': {
+      const before = value(own);
+      return before + idiv((value(own, drums + 1) - before) * thisRoundShareBps(state), BPS);
+    }
+    case 'upgrade': {
+      const upgraded: Masks = { ...masks, [card]: mask | (1 << slot.upgrade) };
+      const future = futureCopies(state, player, card);
+      const before = value(own);
+      addGroups(own, card, level, masks, unitCount(card, mask, false) * future);
+      const withoutUpgrade = value(own);
+      const after = armyGroups(state, player, upgraded);
+      addGroups(after, card, level, upgraded, unitCount(card, upgraded[card] ?? 0, false) * future);
+      return before + value(after) - withoutUpgrade;
+    }
+    default:
+      addEntry(own, card, level, masks, slot.kind);
+      return value(own);
   }
-  const upgraded: Masks = { ...masks, [card]: mask | (1 << slot.upgrade) };
-  const future = futureCopies(state, player, card);
-  const before = battleValue(own, opp);
-  addGroups(own, card, level, masks, unitCount(card, mask, false) * future);
-  const withoutUpgrade = battleValue(own, opp);
-  const after = armyGroups(state, player, upgraded);
-  addGroups(after, card, level, upgraded, unitCount(card, upgraded[card] ?? 0, false) * future);
-  return before + battleValue(after, opp) - withoutUpgrade;
 }
 
 const medium: Strategy = (state, offer, rng) => {
