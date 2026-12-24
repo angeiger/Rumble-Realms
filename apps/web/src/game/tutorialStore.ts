@@ -11,6 +11,7 @@ import type { OnlineState } from './onlineTypes.ts';
 import { safeStorage } from './safeStorage.ts';
 import { useGameStore } from './store.ts';
 import { createTutorialSession } from './tutorialSession.ts';
+import type { GameSession } from './types.ts';
 
 export const TUTORIAL_STORAGE_KEY = 'rr.tutorial.v1';
 
@@ -51,13 +52,19 @@ export const useTutorialStore = create<TutorialStore>()(
 
         start(player, replay = false) {
           if (useGameStore.getState().screen === 'battle') return;
-          set({ replay });
-          useGameStore.getState().openTutorial(
-            createTutorialSession({
+          let session: GameSession;
+          try {
+            session = createTutorialSession({
               playerName: player.username ?? '',
               opponentName: t('tutorial.opponent'),
-            }),
-          );
+            });
+          } catch {
+            // Never keep a new player out of the game because of the tutorial.
+            setStage(player.userId, 'done');
+            return;
+          }
+          set({ replay });
+          useGameStore.getState().openTutorial(session);
         },
 
         endFight(userId) {

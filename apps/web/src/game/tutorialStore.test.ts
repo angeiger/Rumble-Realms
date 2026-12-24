@@ -125,6 +125,18 @@ describe('tutorial store', () => {
     expect(game().session).toBe(session);
   });
 
+  it('lets the player into the menu if the practice fight cannot be opened', () => {
+    const broken = {
+      ...newcomer,
+      get username(): string {
+        throw new Error('no session');
+      },
+    };
+    store().start(broken);
+    expect(game().screen).toBe('menu');
+    expect(store().stages).toEqual({ new: 'done' });
+  });
+
   it('ignores broken saved data', async () => {
     memory.set(
       TUTORIAL_STORAGE_KEY,
