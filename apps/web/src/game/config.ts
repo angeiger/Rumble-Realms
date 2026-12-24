@@ -19,3 +19,16 @@ export const START_DECK: CardId[] = [...STARTER_DECK];
 export const REMOTE_PICK_MS = 600;
 /** The display may be this much later than the server's clock before it catches up. */
 export const DISPLAY_LAG_MS = 3000;
+
+/** The app reads a running match by itself this often: Realtime connected, or not. */
+export const MATCH_READ_MS = 10_000;
+export const MATCH_READ_OFFLINE_MS = 3000;
+/** Waiting times before a failed call is repeated; the last one stays. */
+export const RETRY_MS: readonly number[] = [500, 1000, 2000, 4000];
+/** A call without an answer after this time counts as failed (dead mobile connection). */
+export const CALL_TIMEOUT_MS = 10_000;
+/** Reported after the deadline by this much, so that the server's clock has passed it, too. */
+export const TIMEOUT_MARGIN_MS = 250;
+/** The lobby is read again after this time, faster while waiting for an invited player. */
+export const LOBBY_READ_MS = 15_000;
+export const HOSTING_READ_MS = 5000;
