@@ -4,8 +4,8 @@
  * pooled view and only when the unit first has a status; hidden or shown per flag, so a
  * frame without statuses costs nothing.
  */
-import { Container, Sprite } from 'pixi.js';
 import { PALETTE } from './palette.ts';
+import { Group, Sprite } from './quads.ts';
 import type { EffectTextures } from './textures.ts';
 import {
   FX_BONUS,
@@ -32,9 +32,9 @@ function make(tex: EffectTextures['dot'], anchorX = 0.5, anchorY = 0.5): Sprite 
 
 export class StatusOverlay {
   /** Behind the figure (glow). */
-  readonly under = new Container();
+  readonly under = new Group();
   /** In front of the figure. */
-  readonly over = new Container();
+  readonly over = new Group();
 
   private flags = 0;
   private readonly glow: Sprite;

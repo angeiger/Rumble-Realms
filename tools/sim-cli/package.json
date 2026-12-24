@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/main.ts",
+    "bench": "tsx src/bench.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
