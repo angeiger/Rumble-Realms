@@ -1,51 +1,76 @@
 # Stand der Arbeit
 
-Gedächtnis des Projekts. Nach einem Neustart: `CLAUDE.md`, `docs/SPEC.md` (Coding-Protokoll), diese Datei und die
-letzten Einträge in `docs/DECISIONS.md` lesen, dann bei „Nächster Schritt“ weitermachen.
+**Das ist die Zwischenstandsdatei.** In einem neuen Chat genügt: „Lies `docs/PROGRESS.md` und mach dort weiter.“
+Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
+in `docs/DECISIONS.md` (D-098, D-099).
 
-## Auftrag vom 24.12.2026
+Stand: 24.12.2026, 10:52 UTC. Branch im Hauptordner: `m5b-online-kaempfe`.
 
-Durcharbeiten, bis Andreas unterbricht. Gates prüft der Koordinator selbst und macht dann mit dem nächsten
-Meilenstein weiter (D-098); Andreas testet abends. Bis zu 5 Subagenten, benannt mit Modell und Aufgabe. Nie mergen.
+## Was Andreas zuletzt festgelegt hat (24.12.2026)
+
+- **Nach M5b ist erst einmal Schluss.** Laufende Agenten dürfen zu Ende arbeiten, Neues wird nicht angefangen. Mit M6
+  geht es in einem neuen Chat weiter.
+- Die Gates M5a und M5b testet der Koordinator selbst (D-098). Die echten Tests und das Mergen macht Andreas später.
+- Bis zu 5 Subagenten, benannt mit Modell und Aufgabe („Opus high · M6 Ton“).
 
 ## Übersicht
 
 | Meilenstein                     | Branch                         | Pull Request | Stand                               |
 | ------------------------------- | ------------------------------ | ------------ | ----------------------------------- |
-| M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8            | Selbsttest grün, wartet auf Andreas |
-| M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | –            | in Arbeit                           |
-| M6 Feinschliff                  | –                              | –            | offen                               |
+| M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8 → `main`   | Selbsttest grün, wartet auf Andreas |
+| M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | noch keiner  | Code vollständig, Gate läuft        |
+| M6 Feinschliff                  | `m6-feinschliff` (auf M5b)     | noch keiner  | angefangen, pausiert (siehe unten)  |
 
-**M5a-Gate, Selbsttest vom 24.12.2026** (Commit d0ff933): Lint, Typecheck, 1114 Unit-Tests, SQL-Tests, Deno-Prüfung,
-Backend-Tests, 19 Browser-Tests ohne Server und 8 gegen den lokalen Stack grün. „Ganzes Match bis zum Ergebnis“ lief
-beim ersten Mal in seine Zeitgrenze, während fünf Agenten die VM auslasteten; einzeln wiederholt ist er grün, in der
-CI auf demselben Commit auch.
+Die Branches bauen aufeinander auf: erst M5a mergen, dann M5b, dann M6. Nach dem Mergen sind Migration und Function
+von Hand einzuspielen: `docs/DEPLOY.md`.
 
-## M5b: Pakete
+## M5a: Selbsttest
 
-| Paket | Inhalt                                                                         | Wer         | Stand           |
-| ----- | ------------------------------------------------------------------------------ | ----------- | --------------- |
-| V     | Vertrag: Protokoll, Zeiten, Nachspielen, Schnittstellen                        | Koordinator | fertig          |
-| S     | Server-Logik: Aktionen, MemoryStore, Tests                                     | Opus high   | fertig, gemergt |
-| D     | Datenbank: Migration, SupabaseStore, SQL- und Backend-Tests, Realtime im Stack | Opus high   | fertig, gemergt |
-| C     | App-Logik: Online-Sitzung, onlineStore, Supabase-Anbindung                     | Opus high   | fertig, gemergt |
-| U     | Oberfläche: Suche, Herausfordern, Link, Uhr, Ergebnis                          | Sonnet high | fertig, gemergt |
-| Z     | Zusammenführen, Browser-Test mit zwei Spielern, Review, Gate, Pull Request     | Koordinator | offen           |
+Commit d0ff933: Lint, Typecheck, 1114 Unit-Tests, SQL-Tests, Deno-Prüfung, Backend-Tests, 19 Browser-Tests ohne Server
+und 8 gegen den lokalen Stack grün. „Ganzes Match bis zum Ergebnis“ lief beim ersten Mal in seine Zeitgrenze, während
+fünf Agenten die VM auslasteten; einzeln wiederholt ist er grün, in der CI auf demselben Commit auch.
 
-Die Pakete arbeiten in eigenen Worktrees unter `.claude/worktrees/` auf den Branches `m5b-paket-…` (nur lokal). Der
-Worktree `.claude/worktrees/gate` dient den Gate-Läufen.
+## M5b: Stand
 
-## Vorgezogen aus M6
+Alle Pakete sind auf `m5b-online-kaempfe` zusammengeführt: Vertrag, Server-Logik, Datenbank mit Realtime, App-Logik,
+Oberfläche. Regeln und Zeiten stehen in D-099.
 
-| Paket | Inhalt                                                       | Wer         | Stand                                                                                |
-| ----- | ------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------ |
-| K     | Kulisse je Arena                                             | Sonnet high | fertig, in `m6-feinschliff` gemergt; Arena-Nummer in BattleScreen.tsx noch übergeben |
-| E     | Weitere Sonderkarten in der Engine (`m6-paket-sonderkarten`) | Opus high   | läuft                                                                                |
-| T     | Ton: Effekte, Musik, Einstellungen (`m6-paket-ton`)          | Sonnet high | läuft                                                                                |
+- [x] Pakete gemergt, README, `docs/DEPLOY.md` und `docs/M4-BACKEND.md` angepasst
+- [x] Typecheck über das ganze Repo
+- [ ] Browser-Tests mit zwei Spielern (`apps/web/e2e/online.server.e2e.ts`), noch nie grün gelaufen
+- [ ] Gesamter Gate-Lauf
+- [ ] Review des Unterschieds zu M5a
+- [ ] Pull Request auf Basis `m5a-freunde-rangliste`, CI grün
 
-Geplant für M6: Tutorial, Ton, Pack-Animation, Leistung, weitere Sonderkarten (Elite, Kriegstrommel, Nachschub). Push
-und Capacitor sind freiwillig und brauchen vorher eine Entscheidung von Andreas.
+Bekannte Lücken:
+
+- Verlassen beide Spieler ein Match, bleibt es offen, bis einer zurückkommt. So lange können beide kein neues beginnen.
+- Öffnet der Magic Link einen neuen Tab, geht ein Einladungscode aus `/join/<code>` verloren.
+
+## M6: was schon da ist
+
+| Paket | Inhalt                                                          | Branch                      | Stand                                     |
+| ----- | --------------------------------------------------------------- | --------------------------- | ----------------------------------------- |
+| K     | Kulisse je Arena                                                | in `m6-feinschliff` gemergt | fertig, aber noch nicht eingeschaltet     |
+| E     | Sonderkarten Elite, Kriegstrommel, Nachschub (Engine-Version 6) | `m6-paket-sonderkarten`     | Agent läuft, nicht geprüft, nicht gemergt |
+| T     | Ton: Effekte, Musik, Einstellungen                              | `m6-paket-ton`              | Agent läuft, nicht geprüft, nicht gemergt |
+
+Offen für M6, in dieser Reihenfolge sinnvoll:
+
+1. Endstand von M5b in `m6-feinschliff` mergen, dann E und T prüfen und mergen, danach `pnpm sync:functions`.
+2. Kulisse einschalten: in `BattleScreen.tsx` `arena={arenaForElo(<Elo zu Kampfbeginn>)}` an `BattleCanvas` geben und
+   das Elo zu Kampfbeginn festhalten, sonst wechselt die Kulisse hinter dem Ergebnis.
+3. Oberfläche und Effekte für die drei neuen Sonderkarten, `BALANCE.md` neu erzeugen.
+4. Tutorial (SPEC 9.4 und 9.6), Pack-Animation, Leistung bei 100 bis 180 Einheiten.
+5. Gate und Pull Request.
+
+Push-Nachrichten und Capacitor sind freiwillig und brauchen vorher eine Entscheidung von Andreas.
+
+## Arbeitsordner
+
+Alle unter `.claude/worktrees/`, nur in dieser VM: `gate` (Gate-Läufe), `m5b-…` (fertig und gemergt), `m6`
+(`m6-feinschliff`), `m6-kulissen` (gemergt), `m6-sonderkarten`, `m6-ton`.
 
 ## Nächster Schritt
 
-Ergebnisse der Pakete S, D, C und U prüfen und in `m5b-online-kaempfe` zusammenführen, danach Paket Z.
+M5b-Gate beenden und den Pull Request öffnen. Danach anhalten.
