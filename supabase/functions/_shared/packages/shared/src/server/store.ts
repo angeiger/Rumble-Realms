@@ -46,6 +46,8 @@ export const STORE_ERROR_CODES = [
   'match_pending',
   'match_not_found',
   'match_not_pending',
+  /** The match is younger than `FinishMatchInput.minAgeMs`. */
+  'report_too_early',
   'pack_not_found',
   'pack_already_opened',
   /** No player with this name, or no such friendship row (same meaning as in the API). */
@@ -93,6 +95,8 @@ export interface FinishMatchInput {
   gold: number;
   /** Create an unopened reward pack (only with result 'a_won'). */
   withPack: boolean;
+  /** The match must have been created at least this long ago, by the clock of the store. */
+  minAgeMs: number;
 }
 
 /** State of the player after the match was booked. */
@@ -106,6 +110,13 @@ export interface FinishMatchOutput {
 }
 
 export interface Store {
+  /**
+   * Counts one call of `user` in the current minute of the store's clock; false if there are
+   * more than `limit` by now. Keeps at most one counter per account. An account without a
+   * profile is not counted (true).
+   */
+  countCall(user: string, limit: number): Promise<boolean>;
+
   // --- Reads (never fail for a missing row: they return null or an empty list) ---
   getProfile(user: string): Promise<ProfileRow | null>;
   getCards(user: string): Promise<PlayerCardRow[]>;
@@ -190,7 +201,7 @@ export interface Store {
   /**
    * Books a pending match exactly once. With result 'abandoned' nothing but the match row
    * changes (eloDelta, arena and gold must be 0, withPack false).
-   * Errors: match_not_found, match_not_pending, bad_request.
+   * Errors: match_not_found, match_not_pending, report_too_early, bad_request.
    */
   finishMatch(
     user: string,
@@ -199,7 +210,8 @@ export interface Store {
   ): Promise<StoreResult<FinishMatchOutput>>;
 
   /**
-   * Opens an unopened pack exactly once: stores `contents` and books it (copies, gold or jokers).
+   * Opens an unopened pack exactly once: stores `contents` and `card_unlocked` in the pack and
+   * books it (copies, gold or jokers).
    * Errors: pack_not_found, pack_already_opened, bad_request.
    */
   openPack(
@@ -213,8 +225,10 @@ export interface Store {
   /**
    * Friend request from `user` to the player named `username` (ignoring case; players without
    * a name cannot be found). An open request of that player to `user` is accepted instead
-   * (status 'accepted'); else a pending row is created. A new row needs fewer than `maxRows`
-   * rows (both directions, both states) for BOTH players. `friend` is the other player.
+   * (status 'accepted'); else a pending row is created. A new row needs, for BOTH players,
+   * fewer than `maxRows` friends plus sent requests, and fewer than `maxRows` open requests to
+   * the other player; received requests do not count for a player's own limit. `friend` is the
+   * other player.
    * Errors in this order: bad_request, not_found, username_missing (the caller has no name),
    * player_not_found, friend_self, already_friends, request_pending (the caller's own request
    * is still open), friend_limit.

@@ -1,7 +1,9 @@
 /**
- * Protection parameters of the server's match check (`verifyBotMatch`, `serverCheckPolicy`).
- * These are not balance values: they limit what one request may cost the Edge Function
- * (hard limit 2 s CPU per request) and how likely a manipulated bot pick is found.
+ * Protection parameters of the server. These are not balance values: they limit what one
+ * request may cost the Edge Function (hard limit 2 s CPU per request), how likely a manipulated
+ * bot pick is found (`verifyBotMatch`, `serverCheckPolicy`), and how much a script or a second
+ * account can earn. Honest players can only meet PACK_MIN_ROUNDS (the opponent leaves at once)
+ * and PAIR_DAILY_MATCHES; the result screen then says why.
  */
 
 /**
@@ -31,8 +33,30 @@ export const HARD_CHECK_MAX = 6;
 export const VERIFY_BUDGET_MS = 250;
 
 /**
- * Most rows of `friendships` one player may have: friends plus open requests in both
- * directions (D-094). Only a guard against spam; a friends list is far shorter.
+ * A reported bot match must be at least this share of the shortest time as old in which the app
+ * can show it (`botMatchMinMs`). The other half is the safety margin for clocks and frames.
+ */
+export const REPORT_MIN_SHARE = 0.5;
+
+/** Rounds that must have been fought before the winner of a ranked match gets a pack. */
+export const PACK_MIN_ROUNDS = 1;
+
+/**
+ * So many ranked matches of the same two players per day (UTC) book Elo and a pack. Further ones
+ * still count as games and give the consolation gold.
+ */
+export const PAIR_DAILY_MATCHES = 10;
+
+/**
+ * Most calls of one account per minute. The app itself needs at most about 40 (searching: 30;
+ * a running match on a bad network: up to 15 repeated picks and as many repeated claims).
+ */
+export const MAX_CALLS_PER_MINUTE = 240;
+
+/**
+ * Most friends plus own open requests of one player, and, counted separately, most open requests
+ * a player may have received (D-094). Only a guard against spam; a friends list is far shorter.
+ * Received requests do not use up the player's own limit.
  */
 export const MAX_FRIENDSHIPS = 100;
 

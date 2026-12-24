@@ -69,6 +69,12 @@ export interface FinishOnlineInput {
   missed: [number, number];
   /** Only for ranked matches; null for friendly and abandoned ones (profiles untouched). */
   sides: [SideBooking, SideBooking] | null;
+  /**
+   * If the two have finished this many ranked matches on the same day (UTC, clock of the store)
+   * already, this one books no Elo, arena or pack, whatever `sides` says (`pairLimit` in both
+   * bookings). Games played and gold are booked as usual. Counted in the same atomic step.
+   */
+  pairLimit: number;
 }
 
 export interface QueueRules {

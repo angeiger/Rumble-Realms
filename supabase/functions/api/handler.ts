@@ -69,7 +69,8 @@ export function createApiHandler(deps: ApiHandlerDeps): (req: Request) => Promis
         logError(
           `api: internal error (user ${user}, action ${action}): ${answer.error.detail ?? ''}`,
         );
-        return jsonResponse(500, answer);
+        // The detail names internals and is for the log only.
+        return jsonResponse(500, failure('internal'));
       }
       return jsonResponse(200, answer);
     } catch (error) {

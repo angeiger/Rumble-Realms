@@ -3,9 +3,10 @@
  * gateway adds none since CLI 3.1), methods, body limit, and two measurements (printed only).
  */
 import { ENGINE_VERSION } from '@rumble-realms/engine';
+import { MAX_CALLS_PER_MINUTE } from '@rumble-realms/shared';
 import { describe, expect, it } from 'vitest';
 import { CONFIGURED } from './env.ts';
-import { call, functionUrl, namedGuest, ok, playMatch, raw } from './helpers.ts';
+import { call, functionUrl, namedGuest, ok, passPlayTime, playMatch, raw } from './helpers.ts';
 
 function expectCors(headers: Headers): void {
   expect(headers.get('access-control-allow-origin')).toBe('*');
@@ -69,6 +70,31 @@ describe.skipIf(!CONFIGURED)('HTTP and CORS', () => {
   });
 });
 
+describe.skipIf(!CONFIGURED)('limit of calls per minute', () => {
+  it('answers rate_limited above the limit, only for this account', async () => {
+    const p = await namedGuest();
+    const other = await namedGuest();
+    const bad = { packId: '00000000-0000-4000-8000-000000000000' };
+    const codes = new Map<string, number>();
+    // Enough for the limit even if the minute changes in between.
+    for (let sent = 0; sent < 2 * MAX_CALLS_PER_MINUTE && !codes.has('rate_limited'); sent += 20) {
+      for (const r of await Promise.all(
+        Array.from({ length: 20 }, () => call(p, 'open_pack', bad)),
+      )) {
+        expect(r.status).toBe(200);
+        const code = r.body.ok ? 'ok' : r.body.error.code;
+        codes.set(code, (codes.get(code) ?? 0) + 1);
+      }
+    }
+    expect([...codes.keys()].sort()).toEqual(['pack_not_found', 'rate_limited']);
+    expect(codes.get('pack_not_found')).toBeGreaterThanOrEqual(MAX_CALLS_PER_MINUTE - 5);
+    expect((await call(other, 'open_pack', bad)).body).toEqual({
+      ok: false,
+      error: { code: 'pack_not_found' },
+    });
+  });
+});
+
 describe.skipIf(!CONFIGURED)('measurements (printed, no limit)', () => {
   it('times a preflight, small calls and report_match of a hard match', async () => {
     const first = await raw({ method: 'OPTIONS' });
@@ -87,6 +113,7 @@ describe.skipIf(!CONFIGURED)('measurements (printed, no limit)', () => {
     const t0 = performance.now();
     const played = playMatch(ticket, 1);
     const playMs = performance.now() - t0;
+    await passPlayTime(ticket.matchId);
     const report = await call(p, 'report_match', { matchId: ticket.matchId, picks: played.picks });
     expect(report.status).toBe(200);
     expect(report.body.ok, JSON.stringify(report.body)).toBe(true);

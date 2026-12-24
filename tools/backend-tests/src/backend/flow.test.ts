@@ -22,6 +22,7 @@ import {
   packOf,
   patchCard,
   patchProfile,
+  passPlayTime,
   playFor,
   profileOf,
   rewardDelta,
@@ -141,6 +142,7 @@ describe.skipIf(!CONFIGURED)('the full flow of a player', () => {
     });
     const played = playFor(second.ticket, 'loss');
     const mid = await profileOf(p.id);
+    await passPlayTime(second.ticket.matchId);
     const r2 = await ok(p, 'report_match', {
       matchId: second.ticket.matchId,
       picks: played.picks,

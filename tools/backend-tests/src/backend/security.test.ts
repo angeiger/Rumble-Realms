@@ -17,6 +17,7 @@ import {
   newGuest,
   ok,
   packOf,
+  passPlayTime,
   playMatch,
   profileOf,
   raw,
@@ -63,6 +64,7 @@ describe.skipIf(!CONFIGURED)('access to the function', () => {
     expect((await profileOf(b.id)).games_played).toBe(0);
 
     // A's own report still works afterwards.
+    await passPlayTime(ticket.matchId);
     const booked = await ok(a, 'report_match', { matchId: ticket.matchId, picks: played.picks });
     expect(booked.repeated).toBe(false);
   });

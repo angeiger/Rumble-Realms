@@ -1254,3 +1254,23 @@ App und Server müssen dieselbe Version haben, also beides zusammen ausliefern (
 - **Namenswahl:** „Zurück zur Anmeldung“ verwirft das noch namenlose Konto ohne Nachfrage.
 - **Vor dem Einschalten von Google oder E-Mail (D-088) nachholen:** eigener Text, wenn die E-Mail schon vergeben ist, und eine
   Meldung, wenn Google die Verknüpfung nach der Weiterleitung ablehnt.
+
+### D-111 Schutzgrenzen des Servers und wiederholbares Pack-Öffnen (ergänzt D-083, D-094, D-099)
+
+Eine Sicherheitsprüfung hat keine kritische Lücke gefunden: Niemand kann fremde Daten lesen oder Gold, Karten, Elo und Packs
+direkt ändern. Gegen Skripte und Zweitkonten gelten jetzt einfache Grenzen:
+
+- **Kein Pack ohne Kampf:** Ein gewerteter Online-Sieg gibt erst nach einer ganzen Runde ein Pack; Elo zählt immer.
+- **Dieselben zwei Spieler** bekommen für höchstens 10 gewertete Matches am Tag (UTC) Elo und Packs. Danach zählen nur
+  Spielezahl und Trost-Gold. In beiden Fällen nennt der Ergebnisbildschirm den Grund.
+- **Zu schnelle Bot-Siege:** Ein Bot-Match wird erst angenommen, wenn mindestens die Hälfte der Zeit vergangen ist, die die App
+  zum Zeigen braucht. Eine zu frühe Meldung schließt das Match nicht; die App versucht es selbst noch einmal.
+- **Aufrufe:** höchstens 240 pro Minute und Konto; die App braucht höchstens etwa 40.
+- **Freundschaftsanfragen** an einen Spieler zählen getrennt (höchstens 100) und verbrauchen sein eigenes Limit nicht.
+- **Pack öffnen ist wiederholbar:** Geht die Antwort verloren, zeigt ein neuer Versuch denselben Inhalt; gutgeschrieben wird nur
+  einmal.
+- **Bewusst nicht geändert:** Verspätete Züge bleiben erlaubt, solange niemand die abgelaufene Zeit gemeldet hat; eine Schonfrist
+  träfe vor allem Spieler, die nach einer Unterbrechung zurückkommen. Keine Lock-Datei für Deno, weil nicht sicher ist, dass die
+  Supabase-CLI ihr Format liest. Wer laufend neue Gastkonten anlegt und je Match eine Runde spielt, bekommt weiter Packs; das
+  ist unter Freunden hinnehmbar.
+- Braucht die Migration `20261224180000_limits.sql`. Reihenfolge: erst Migration, dann Function (`docs/DEPLOY.md`).

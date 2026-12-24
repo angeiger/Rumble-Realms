@@ -265,7 +265,13 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
     levelUp: (card) => api('level_up_card', { card }),
     unlockUpgrade: (card, upgrade) => api('unlock_upgrade', { card, upgrade }),
     spendJokers: (card, copies) => api('spend_jokers', { card, copies }),
-    openPack: (packId) => api('open_pack', { packId }),
+    async openPack(packId) {
+      const res = await api('open_pack', { packId });
+      // The pack may be open although the answer got lost: show what the server has. Trying
+      // again gives the same content.
+      if (!res.ok && res !== BUSY) void get().refresh();
+      return res;
+    },
     createMatch: (botLevel, pending) =>
       api('create_match', {
         botLevel,

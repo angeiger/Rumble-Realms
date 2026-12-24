@@ -21,7 +21,10 @@ export async function callOnline<A extends ApiAction>(
 ): Promise<CallResult<ApiResponseOf<A>>> {
   try {
     const res = await inTime(getBackend().call(action, request));
-    return res.ok ? res : { ok: false, code: res.error.code };
+    if (res.ok) return res;
+    const { code } = res.error;
+    // Too many calls in this minute: a passing trouble like a lost connection, try again later.
+    return { ok: false, code: code === 'rate_limited' ? 'unavailable' : code };
   } catch {
     return { ok: false, code: 'unavailable' };
   }

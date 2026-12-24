@@ -2,6 +2,8 @@ import type { ApiResponse } from '@rumble-realms/shared';
 import { ENGINE_VERSION } from '@rumble-realms/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setBackendForTests } from '../backend/index.ts';
+import { createLocalBackend } from '../backend/local.ts';
+import type { StateStorage } from 'zustand/middleware';
 import {
   BackendUnavailableError,
   RequestRefusedError,
@@ -19,6 +21,15 @@ import {
   useAccountStore,
 } from './accountStore.ts';
 import { START_PATIENCE_MS } from './config.ts';
+
+function memoryStorage(): StateStorage {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, v),
+    removeItem: (k) => void m.delete(k),
+  };
+}
 
 const GUEST: AuthUser = { id: 'u1', isGuest: true, email: null };
 
@@ -222,6 +233,34 @@ describe('actions', () => {
     await first;
     expect(useAccountStore.getState().busy).toBe(false);
     expect(f.calls).toHaveLength(1);
+  });
+
+  it('a lost answer to open_pack: the pack disappears, and trying again shows its content', async () => {
+    const backend = createLocalBackend(memoryStorage());
+    let lose = true;
+    setBackendForTests({
+      ...backend,
+      async call(action, request) {
+        const res = await backend.call(action, request);
+        if (action === 'open_pack' && lose) throw new BackendUnavailableError();
+        return res;
+      },
+    });
+    await useAccountStore.getState().signInAsGuest();
+    await useAccountStore.getState().setUsername('Anna_1');
+    const pack = useAccountStore.getState().player?.packs[0];
+    if (pack === undefined) throw new Error('no pack');
+    expect((await useAccountStore.getState().openPack(pack.id)).ok).toBe(false);
+    await vi.waitFor(() => expect(useAccountStore.getState().player?.packs).toEqual([]));
+    const copies = useAccountStore.getState().player?.cards.musketeer?.copies;
+    expect(copies).toBeGreaterThan(0);
+
+    lose = false;
+    expect(await useAccountStore.getState().openPack(pack.id)).toEqual({
+      ok: true,
+      data: { reward: { kind: 'cards', card: 'musketeer', copies }, cardUnlocked: true },
+    });
+    expect(useAccountStore.getState().player?.cards.musketeer?.copies).toBe(copies);
   });
 
   it('reports an unavailable backend without throwing', async () => {

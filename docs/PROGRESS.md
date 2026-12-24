@@ -108,7 +108,7 @@ Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen,
 | Konto, Start ohne Netz, Sprache                                                                              | fertig und zusammengeführt (D-110)                                   |
 | Anzeige, Texte, Kampfgeschwindigkeit, Kulisse (Branch `abschluss-paket-anzeige`, Ordner `abschluss-anzeige`) | in Arbeit                                                            |
 | Sicherheitsprüfung von Datenbank und Function                                                                | fertig, keine kritische Lücke                                        |
-| Server-Härtung nach der Sicherheitsprüfung (Branch `abschluss-paket-server`, Ordner `abschluss-server`)      | in Arbeit                                                            |
+| Server-Härtung nach der Sicherheitsprüfung                                                                   | fertig und zusammengeführt (D-111), Tests mit lokalem Stack offen    |
 | Bots im Web Worker                                                                                           | fertig und zusammengeführt (D-109), Nachmessung auf ruhiger VM offen |
 | Pakete zusammenführen, danach `pnpm sync:functions`                                                          | offen                                                                |
 | Selbsttest (auch mit lokalem Stack), Robustheitslauf mit 10 000 Matches                                      | offen                                                                |
@@ -117,10 +117,6 @@ Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen,
 **Anzeige, Auftrag:** Kartentexte ohne Upgrade-Wirkungen, Ergebnisbildschirm auf kleinen Handys, reduzierte Bewegung,
 Tippflächen, Kampfgeschwindigkeit im Profil, Arena-Kulisse im Menü, Einzahl, Joker auf einmal einsetzen, neue Arena mit Namen
 und Karten, Rangliste leichter erreichbar.
-
-**Server-Härtung, Auftrag:** Pack nach verlorener Antwort noch einmal anzeigen; kein Pack ohne eine zu Ende gespielte Runde; Grenze je Spielerpaar und Tag; zu schnelle
-Bot-Meldungen ablehnen; Aufrufgrenze pro Konto; eingehende Freundschaftsanfragen getrennt deckeln; verspätete Züge; interne
-Codes nicht an die App schicken; `docs/DEPLOY.md` ergänzen. Braucht eine neue Migration.
 
 Push-Nachrichten und Capacitor (App-Verpackung) lässt Andreas weg (D-107). Gehen Agenten durch eine neue Sitzung verloren:
 die genannten Branches ansehen und die Aufgabe mit deren Stand neu vergeben. Schwere Läufe immer über

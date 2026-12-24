@@ -12,6 +12,7 @@ import {
   namedGuest,
   ok,
   packOf,
+  passPlayTime,
   patchCard,
   patchProfile,
   playMatch,
@@ -24,12 +25,10 @@ describe.skipIf(!CONFIGURED)('parallel requests', () => {
     const answers = await Promise.all(
       [0, 1, 2].map(() => call(p, 'open_pack', { packId: p.welcomePackId })),
     );
-    const wins = answers.filter((a) => a.body.ok);
-    const losses = answers.filter((a) => !a.body.ok);
-    expect(wins).toHaveLength(1);
-    for (const a of losses) {
+    for (const a of answers) {
       expect(a.status).toBe(200);
-      expect(a.body).toEqual({ ok: false, error: { code: 'pack_already_opened' } });
+      expect(a.body.ok).toBe(true);
+      expect(a.body).toEqual(answers[0]!.body);
     }
     expect((await cardsOf(p.id)).get(WELCOME_PACK.card)?.copies).toBe(WELCOME_PACK.copies);
     expect((await packOf(p.welcomePackId)).opened).toBe(true);
@@ -60,6 +59,7 @@ describe.skipIf(!CONFIGURED)('parallel requests', () => {
       engineVersion: ENGINE_VERSION,
     });
     const played = playMatch(ticket, 11);
+    await passPlayTime(ticket.matchId);
     const answers = await Promise.all(
       [0, 1].map(() => call(p, 'report_match', { matchId: ticket.matchId, picks: played.picks })),
     );

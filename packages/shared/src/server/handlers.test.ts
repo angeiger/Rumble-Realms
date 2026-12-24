@@ -26,10 +26,17 @@ import {
   WELCOME_PACK,
 } from '../../../engine/src/index.ts';
 import type { BotLevelId } from '../../../engine/src/index.ts';
-import { BOT, matchConfigOf, nextBotPick, outcomeOf } from '../match.ts';
+import {
+  BOT,
+  botMatchMinMs,
+  matchConfigOf,
+  nextBotPick,
+  outcomeOf,
+  verifyBotMatch,
+} from '../match.ts';
 import { arenaForElo, packRewardValid } from '../progression.ts';
 import type { ApiError, ApiResponse, MatchOutcome, MatchTicket } from '../protocol.ts';
-import { MAX_FRIENDSHIPS } from '../data/server.ts';
+import { MAX_CALLS_PER_MINUTE, MAX_FRIENDSHIPS, REPORT_MIN_SHARE } from '../data/server.ts';
 import {
   handleApiBody,
   handleApiCall,
@@ -67,9 +74,14 @@ function makeEnv(seed = 1): ServerEnv & { clock: { ms: number } } {
   return { randInt: (n) => nextInt(rng, n), now: () => clock.ms, clock };
 }
 
+/** The clock of every store in this file; an honest report comes after `PLAY_MS`. */
+const time = { ms: Date.UTC(2026, 11, 24) };
+const PLAY_MS = 10 * 60_000;
+const newStore = (data?: unknown) => createMemoryStore({ data, now: () => time.ms });
+
 /** Two players A and B; with names unless `named` is false. */
 async function world(named = true, seed = 1) {
-  const store = createMemoryStore();
+  const store = newStore();
   store.addUser(A);
   store.addUser(B);
   const env = makeEnv(seed);
@@ -160,6 +172,7 @@ function playFor(ticket: MatchTicket, want: MatchOutcome): Played {
   throw new Error(`playFor: no ${want} in ${MAX_TRIES} tries`);
 }
 
+/** Reports a match after the time that playing it takes. */
 function report(
   store: ServerStore,
   env: ServerEnv,
@@ -167,6 +180,7 @@ function report(
   matchId: string,
   picks: number[],
 ) {
+  time.ms += PLAY_MS;
   return handleReportMatch(store, env, user, { matchId, picks });
 }
 
@@ -199,6 +213,24 @@ describe('handleApiBody / handleApiCall', () => {
       cards: ['archer', 'knight', 'bat', 'musketeer'],
     });
     expect(data(deck)).toEqual({ cards: ['archer', 'knight', 'bat', 'musketeer'] });
+  });
+
+  it('refuses calls above the limit of a minute, per account, before doing anything', async () => {
+    const { store, env } = await world();
+    time.ms = Math.ceil(time.ms / 60_000) * 60_000;
+    const rename = (user: string) =>
+      handleApiBody(store, env, user, { action: 'set_username', username: 'Renamed_1' });
+    for (let i = 0; i < MAX_CALLS_PER_MINUTE; i++) {
+      // Broken bodies count as well.
+      expect(failure(await handleApiBody(store, env, A, null)).code).toBe('bad_request');
+    }
+    expect(failure(await rename(A))).toEqual({ code: 'rate_limited' });
+    time.ms += 59_999;
+    expect(failure(await rename(A)).code).toBe('rate_limited');
+    expect((await profile(store, A)).username).toBe('Alice');
+    expect(failure(await handleApiBody(store, env, B, null)).code).toBe('bad_request');
+    time.ms += 1;
+    expect(data(await rename(A))).toMatchObject({ username: 'Renamed_1' });
   });
 
   it('answers a missing profile with unauthorized', async () => {
@@ -251,7 +283,7 @@ describe('friends', () => {
   const R = '00000000-0000-4000-8000-0000000000a3';
 
   async function friendsWorld() {
-    const store = createMemoryStore();
+    const store = newStore();
     const env = makeEnv();
     for (const [id, name] of [
       [P, 'Paula'],
@@ -417,7 +449,14 @@ describe('set_username', () => {
     expect(first.welcomePackId).toMatch(/^[0-9a-f-]{36}$/);
     const packs = await store.listPacks(A);
     expect(packs).toEqual([
-      { id: first.welcomePackId, kind: 'welcome', match_id: null, opened: false, contents: null },
+      {
+        id: first.welcomePackId,
+        kind: 'welcome',
+        match_id: null,
+        opened: false,
+        contents: null,
+        card_unlocked: null,
+      },
     ]);
 
     // The same name again changes nothing.
@@ -724,6 +763,45 @@ describe('report_match', () => {
     // Also with other picks: the booked result counts.
     expect(data(await report(store, env, A, ticket.matchId, []))).toEqual(again);
     expect(store.snapshot()).toEqual(before);
+  });
+
+  it('refuses a report that comes sooner than the app can show the match', async () => {
+    const { store, env } = await world();
+    const ticket = await newMatch(store, env, A, 'easy');
+    const { picks } = playFor(ticket, 'win');
+    const checked = verifyBotMatch(ticket, picks);
+    if (!checked.ok) throw new Error(checked.reason);
+    const minAge = Math.floor(botMatchMinMs(checked) * REPORT_MIN_SHARE);
+    // A real limit: a script cannot win every few seconds.
+    expect(minAge).toBeGreaterThan(10_000);
+    const now = () => handleReportMatch(store, env, A, { matchId: ticket.matchId, picks });
+
+    const before = store.snapshot();
+    expect(failure(await now())).toEqual({ code: 'report_too_early' });
+    time.ms += minAge - 1;
+    expect(failure(await now()).code).toBe('report_too_early');
+    // Nothing happened, the match is still open and can be resumed.
+    expect(store.snapshot()).toEqual(before);
+    expect((await store.getPendingMatch(A))?.id).toBe(ticket.matchId);
+    time.ms += 1;
+    expect(data(await now())).toMatchObject({ outcome: 'win', repeated: false });
+    expect(data(await now())).toMatchObject({ outcome: 'win', repeated: true });
+  });
+
+  it('a broken report and giving up do not have to wait', async () => {
+    const { store, env } = await world();
+    const ticket = await newMatch(store, env, A, 'easy');
+    expect(
+      failure(await handleReportMatch(store, env, A, { matchId: ticket.matchId, picks: [99] })),
+    ).toEqual({ code: 'match_rejected', detail: 'bad_picks' });
+    await newMatch(store, env, A, 'easy');
+    const again = await handleCreateMatch(store, env, A, {
+      botLevel: 'easy',
+      engineVersion: ENGINE_VERSION,
+      pending: 'forfeit',
+    });
+    expect(data(again).resumed).toBe(false);
+    expect((await profile(store, A)).games_played).toBe(2);
   });
 
   it('books a loss with consolation gold and no pack', async () => {
@@ -1041,15 +1119,49 @@ describe('open_pack', () => {
   it('opens the welcome pack once, with the musketeer', async () => {
     const { store, env, welcomeA } = await world();
     const packId = welcomeA as string;
-    expect(data(await handleOpenPack(store, env, A, { packId }))).toEqual({
+    const answer = {
       reward: { kind: 'cards', card: WELCOME_PACK.card, copies: WELCOME_PACK.copies },
       cardUnlocked: true,
-    });
+    };
+    expect(data(await handleOpenPack(store, env, A, { packId }))).toEqual(answer);
     expect((await card(store, A, WELCOME_PACK.card))?.copies).toBe(WELCOME_PACK.copies);
-    expect(failure(await handleOpenPack(store, env, A, { packId })).code).toBe(
-      'pack_already_opened',
+    // The answer may have been lost: the same again, also after a restart, and nothing booked.
+    const before = store.snapshot();
+    expect(data(await handleOpenPack(store, env, A, { packId }))).toEqual(answer);
+    expect(store.snapshot()).toEqual(before);
+    const restored = newStore(JSON.parse(JSON.stringify(before)));
+    expect(data(await handleOpenPack(restored, env, A, { packId }))).toEqual(answer);
+    expect(failure(await handleOpenPack(store, env, B, { packId })).code).toBe('pack_not_found');
+  });
+
+  it('simultaneous calls all get the one reward that was booked', async () => {
+    const { store, env } = await world();
+    const ticket = await newMatch(store, env, A, 'easy');
+    const r = data(await report(store, env, A, ticket.matchId, playFor(ticket, 'win').picks));
+    const packId = r.packId as string;
+    // Every call reads the unopened pack and rolls a reward of its own.
+    const answers = await Promise.all(
+      Array.from({ length: 6 }, () => handleOpenPack(store, env, A, { packId })),
     );
-    expect((await card(store, A, WELCOME_PACK.card))?.copies).toBe(WELCOME_PACK.copies);
+    const booked = await store.getPack(A, packId);
+    for (const a of answers) {
+      expect(data(a)).toEqual({ reward: booked?.contents, cardUnlocked: booked?.card_unlocked });
+    }
+  });
+
+  it('a pack opened before card_unlocked was stored: the content, no "new card"', async () => {
+    const { store, env, welcomeA } = await world();
+    const packId = welcomeA as string;
+    data(await handleOpenPack(store, env, A, { packId }));
+    const { packs, ...rest } = store.snapshot();
+    const old = newStore({
+      ...rest,
+      packs: packs.map((pack) => ({ ...pack, card_unlocked: undefined })),
+    });
+    expect(data(await handleOpenPack(old, env, A, { packId }))).toMatchObject({
+      reward: { kind: 'cards' },
+      cardUnlocked: false,
+    });
   });
 
   it('rolls the reward of a match pack', async () => {
@@ -1078,7 +1190,7 @@ describe('open_pack', () => {
 
 describe('a new player', () => {
   async function journey(want: MatchOutcome) {
-    const store = createMemoryStore();
+    const store = newStore();
     const env = makeEnv(11);
     store.addUser(A);
     store.addUser(B);
@@ -1125,7 +1237,7 @@ describe('a new player', () => {
     const store = await journey('loss');
     // The state survives a save and load (the client's local mode).
     const json = JSON.parse(JSON.stringify(store.snapshot())) as unknown;
-    const restored = createMemoryStore({ data: json });
+    const restored = newStore(json);
     expect(restored.snapshot()).toEqual(store.snapshot());
     const env = makeEnv(12);
     const pending = await restored.getPendingMatch(A);

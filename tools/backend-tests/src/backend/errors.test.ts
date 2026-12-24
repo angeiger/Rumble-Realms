@@ -8,6 +8,7 @@ import {
   ENGINE_VERSION,
   LOSS_GOLD,
   MAX_LEVEL,
+  WELCOME_PACK,
 } from '@rumble-realms/engine';
 import { eloChange, levelUpCost } from '@rumble-realms/shared';
 import { describe, expect, it } from 'vitest';
@@ -15,11 +16,13 @@ import { CONFIGURED } from './env.ts';
 import {
   admin,
   call,
+  cardsOf,
   fails,
   matchOf,
   namedGuest,
   newGuest,
   ok,
+  passPlayTime,
   patchCard,
   patchProfile,
   playMatch,
@@ -161,8 +164,11 @@ describe.skipIf(!CONFIGURED)('error codes', () => {
       'match_not_found',
     );
     expect(await fails(p, 'open_pack', { packId: MISSING_ID })).toBe('pack_not_found');
-    await ok(p, 'open_pack', { packId: p.welcomePackId });
-    expect(await fails(p, 'open_pack', { packId: p.welcomePackId })).toBe('pack_already_opened');
+    const first = await ok(p, 'open_pack', { packId: p.welcomePackId });
+    expect(first.cardUnlocked).toBe(true);
+    // The same answer again, and nothing is booked twice.
+    expect(await ok(p, 'open_pack', { packId: p.welcomePackId })).toEqual(first);
+    expect((await cardsOf(p.id)).get(WELCOME_PACK.card)?.copies).toBe(WELCOME_PACK.copies);
     const bad = await raw({
       token: p.token,
       body: JSON.stringify({ action: 'open_pack', packId: 'not-a-uuid' }),
@@ -183,7 +189,12 @@ describe.skipIf(!CONFIGURED)('matches', () => {
     const r = await call(p, 'report_match', { matchId: ticket.matchId, picks: half });
     expect(r.body).toEqual({ ok: false, error: { code: 'match_rejected', detail: 'incomplete' } });
     expect((await matchOf(ticket.matchId)).result).toBe('pending');
-    const booked = await ok(p, 'report_match', { matchId: ticket.matchId, picks: played.picks });
+    const report = { matchId: ticket.matchId, picks: played.picks };
+    // Seconds after the start: nobody can have played the match yet. It stays open.
+    expect(await fails(p, 'report_match', report)).toBe('report_too_early');
+    expect((await matchOf(ticket.matchId)).result).toBe('pending');
+    await passPlayTime(ticket.matchId);
+    const booked = await ok(p, 'report_match', report);
     expect(booked.outcome).toBe(played.outcome);
   });
 

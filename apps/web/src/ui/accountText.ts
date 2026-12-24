@@ -24,6 +24,7 @@ const ERROR_KEYS: Partial<Record<UiErrorCode, MessageKey>> = {
   match_over: 'error.match_over',
   match_not_found: 'error.match_not_found',
   engine_mismatch: 'error.engine_mismatch',
+  rate_limited: 'error.rate_limited',
   unavailable: 'error.unavailable',
 };
 

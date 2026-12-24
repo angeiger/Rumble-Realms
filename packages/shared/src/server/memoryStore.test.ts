@@ -36,6 +36,7 @@ const WIN: FinishMatchInput = {
   arena: 1,
   gold: 0,
   withPack: true,
+  minAgeMs: 0,
 };
 const ABANDON: FinishMatchInput = {
   result: 'abandoned',
@@ -44,6 +45,7 @@ const ABANDON: FinishMatchInput = {
   arena: 0,
   gold: 0,
   withPack: false,
+  minAgeMs: 0,
 };
 
 function value<T>(r: StoreResult<T>): T {
@@ -289,6 +291,27 @@ describe('createMatch', () => {
   });
 });
 
+describe('countCall', () => {
+  it('counts per account and minute; accounts without a profile are not counted', async () => {
+    const clock = { ms: 120_000 };
+    const store = createMemoryStore({ now: () => clock.ms });
+    store.addUser(A);
+    store.addUser(B);
+    const calls = async (user: string, n: number) => {
+      const out: boolean[] = [];
+      for (let i = 0; i < n; i++) out.push(await store.countCall(user, 2));
+      return out;
+    };
+    expect(await calls(A, 4)).toEqual([true, true, false, false]);
+    expect(await calls(B, 1)).toEqual([true]);
+    expect(await calls('ghost', 4)).toEqual([true, true, true, true]);
+    clock.ms += 59_999;
+    expect(await calls(A, 1)).toEqual([false]);
+    clock.ms += 1;
+    expect(await calls(A, 3)).toEqual([true, true, false]);
+  });
+});
+
 describe('finishMatch', () => {
   it('rejects inconsistent bookings', async () => {
     const store = await twoPlayers();
@@ -303,6 +326,7 @@ describe('finishMatch', () => {
       { ...WIN, arena: 6 },
       { ...WIN, gold: -1 },
       { ...WIN, eloDelta: 0.5 },
+      { ...WIN, minAgeMs: -1 },
       { ...WIN, picks: [0.5] },
       { ...WIN, result: 'pending' as unknown as 'a_won' },
     ]) {
@@ -330,12 +354,48 @@ describe('finishMatch', () => {
       match_id: m.id,
       opened: false,
       contents: null,
+      card_unlocked: null,
     });
     expect(await store.getPackOfMatch(B, m.id)).toBeNull();
     expect(await store.getMatch(A, m.id)).toMatchObject({ result: 'a_won', elo_delta_a: 10 });
     expect(store.snapshot().matches[0]?.picks).toEqual(WIN.picks);
     expect(code(await store.finishMatch(A, m.id, WIN))).toBe('match_not_pending');
     expect((await store.getProfile(A))?.games_played).toBe(1);
+  });
+
+  it('waits for the minimum age of the match, also after a restart', async () => {
+    const clock = { ms: 5000 };
+    const now = () => clock.ms;
+    const first = createMemoryStore({ now });
+    first.addUser(A);
+    value(await first.setUsername(A, 'Alice', 1));
+    const m = await pendingMatch(first);
+    const late = { ...WIN, minAgeMs: 30_000 };
+    clock.ms += 29_999;
+    const before = first.snapshot();
+    expect(before.matches[0]?.created_at).toBe(5000);
+    expect(code(await first.finishMatch(A, m.id, late))).toBe('report_too_early');
+    expect(first.snapshot()).toEqual(before);
+
+    const second = createMemoryStore({ now, data: before });
+    expect(code(await second.finishMatch(A, m.id, late))).toBe('report_too_early');
+    clock.ms += 1;
+    expect(value(await second.finishMatch(A, m.id, late)).packId).not.toBeNull();
+    expect(code(await second.finishMatch(A, m.id, late))).toBe('match_not_pending');
+  });
+
+  it('a snapshot without creation times, or with a clock set back, never blocks a match', async () => {
+    const store = await twoPlayers();
+    const m = await pendingMatch(store);
+    const old = { ...store.snapshot().matches[0]!, created_at: undefined };
+    const late = { ...WIN, minAgeMs: 30_000 };
+    const loaded = createMemoryStore({ data: { ...store.snapshot(), matches: [old] } });
+    expect((await loaded.finishMatch(A, m.id, late)).ok).toBe(true);
+
+    const clock = { ms: 1000 }; // long before the match was created
+    const back = createMemoryStore({ data: store.snapshot(), now: () => clock.ms });
+    clock.ms += 30_000;
+    expect((await back.finishMatch(A, m.id, late)).ok).toBe(true);
   });
 
   it('keeps Elo >= 0 and the highest arena, adds the consolation gold', async () => {
@@ -350,6 +410,7 @@ describe('finishMatch', () => {
         arena: 1,
         gold: 10,
         withPack: false,
+        minAgeMs: 0,
       }),
     );
     expect(out).toEqual({ elo: 0, highestArena: 3, arenaUnlocked: false, gold: 17, packId: null });
@@ -479,6 +540,21 @@ describe('friends', () => {
     ]);
   });
 
+  it('requestFriend: received requests do not use up the own limit', async () => {
+    const store = await threePlayers();
+    for (const n of [1, 2, 3]) {
+      store.addUser(`guest-${n}`);
+      value(await store.setUsername(`guest-${n}`, `Guest_${n}`, 1));
+    }
+    value(await store.requestFriend('guest-1', 'Alice', 2));
+    value(await store.requestFriend('guest-2', 'Alice', 2));
+    expect(code(await store.requestFriend('guest-3', 'Alice', 2))).toBe('friend_limit');
+    // Alice still has her own two places.
+    expect(value(await store.requestFriend(A, 'Bob', 2)).status).toBe('pending');
+    expect(value(await store.requestFriend(A, 'Karl', 2)).status).toBe('pending');
+    expect(code(await store.requestFriend(A, 'Guest_3', 2))).toBe('friend_limit');
+  });
+
   it('requestFriend: a request back accepts the open request', async () => {
     const store = await threePlayers();
     value(await store.requestFriend(B, 'Alice', 100));
@@ -492,12 +568,12 @@ describe('friends', () => {
     ]);
   });
 
-  it('requestFriend: the limit counts all rows of both players', async () => {
+  it('requestFriend: the limit counts friends and sent requests of both players', async () => {
     const store = await threePlayers();
-    value(await store.requestFriend(A, 'Bob', 100)); // A: 1 row, B: 1 row
+    value(await store.requestFriend(A, 'Bob', 100)); // A has sent one, B has received one
     expect(code(await store.requestFriend(A, 'Karl', 1))).toBe('friend_limit'); // A is full
     expect(code(await store.requestFriend(C, 'Alice', 1))).toBe('friend_limit'); // A is full
-    expect(code(await store.requestFriend(C, 'Bob', 1))).toBe('friend_limit'); // B is full
+    expect(code(await store.requestFriend(C, 'Bob', 1))).toBe('friend_limit'); // B's inbox is full
     expect(value(await store.requestFriend(C, 'Bob', 2)).status).toBe('pending');
     // An accepted friendship counts as well.
     value(await store.respondFriend(B, A, true));
@@ -663,7 +739,7 @@ function cardRow(user_id: string, card_id: string) {
 }
 
 function packRow(id: string, user_id: string, kind: 'match' | 'welcome', match_id = null) {
-  return { id, user_id, kind, match_id, opened: false, contents: null };
+  return { id, user_id, kind, match_id, opened: false, contents: null, card_unlocked: null };
 }
 
 function matchRow(id: string, player_a: string, result = 'pending'): MemoryMatchRow {
@@ -677,6 +753,7 @@ function matchRow(id: string, player_a: string, result = 'pending'): MemoryMatch
     bot_profile: PROFILE,
     setup: { deck: [...STARTER_DECK], levels: {}, upgrades: {} },
     picks: [],
+    created_at: 1000,
     result: result as MatchResult,
     elo_delta_a: null,
   };

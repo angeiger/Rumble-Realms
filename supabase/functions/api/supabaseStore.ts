@@ -72,7 +72,7 @@ const PROFILE_COLUMNS =
 const CARD_COLUMNS = 'card_id, level, copies, unlocked_upgrades';
 const MATCH_COLUMNS =
   'id, seed, engine_version, bot_level, bot_profile, setup, result, elo_delta_a';
-const PACK_COLUMNS = 'id, kind, match_id, opened, contents';
+const PACK_COLUMNS = 'id, kind, match_id, opened, contents, card_unlocked';
 
 const MATCH_RESULTS: readonly MatchResult[] = ['pending', 'a_won', 'b_won', 'draw', 'abandoned'];
 const FRIENDSHIP_STATES: readonly FriendshipStatus[] = ['pending', 'accepted'];
@@ -212,6 +212,8 @@ function bookingOf(value: unknown): OnlineBooking {
     gold: int(value, 'gold'),
     arenaUnlocked: bool(value, 'arenaUnlocked'),
     packId: strOrNull(value, 'packId'),
+    // Missing in matches booked before this limit existed.
+    pairLimit: value.pairLimit === true,
   };
 }
 
@@ -267,6 +269,7 @@ function packOf(row: Row): PackRow {
     opened: bool(row, 'opened'),
     // Written only by rr_open_pack, which stores exactly the PackReward shapes.
     contents: contents as PackReward | null,
+    card_unlocked: row.card_unlocked === null ? null : bool(row, 'card_unlocked'),
   };
 }
 
@@ -300,6 +303,14 @@ export class SupabaseStore implements Store, OnlineStore {
 
   constructor(db: DbClient) {
     this.#db = db;
+  }
+
+  countCall(user: string, limit: number): Promise<boolean> {
+    const fn = 'rr_count_call';
+    return this.#read(fn, { p_user: user, p_limit: limit }, (data) => {
+      if (typeof data !== 'boolean') throw unexpected(`result of ${fn}`);
+      return data;
+    });
   }
 
   // --- Reads ---
@@ -492,6 +503,7 @@ export class SupabaseStore implements Store, OnlineStore {
         p_arena: input.arena,
         p_gold: input.gold,
         p_with_pack: input.withPack,
+        p_min_age_ms: input.minAgeMs,
       },
       (data) => {
         const row = SupabaseStore.#single(fn, data);
@@ -541,7 +553,7 @@ export class SupabaseStore implements Store, OnlineStore {
 
   // --- Online matches: reads ---
 
-  /** Calls a function that only reads: it has no guard failures, so every error is thrown. */
+  /** Calls a function that has no guard failures, so every error is thrown. */
   async #read<T>(fn: string, args: Record<string, unknown>, map: (data: unknown) => T): Promise<T> {
     const { data, error } = await this.#db.rpc(fn, args);
     if (error !== null) throw dbFailure(fn, error);
@@ -590,6 +602,7 @@ export class SupabaseStore implements Store, OnlineStore {
         p_arenas: sides?.map((s) => s.arena) ?? null,
         p_golds: sides?.map((s) => s.gold) ?? null,
         p_packs: sides?.map((s) => s.withPack) ?? null,
+        p_pair_limit: input.pairLimit,
       },
       onlineMatchOf,
     );

@@ -18,7 +18,9 @@ begin
                      and deadline_at is null and booking_a is null and booking_b is null) from public.matches),
     'upgrade: every old match is a bot match with the defaults');
   perform tests.ok(not exists (select * from public.profiles except select * from tests.old_profiles)
-                   and not exists (select * from public.packs except select * from tests.old_packs)
+                   and not exists (select id, user_id, kind, match_id, opened, contents, created_at from public.packs
+                                   except select * from tests.old_packs)
+                   and not exists (select from public.packs where card_unlocked is not null)
                    and not exists (select * from public.friendships except select * from tests.old_friendships)
                    and (select count(*) from public.packs) = (select count(*) from tests.old_packs)
                    and (select count(*) from public.profiles) = 3,
