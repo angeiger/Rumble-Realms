@@ -43,6 +43,17 @@ export interface MatchDb {
   bot_level: string;
 }
 
+export interface OnlineMatchDb {
+  id: string;
+  kind: 'bot' | 'friendly' | 'ranked';
+  player_a: string;
+  player_b: string | null;
+  picks: number[];
+  result: string;
+  elo_delta_a: number | null;
+  elo_delta_b: number | null;
+}
+
 async function rest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const key = ADMIN_KEY ?? '';
   const res = await fetch(`${API_URL}/rest/v1/${path}`, {
@@ -103,6 +114,23 @@ export function packsOf(id: string): Promise<PackDb[]> {
 
 export function matchesOf(id: string): Promise<MatchDb[]> {
   return rest<MatchDb[]>(`matches?select=id,result,bot_level&player_a=eq.${id}&order=created_at`);
+}
+
+/** The matches between the two players (either side), oldest first. */
+export function onlineMatchesOf(a: string, b: string): Promise<OnlineMatchDb[]> {
+  const cols = 'id,kind,player_a,player_b,picks,result,elo_delta_a,elo_delta_b';
+  const pair = (x: string, y: string): string => `and(player_a.eq.${x},player_b.eq.${y})`;
+  return rest<OnlineMatchDb[]>(
+    `matches?select=${cols}&or=(${pair(a, b)},${pair(b, a)})&order=created_at`,
+  );
+}
+
+/** Test preparation only: makes the two players friends directly in the database. */
+export async function befriend(a: string, b: string): Promise<void> {
+  await rest('friendships', {
+    method: 'POST',
+    body: JSON.stringify({ user_id: a, friend_id: b, status: 'accepted' }),
+  });
 }
 
 /** All friendship rows (either direction) that involve the user. */
