@@ -1,3 +1,4 @@
+import { PICK_TIME_MS } from '@rumble-realms/shared';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { TurnClock as TurnClockState } from '../game/onlineTypes.ts';
 import { t } from '../i18n/index.ts';
@@ -42,7 +43,8 @@ export interface TurnClockProps {
 /** Countdown of the turn that is due, the own one or the opponent's. */
 export function TurnClockPill({ clock, opponentName, now }: TurnClockProps): ReactElement {
   const current = useNow(250, now);
-  const seconds = secondsLeft(clock.endsAt, current);
+  // `current` can be a little older than a new clock: never show more than a full turn.
+  const seconds = Math.min(secondsLeft(clock.endsAt, current), PICK_TIME_MS / 1000);
   const urgent = seconds <= URGENT_SECONDS;
   const side = clock.mine ? 'mine' : 'theirs';
   return (
