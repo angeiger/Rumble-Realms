@@ -145,6 +145,7 @@ class Board:
         c, r = np.meshgrid(np.linspace(-(WIDE - COLS) / 2, COLS + (WIDE - COLS) / 2, nx),
                            np.linspace(-(HIGH - ROWS) / 2 - 1, ROWS + (HIGH - ROWS) / 2 + 2, ny))
         h = height(c, r)
+        self.ground_height = lambda a, b: float(height(np.array([[float(a)]]), np.array([[float(b)]]))[0, 0])
         col = np.clip(color(c, r, h), 0, 1)
         verts = np.stack([c - COLS / 2, (ROWS / 2 - r) * DEPTH, h], -1).reshape(-1, 3)
         i = np.arange((ny - 1) * nx).reshape(ny - 1, nx)[:, :-1].ravel()
