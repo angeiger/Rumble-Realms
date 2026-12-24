@@ -103,7 +103,7 @@ Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen,
 | Schritt                                                                                                 | Stand                                             |
 | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | SPEC gegen den Code prüfen: Engine (4, 5, 6, 12)                                                        | fertig, Befunde behoben (D-108, Engine-Version 7) |
-| Balance mit Engine-Version 7 neu messen (`docs/BALANCE.md`)                                             | in Arbeit                                         |
+| Balance mit Engine-Version 7 neu messen (`docs/BALANCE.md`)                                             | fertig, keine Karte auffällig                     |
 | SPEC gegen den Code prüfen: App und Server (7 bis 11, 14, 15)                                           | in Arbeit                                         |
 | Sicherheitsprüfung von Datenbank und Function                                                           | fertig, keine kritische Lücke                     |
 | Server-Härtung nach der Sicherheitsprüfung (Branch `abschluss-paket-server`, Ordner `abschluss-server`) | in Arbeit                                         |
