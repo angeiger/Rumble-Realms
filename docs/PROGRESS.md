@@ -10,11 +10,16 @@ Meilenstein weiter (D-098); Andreas testet abends. Bis zu 5 Subagenten, benannt 
 
 ## Übersicht
 
-| Meilenstein                     | Branch                         | Pull Request | Stand                      |
-| ------------------------------- | ------------------------------ | ------------ | -------------------------- |
-| M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8            | fertig, wartet auf Andreas |
-| M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | –            | in Arbeit                  |
-| M6 Feinschliff                  | –                              | –            | offen                      |
+| Meilenstein                     | Branch                         | Pull Request | Stand                               |
+| ------------------------------- | ------------------------------ | ------------ | ----------------------------------- |
+| M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8            | Selbsttest grün, wartet auf Andreas |
+| M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | –            | in Arbeit                           |
+| M6 Feinschliff                  | –                              | –            | offen                               |
+
+**M5a-Gate, Selbsttest vom 24.12.2026** (Commit d0ff933): Lint, Typecheck, 1114 Unit-Tests, SQL-Tests, Deno-Prüfung,
+Backend-Tests, 19 Browser-Tests ohne Server und 8 gegen den lokalen Stack grün. „Ganzes Match bis zum Ergebnis“ lief
+beim ersten Mal in seine Zeitgrenze, während fünf Agenten die VM auslasteten; einzeln wiederholt ist er grün, in der
+CI auf demselben Commit auch.
 
 ## M5b: Pakete
 
