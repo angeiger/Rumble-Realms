@@ -28,6 +28,7 @@ function snap(over: Partial<SessionSnapshot> = {}): SessionSnapshot {
     winner: null,
     speed: 1,
     activeUpgrades: [{}, {}],
+    drums: [0, 0],
     ...over,
   };
 }
