@@ -1122,3 +1122,40 @@ Der Plan aus D-093 gilt. Genauer bzw. anders umgesetzt:
 - **Rangliste:** Elo beider Seiten mit vollem K, Sieger ein Pack, sonst 10 Gold; Aufgeben gibt kein Gold.
 - **Bot nach 20 s:** die Stufe, deren Elo am nächsten an der des Spielers liegt.
 - `ENGINE_VERSION` bleibt 5: Regeln und Bots ändern sich nicht.
+
+## M6 – Feinschliff (24.12.2026)
+
+Andreas hat am 24.12.2026 erlaubt, ohne einzelne Gates weiterzuarbeiten, bis er stoppt; er testet M5a, M5b und M6 am
+Abend zusammen. Gemergt wird weiterhin nichts (D-098 gilt entsprechend).
+
+### D-100 Ton wird im Browser erzeugt (weicht von SPEC 11 ab)
+
+Statt der Kenney-Dateien erzeugt die App alle Klänge selbst über Web Audio: Effekte, Jingles und zwei Musikschleifen
+(Menü und Kampf). Vorteile: keine Dateien zum Laden, keine Lizenzfragen, sofort offline verfügbar. Höchstens 12
+Kampfklänge gleichzeitig, gleiche Klänge kurz hintereinander werden zusammengefasst. Einstellungen unter Profil → Ton,
+gespeichert im Browser. Gefällt der Klang nicht, lassen sich einzelne Effekte später durch Dateien ersetzen
+(`apps/web/src/audio/cues.ts`).
+
+### D-101 Sonderkarten Elite, Kriegstrommel, Nachschub (SPEC 4.5, Engine-Version 6)
+
+- **Elite:** normale Anzahl, die erste Einheit ist ein Champion mit doppelten LP, doppeltem Schaden und doppelter
+  Heilung, für den Rest des Spiels. Er bleibt Champion, wenn er zurückkehrt (Untot, Wiederbelebung, Lich-Form). Brand,
+  Gift, Schild und Sporenwolke bleiben normal, wie beim Riesenpilz.
+- **Kriegstrommel:** alle eigenen Einheiten +20 % Angriffstempo (auch Heilen), nur in dieser Runde. Mehrere addieren sich.
+- **Nachschub:** +1 Einheit für jede eigene Kartenart, die schon im Spiel ist, für den Rest des Spiels. Die Zusatzeinheit ist
+  nie ein Champion oder Riesenpilz.
+- **Häufigkeit pro Platz:** Elite 6 %, Trommel 4 %, Nachschub 4 %; Verdoppeln 12 % und Upgrade 20 % bleiben. Weiterhin
+  höchstens eine Sonderkarte pro Angebot. Trommel und Nachschub gibt es erst, wenn der Spieler schon eine Armee hat.
+- **Lich-Form** hielt nur 3 statt 4 Skelette, weil der Geist sich selbst mitzählte. In Version 6 behoben.
+
+### D-102 Tutorial (SPEC 9.4 bis 9.6)
+
+- **Reines Übungsspiel in der App:** eigene Sitzung mit festem Seed und festen Decks, ohne Server. Es bucht nichts (keine Elo,
+  kein Gold, kein Pack, keine Spielezahl) und legt kein Match an.
+- **Kurz:** Der Gegner startet mit 2 Leben, der Spieler mit 4. Der Gegner spielt nach festem Drehbuch schwache Karten,
+  sodass man auch mit beliebigen eigenen Karten fast sicher gewinnt.
+- **Ablauf für neue Spieler:** Benutzername → Tutorial (jederzeit überspringbar) → Willkommens-Pack (Musketier) → kurze
+  Hinweise in Deck und Sammlung → Startbildschirm. Das Pack selbst vergibt der Server weiterhin bei der Namenswahl.
+- **Wer sieht es:** nur Spieler mit 0 gespielten Spielen, die es in diesem Browser noch nicht beendet oder übersprungen
+  haben. Der Stand liegt je Konto im Browser, nicht in der Datenbank; das spart eine Migration.
+- Unter **Profil** lässt es sich jederzeit wiederholen, dann ohne Pack und ohne Deck-Hinweise.
