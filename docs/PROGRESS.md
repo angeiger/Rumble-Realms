@@ -100,20 +100,25 @@ Alle unter `.claude/worktrees/`, nur in dieser VM: `m6` (`m6-feinschliff`), `m6-
 Arbeitsordner `.claude/worktrees/abschluss`, Branch `m7-abschluss` (auf M6). **Den Ordner `m6` nicht anfassen**, dort testet
 Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen, ob Port 5173 belegt ist.
 
-| Schritt                                                                           | Stand     |
-| --------------------------------------------------------------------------------- | --------- |
-| SPEC gegen den Code prüfen: Engine (4, 5, 6, 12)                                  | in Arbeit |
-| SPEC gegen den Code prüfen: App und Server (7 bis 11, 14, 15)                     | in Arbeit |
-| Sicherheitsprüfung von Datenbank und Function                                     | in Arbeit |
-| Bots in einem eigenen Rechenprozess (Web Worker), damit das Bild nicht stockt     | in Arbeit |
-| Befunde beheben                                                                   | offen     |
-| Selbsttest, Robustheitslauf mit 10 000 Matches, Pull Request auf `m6-feinschliff` | offen     |
+| Schritt                                                                                                 | Stand                                             |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| SPEC gegen den Code prüfen: Engine (4, 5, 6, 12)                                                        | fertig, Befunde behoben (D-108, Engine-Version 7) |
+| Balance mit Engine-Version 7 neu messen (`docs/BALANCE.md`)                                             | in Arbeit                                         |
+| SPEC gegen den Code prüfen: App und Server (7 bis 11, 14, 15)                                           | in Arbeit                                         |
+| Sicherheitsprüfung von Datenbank und Function                                                           | fertig, keine kritische Lücke                     |
+| Server-Härtung nach der Sicherheitsprüfung (Branch `abschluss-paket-server`, Ordner `abschluss-server`) | in Arbeit                                         |
+| Bots im Web Worker (Branch `abschluss-paket-worker`, Ordner `abschluss-worker`, Zwischenstand 738c519)  | in Arbeit                                         |
+| Pakete zusammenführen, danach `pnpm sync:functions`                                                     | offen                                             |
+| Selbsttest (auch mit lokalem Stack), Robustheitslauf mit 10 000 Matches                                 | offen                                             |
+| Pull Request auf `m6-feinschliff`, Gate-Bericht                                                         | offen                                             |
 
-Push-Nachrichten und Capacitor (App-Verpackung) lässt Andreas weg (D-107).
+**Server-Härtung, Auftrag:** kein Pack ohne eine zu Ende gespielte Runde; Grenze je Spielerpaar und Tag; zu schnelle
+Bot-Meldungen ablehnen; Aufrufgrenze pro Konto; eingehende Freundschaftsanfragen getrennt deckeln; verspätete Züge; interne
+Codes nicht an die App schicken; `docs/DEPLOY.md` ergänzen. Braucht eine neue Migration.
 
-Nach einer Pause durch das Nutzungslimit laufen die vier Agenten seit 17:25 UTC weiter. In einer neuen Sitzung gibt es sie nicht
-mehr: dann die drei Prüfungen neu starten. Der Web Worker liegt auf dem lokalen Branch `abschluss-paket-worker` (Ordner
-`.claude/worktrees/abschluss-worker`), Zwischenstand 738c519; dort fehlten Tests und Messung.
+Push-Nachrichten und Capacitor (App-Verpackung) lässt Andreas weg (D-107). Gehen Agenten durch eine neue Sitzung verloren:
+die genannten Branches ansehen und die Aufgabe mit deren Stand neu vergeben. Schwere Läufe immer über
+`flock /tmp/rr-heavy.lock`.
 
 ## Nächster Schritt
 
