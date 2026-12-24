@@ -9,6 +9,11 @@ export { INTRO_MS, ROUND_END_MS, TICK_MS } from '@rumble-realms/shared';
 export const MAX_FRAME_MS = 250;
 /** Bots pick after about a second, for the feel of a real opponent (SPEC 4.3). */
 export const BOT_THINK_MS = 1000;
+/**
+ * A pick of the bot that has been due this long is calculated on the main thread, without the
+ * worker's answer. Well above the slowest decision (0.85 s in the VM), as phones are slower.
+ */
+export const BOT_WORKER_TIMEOUT_MS = 8000;
 
 /** Start deck of every new player (SPEC 7.1). */
 export const START_DECK: CardId[] = [...STARTER_DECK];

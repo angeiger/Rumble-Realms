@@ -1,4 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { createMatch, currentPlayer } from '@rumble-realms/engine';
+import {
+  BOT,
+  matchConfigOf,
+  nextBotPick,
+  playOnlinePick,
+  type MatchTicket,
+} from '@rumble-realms/shared';
 import {
   battle,
   collectErrors,
@@ -442,6 +450,61 @@ test('PWA: Manifest, Service Worker, Offline-Shell', async ({ page, context }) =
   await page.reload();
   await expect(page.getByTestId('play-button')).toBeVisible();
   await context.setOffline(false);
+});
+
+// The worker is created without a network and without the browser's own cache, so its file can
+// only come from the precache. A worker that fails is ended (botThinker.ts): if it is still
+// there after the bot's picks, they came from it.
+test('Bot „Schwer“ rechnet im Web Worker, auch offline', async ({ page, context }) => {
+  test.setTimeout(2 * 60_000);
+  const errors = collectErrors(page);
+  const botWorkers = () => page.workers().filter((w) => w.url().includes('botWorker'));
+  await enterGame(page);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.clearBrowserCache');
+  await page.reload();
+  await page.getByTestId('bot-level-hard').click();
+  expect(botWorkers()).toHaveLength(0);
+  await page.getByTestId('play-button').click();
+  await expect(battle(page)).toBeVisible();
+  await expect.poll(() => botWorkers().length).toBe(1);
+
+  const saved = (): Promise<{ ticket: MatchTicket; picks: number[] }> =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('rr.match.v1') ?? '{}'));
+  for (let i = 0; i < 3; i++) {
+    await waitForMyTurn(page);
+    const before = (await saved()).picks.length;
+    await page.getByTestId('offer-card-0').click();
+    await expect.poll(async () => (await saved()).picks.length).toBeGreaterThan(before);
+  }
+  await expect.poll(async () => (await saved()).picks.length).toBeGreaterThanOrEqual(5);
+  expect(botWorkers()).toHaveLength(1);
+
+  // The bot's picks are the ones the server would calculate.
+  const { ticket, picks } = await saved();
+  const config = matchConfigOf(ticket);
+  if (config === null) throw new Error('bad ticket');
+  const match = createMatch(config);
+  let checked = 0;
+  for (const slot of picks) {
+    if (currentPlayer(match) === BOT) {
+      expect(slot).toBe(nextBotPick(match, ticket));
+      checked++;
+    }
+    playOnlinePick(match, slot);
+  }
+  expect(checked).toBeGreaterThanOrEqual(2);
+
+  await page.getByTestId('leave-button').click();
+  await page.getByTestId('leave-confirm').click();
+  await expect(page.getByTestId('stat-bar')).toBeVisible();
+  await expect.poll(() => botWorkers().length).toBe(0);
+  await context.setOffline(false);
+  expect(errors).toEqual([]);
 });
 
 test('Querformat: Dreh-Hinweis nur im Querformat sichtbar', async ({ page }) => {

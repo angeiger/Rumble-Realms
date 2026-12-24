@@ -359,6 +359,31 @@ describe('game store', () => {
     expect(useGameStore.getState().snapshot?.speed).toBe(1);
   });
 
+  it('one worker per match against a slow bot, ended when the match leaves the screen', async () => {
+    const workers: { terminate: ReturnType<typeof vi.fn> }[] = [];
+    vi.stubGlobal(
+      'Worker',
+      class {
+        terminate = vi.fn();
+        postMessage = vi.fn();
+        constructor() {
+          workers.push(this);
+        }
+      },
+    );
+    const ended = (): number[] => workers.map((w) => w.terminate.mock.calls.length);
+    await useGameStore.getState().startMatch();
+    expect(workers).toHaveLength(0); // easy
+    useBotStore.setState({ level: 'hard' });
+    await useGameStore.getState().startMatch('forfeit');
+    expect(ended()).toEqual([0]);
+    // Replaced by the next match, then left for the menu.
+    await useGameStore.getState().startMatch('forfeit');
+    expect(ended()).toEqual([1, 0]);
+    useGameStore.getState().backToMenu();
+    expect(ended()).toEqual([1, 1]);
+  });
+
   it('startMatch uses a bot of the chosen level', async () => {
     useBotStore.setState({ level: 'hard' });
     await useGameStore.getState().startMatch();
