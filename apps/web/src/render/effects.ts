@@ -816,7 +816,9 @@ export class Effects implements NumberSink {
     if (cells > 0 && this.wanted()) {
       const h = cells * c;
       // The bulge lies just in front of the weapon.
-      const reach = clamp((tipX - x) * ux + (tipY - y) * uy + c * 0.12, c * 0.78, c * 1.1);
+      const weapon = clamp((tipX - x) * ux + (tipY - y) * uy + c * 0.12, c * 0.78, c * 1.1);
+      // Figures are drawn upwards from their feet: past the head when the target is above.
+      const reach = weapon + c * 0.35 * Math.max(0, -uy);
       const back = h * 0.24;
       const w = (h * 80) / 128;
       const p = this.show(
@@ -1241,8 +1243,10 @@ export class Effects implements NumberSink {
       coneSample(i, BREATH_HALF_ANGLE * 0.85, rangePx * 0.88, o);
       const life = 300 + (i % 4) * 50;
       const a = dir + o.angle;
-      const dx = gx + Math.cos(a) * o.dist - ox;
-      const dy = gy + Math.sin(a) * o.dist - oy;
+      // None ends on the whelp itself, which hovers above the near end of the cone.
+      const far = rangePx * 0.42 + o.dist * 0.52;
+      const dx = gx + Math.cos(a) * far - ox;
+      const dy = gy + Math.sin(a) * far - oy;
       // With this friction a flame flies `1 / reach` of its starting speed (per second) in all.
       const friction = 7;
       const reach = friction / (1 - Math.exp((-friction * life) / 1000));

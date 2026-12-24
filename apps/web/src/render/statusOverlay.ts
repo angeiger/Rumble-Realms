@@ -4,7 +4,6 @@
  * pooled view and only when the unit first has a status; hidden or shown per flag, so a
  * frame without statuses costs nothing.
  */
-import { PALETTE } from './palette.ts';
 import { Group, Sprite, type QuadTexture } from './quads.ts';
 import { framesOf, type EffectTextures } from './textures.ts';
 import {
@@ -95,7 +94,7 @@ export class StatusOverlay {
     if (changed === 0) return;
     if (changed & AURA) {
       this.aura.visible = (flags & AURA) !== 0;
-      this.aura.tint = flags & FX_INVULN ? 0xfff0a0 : PALETTE.gold;
+      this.aura.tint = flags & FX_INVULN ? 0xfff2a8 : 0xffb82e;
     }
     if (changed & FX_SHIELD) this.shield.visible = (flags & FX_SHIELD) !== 0;
     if (changed & FX_HEAT) this.heat.visible = (flags & FX_HEAT) !== 0;
@@ -130,9 +129,9 @@ export class StatusOverlay {
       const g = this.aura;
       const strong = (flags & FX_INVULN) !== 0;
       g.position.set(0, -h * 0.5);
-      g.width = g.height = Math.max(w, h) * (strong ? 1.75 : 1.45);
+      g.width = g.height = Math.max(w, h) * (strong ? 1.8 : 1.65);
       g.rotation = now * 0.0007 + phase;
-      g.alpha = (strong ? 0.85 : 0.6) + 0.1 * Math.sin(now * 0.005 + phase);
+      g.alpha = (strong ? 0.88 : 0.8) + 0.1 * Math.sin(now * 0.005 + phase);
     }
     if (flags & FX_SHIELD) {
       const s = this.shield;
@@ -167,8 +166,8 @@ export class StatusOverlay {
           Math.sin(i * 2.4 + phase) * w * 0.3 + Math.sin(now * 0.004 + i) * cell * 0.04,
           -h * (0.12 + 0.85 * frac),
         );
-        b.scale.set((cell * (0.17 + 0.07 * (i % 2))) / 36);
-        b.alpha = 0.9 * (1 - frac);
+        b.scale.set((cell * (0.24 + 0.09 * (i % 2))) / 36);
+        b.alpha = Math.min(1, 2.4 * (1 - frac));
       }
     }
     if (flags & FX_FROZEN) {

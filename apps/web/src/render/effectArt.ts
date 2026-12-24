@@ -884,7 +884,7 @@ function spores(): Drawing {
       lobePath(c, middle);
       c.fill();
       c.globalCompositeOperation = 'source-over';
-      c.fillStyle = 'rgba(176,122,255,0.62)';
+      c.fillStyle = 'rgba(172,104,255,0.84)';
       c.fill();
       const rnd = dice(113);
       for (let i = 0; i < 14; i++) {

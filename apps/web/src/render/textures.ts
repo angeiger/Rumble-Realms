@@ -44,14 +44,6 @@ function frameKey(name: FrameName, i: number): FrameKeys {
   return `${name}${i}` as FrameKeys;
 }
 
-/** The names of all pictures. */
-export const EFFECT_KEYS: readonly (keyof EffectTextures)[] = [
-  ...(Object.keys(STILLS) as StillName[]),
-  ...(Object.keys(FRAMES) as FrameName[]).flatMap((name) =>
-    Array.from({ length: FRAMES[name] }, (_, i) => frameKey(name, i)),
-  ),
-];
-
 /** The pictures of an animation in their order. */
 export function framesOf<T>(tex: EffectTextures<T>, name: FrameName): readonly T[] {
   return Array.from({ length: FRAMES[name] }, (_, i) => tex[frameKey(name, i)]);
