@@ -18,14 +18,14 @@ Meilenstein weiter (D-098); Andreas testet abends. Bis zu 5 Subagenten, benannt 
 
 ## M5b: Pakete
 
-| Paket | Inhalt                                                                         | Wer         | Stand  |
-| ----- | ------------------------------------------------------------------------------ | ----------- | ------ |
-| V     | Vertrag: Protokoll, Zeiten, Nachspielen, Schnittstellen                        | Koordinator | fertig |
-| S     | Server-Logik: Aktionen, MemoryStore, Tests                                     | Opus high   | läuft  |
-| D     | Datenbank: Migration, SupabaseStore, SQL- und Backend-Tests, Realtime im Stack | Opus high   | läuft  |
-| C     | App-Logik: Online-Sitzung, onlineStore, Supabase-Anbindung                     | Opus high   | läuft  |
-| U     | Oberfläche: Suche, Herausfordern, Link, Uhr, Ergebnis                          | Sonnet high | läuft  |
-| Z     | Zusammenführen, Browser-Test mit zwei Spielern, Review, Gate, Pull Request     | Koordinator | offen  |
+| Paket | Inhalt                                                                         | Wer         | Stand           |
+| ----- | ------------------------------------------------------------------------------ | ----------- | --------------- |
+| V     | Vertrag: Protokoll, Zeiten, Nachspielen, Schnittstellen                        | Koordinator | fertig          |
+| S     | Server-Logik: Aktionen, MemoryStore, Tests                                     | Opus high   | fertig, gemergt |
+| D     | Datenbank: Migration, SupabaseStore, SQL- und Backend-Tests, Realtime im Stack | Opus high   | läuft           |
+| C     | App-Logik: Online-Sitzung, onlineStore, Supabase-Anbindung                     | Opus high   | läuft           |
+| U     | Oberfläche: Suche, Herausfordern, Link, Uhr, Ergebnis                          | Sonnet high | läuft           |
+| Z     | Zusammenführen, Browser-Test mit zwei Spielern, Review, Gate, Pull Request     | Koordinator | offen           |
 
 Die Pakete arbeiten in eigenen Worktrees unter `.claude/worktrees/` auf den Branches `m5b-paket-…` (nur lokal). Der
 Worktree `.claude/worktrees/gate` dient den Gate-Läufen.
