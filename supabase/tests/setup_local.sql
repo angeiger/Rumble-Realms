@@ -6,6 +6,8 @@
 --   * roles anon, authenticated, service_role (service_role bypasses RLS),
 --   * schema extensions,
 --   * schema auth with a minimal auth.users table and auth.uid(),
+--   * schema realtime with the table messages and the functions send() and
+--     topic() (Realtime broadcast from the database),
 --   * Supabase's default privileges, which grant ALL on every new object in
 --     schema public to anon/authenticated/service_role. The migration must
 --     revoke them itself, so the tests only pass if it really does.
@@ -85,3 +87,49 @@ grant execute on function auth.uid() to anon, authenticated, service_role;
 -- Supabase Auth inserts into auth.users as supabase_auth_admin.
 grant usage on schema auth to supabase_auth_admin;
 grant select, insert, update, delete on auth.users to supabase_auth_admin;
+
+-- Minimal schema realtime. In a real project it belongs to the Realtime
+-- service; here messages is a plain table (there: partitioned by day). Same
+-- columns, privileges and behaviour of send() and topic().
+create schema if not exists realtime;
+grant usage on schema realtime to anon, authenticated, service_role;
+
+create table if not exists realtime.messages (
+  id          uuid      not null default gen_random_uuid(),
+  topic       text      not null,
+  extension   text      not null,
+  payload     jsonb,
+  event       text,
+  private     boolean   default false,
+  inserted_at timestamp not null default now(),
+  updated_at  timestamp not null default now(),
+  primary key (id, inserted_at)
+);
+alter table realtime.messages enable row level security;
+grant select, insert, update on realtime.messages to anon, authenticated, service_role;
+
+-- The channel a client wants to join; Realtime sets it before it asks the policies.
+create or replace function realtime.topic()
+returns text
+language sql
+stable
+as $$
+  select nullif(current_setting('realtime.topic', true), '')::text
+$$;
+
+create or replace function realtime.send(
+  payload jsonb, event text, topic text, private boolean default true)
+returns void
+language plpgsql
+as $$
+begin
+  begin
+    execute format('set local realtime.topic to %L', topic);
+    insert into realtime.messages (payload, event, topic, private, extension)
+    values (payload, event, topic, private, 'broadcast');
+  exception
+    when others then
+      raise warning 'ErrorSendingBroadcastMessage: %', sqlerrm;
+  end;
+end;
+$$;

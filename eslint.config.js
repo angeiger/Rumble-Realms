@@ -51,6 +51,8 @@ export default tseslint.config(
       '**/test-results/**',
       '**/test-results-server/**',
       '**/blob-report/**',
+      // Git worktrees of the agents: copies of the repo with a config of their own.
+      '.claude/**',
       // Generated, byte-identical copy of packages/engine and packages/shared (D-083); the
       // originals are linted. Checked by `pnpm check:functions`.
       'supabase/functions/_shared/**',

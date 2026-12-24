@@ -961,7 +961,8 @@ Schema-Entwurf aus Pull Request 5 ist dort eingeflossen.
 ### D-089 Lokale Testumgebung für den Server
 
 In der VM sind Docker, die Supabase CLI und Deno installiert. `supabase/tests/stack.sh up` startet einen
-abgespeckten lokalen Supabase-Stack (Datenbank, Anmeldung, API, Edge Functions; rund 350 MB Arbeitsspeicher).
+abgespeckten lokalen Supabase-Stack (Datenbank, Anmeldung, API, Edge Functions, seit M5b auch Realtime; rund
+620 MB Arbeitsspeicher, davon Realtime 215 MB).
 Dagegen laufen die Integrationstests des Servers und die Ende-zu-Ende-Tests der App, in der VM und in der CI.
 Die echte Datenbank wird dabei nie berührt.
 

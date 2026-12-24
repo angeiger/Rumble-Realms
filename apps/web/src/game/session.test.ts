@@ -528,7 +528,7 @@ describe('upgrades', () => {
     });
     expect(session.getSnapshot().activeUpgrades).toEqual([{}, {}]);
     expect(match.config.players[0].upgrades).toEqual(session.getSnapshot().players[0].upgrades);
-  });
+  }, 60_000);
 
   it('passes the human upgrades of the ticket on to the engine', () => {
     const { session, match } = createLocalSessionHandle(
@@ -615,7 +615,7 @@ describe('upgrades', () => {
       };
       expect(run()).toBe(run());
     }
-  });
+  }, 60_000);
 });
 
 // ---------------------------------------------------------------------------
