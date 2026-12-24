@@ -183,6 +183,22 @@ class Doll:
         self.soft.append(s)
         return s
 
+    def loft(self, joint, fn, nu, nv, mat, outline=True):
+        """Solid soft body: `fn(u, a, doll)` with u from top to bottom and the angle `a` (0 = front,
+        90 degrees = the figure's left) gives closed rings; both ends are closed. Robes, skirts."""
+        faces = [[i * nv + j, i * nv + (j + 1) % nv, (i + 1) * nv + (j + 1) % nv, (i + 1) * nv + j]
+                 for i in range(nu - 1) for j in range(nv)]
+        faces += [list(range(nv)), list(range((nu - 1) * nv, nu * nv))]
+        s = dict(kind="loft", joint=self.joints[joint], fn=fn, nu=nu, nv=nv)
+        self.state = getattr(self, "state", {})
+        s["ob"] = self._object(f"loft.{joint}", geo._mesh(self._rings(s), faces), mat, outline)
+        self.soft.append(s)
+        return s
+
+    def _rings(self, s):
+        return np.array([s["fn"](i / (s["nu"] - 1), 2 * math.pi * j / s["nv"], self)
+                         for i in range(s["nu"]) for j in range(s["nv"])], float)
+
     # ---- posing -----------------------------------------------------------------------
 
     def reset(self):
@@ -219,6 +235,9 @@ class Doll:
                     rows = len(v) // s["seg"]
                     mid = v.reshape(rows, s["seg"], 3).mean(axis=1).repeat(s["seg"], axis=0)
                     v[:, 0] = mid[:, 0] + (v[:, 0] - mid[:, 0]) * s["flat"]
+                s["ob"].matrix_world = base @ s["joint"].world
+            elif s["kind"] == "loft":
+                v = self._rings(s)
                 s["ob"].matrix_world = base @ s["joint"].world
             else:
                 v = geo.sheet_arrays(lambda p, q: s["fn"](p, q, self), s["nu"], s["nv"], s["thick"])

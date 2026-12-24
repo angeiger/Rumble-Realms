@@ -23,7 +23,7 @@ class Unit(Skeleton):
         head = geo.merge([geo.ball(0.46, 0.45, 0.42, (0, 0.02, 0.46)), geo.ball(0.36, 0.30, 0.22, (0, -0.13, 0.20))], 0.04, 7)
         d.part("head", head, FLESH)
         # Bare skull shows where the flesh is gone.
-        d.part("head", geo.ball(0.30, 0.29, 0.20, (-0.17, 0.10, 0.72), (12, -24, 0)), self.BONE)
+        d.part("head", geo.ball(0.21, 0.20, 0.16, (-0.18, 0.06, 0.755), (12, -24, 0)), self.BONE_DARK)
         for x, y, z, r in ((0.26, 0.10, 0.76, 0.17), (0.05, 0.36, 0.62, 0.20), (0.36, 0.20, 0.42, 0.13), (-0.28, 0.33, 0.36, 0.14)):
             d.part("head", geo.merge([geo.ball(r, r, r * 0.6, (x, y, z)), geo.ball(r * 0.6, r * 0.6, r * 0.5, (x + r * 0.7, y - r * 0.3, z - 0.03))],
                                      0.03, 3, 0.03, 3), MOSS, 0.014)
@@ -75,7 +75,7 @@ class Unit(Skeleton):
         gap = max(0.0, math.cos(a + 0.75)) ** 2  # torn open over the ribs
         torn = 0.07 * abs(math.sin(v * 30)) * (u > 0.85)
         r = 0.22 + 0.13 * math.sin(math.pi * min(1, u * 0.8 + 0.12))
-        return (math.sin(a) * r, -math.cos(a) * r * 0.86, 0.52 - (0.40 - 0.30 * gap) * u + torn)
+        return (math.sin(a) * r, -math.cos(a) * r * 0.86, 0.52 - (0.40 - 0.30 * gap - 0.16 * max(0.0, -math.cos(a))) * u + torn)
 
     def weapon(self, d):
         d.part("club", geo.ball(0.02), "black", False)

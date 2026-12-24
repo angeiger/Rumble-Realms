@@ -25,9 +25,14 @@ CLIPS = {"idle": 6, "walk": 8, "attack": 8, "death": 8}
 LOOPS = {"idle", "walk"}
 
 
+def clips_of(unit):
+    """Clips of a figure and their number of pictures; 0 switches a clip off."""
+    return {c: n for c, n in {**CLIPS, **getattr(unit, "CLIPS", {})}.items() if n}
+
+
 def jobs_of(unit):
     """All pictures of a figure: (clip, view, index, t)."""
-    clips = {**CLIPS, **getattr(unit, "CLIPS", {})}
+    clips = clips_of(unit)
     for clip, n in clips.items():
         views = getattr(unit, "VIEWS", {}).get(clip, ("front",) if clip == "death" else ("front", "back"))
         loop = clip in LOOPS or clip in getattr(unit, "LOOPS", ())

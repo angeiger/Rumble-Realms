@@ -4,7 +4,7 @@ import json
 
 from PIL import Image, ImageDraw
 
-from build import CACHE, CLIPS, HERE, LOOPS, jobs_of, load_unit
+from build import CACHE, HERE, LOOPS, clips_of, jobs_of, load_unit
 from rr import sprites, stage
 
 UNITS = ["archer", "knight", "tnt", "skeleton", "healer", "musketeer", "bat", "assassin", "berserker",
@@ -45,7 +45,7 @@ def paste(sheet, frame, x, y, k=1.0):
 def contact(name):
     """Both teams, both views, all clips as rows; below in game size on the five grounds."""
     unit = load_unit(name)
-    clips = {**CLIPS, **getattr(unit, "CLIPS", {})}
+    clips = clips_of(unit)
     cell, cols = 150, max(max(clips.values()), 8)
     data = {t: frames(name, t) for t in TEAMS}
     rows = [(t, c, v) for t in TEAMS for c in clips for v in ("front", "back")
@@ -87,7 +87,6 @@ def number(v):
 def publish(name):
     """Sheets of both teams plus the entry for the manifest. Both teams share one layout."""
     unit = load_unit(name)
-    clips = {**CLIPS, **getattr(unit, "CLIPS", {})}
     data = {t: frames(name, t) for t in TEAMS}
     keys = list(data["own"])
     assert keys == list(data["enemy"]), f"{name}: pictures are missing"

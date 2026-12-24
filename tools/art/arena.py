@@ -39,6 +39,8 @@ if __name__ == "__main__":
     a.add_argument("--publish", action="store_true")
     a.add_argument("--threads", type=int, default=0)
     o = a.parse_args()
+    if o.publish and o.arena:
+        a.error("--publish takes no arena: it uses the finished plates of the cache")
     for n in o.arena:
         render(n, o.preview, o.threads)
     if o.publish:
