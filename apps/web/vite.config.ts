@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { execSync } from 'node:child_process';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
@@ -60,6 +61,7 @@ export default defineConfig({
   preview: { host: '127.0.0.1', port: 5173, strictPort: true },
   // Hashed build output goes to /static so that /assets stays free for sprites (D-014).
   build: { assetsDir: 'static' },
+  test: { setupFiles: ['src/testSetup.ts'] },
   plugins: [
     react(),
     removeStaleServiceWorkerInDev(),

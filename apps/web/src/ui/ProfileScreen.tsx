@@ -3,11 +3,12 @@ import { useState, type CSSProperties, type ReactElement } from 'react';
 import { playSfx } from '../audio/instance.ts';
 import { fromPercent, toPercent, useAudioSettings } from '../audio/settings.ts';
 import type { AuthUser, PlayerState } from '../backend/types.ts';
-import { chooseLocale, t, type Locale } from '../i18n/index.ts';
+import { chooseLocale, t } from '../i18n/index.ts';
 import { useLocale } from '../i18n/useLocale.ts';
 import type { UiErrorCode } from './accountText.ts';
 import { EmailForm } from './EmailForm.tsx';
 import { InstallProfileEntry } from './InstallCard.tsx';
+import { LOCALES } from './LanguageSwitch.tsx';
 import { TutorialCard } from './TutorialCard.tsx';
 import { UsernameForm } from './UsernameForm.tsx';
 import type { AuthMethods } from './WelcomeScreen.tsx';
@@ -17,11 +18,6 @@ import { arenaName } from './TitleScreen.tsx';
 export function canRename(player: PlayerState): boolean {
   return player.usernameChanges < FREE_RENAMES;
 }
-
-const LOCALES: readonly { id: Locale; label: () => string }[] = [
-  { id: 'de', label: () => t('profile.langDe') },
-  { id: 'en', label: () => t('profile.langEn') },
-];
 
 export interface ProfileScreenProps {
   player: PlayerState;

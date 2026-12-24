@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { t } from '../i18n/index.ts';
 import type { UiErrorCode } from './accountText.ts';
 import { EmailForm } from './EmailForm.tsx';
+import { LanguageSwitch } from './LanguageSwitch.tsx';
 
 export interface AuthMethods {
   guest: boolean;
@@ -138,6 +139,7 @@ export function WelcomeScreen({
           </div>
         )}
       </div>
+      <LanguageSwitch />
     </main>
   );
 }

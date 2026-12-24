@@ -101,6 +101,16 @@ describe('welcome screen', () => {
     expect(renderToString(<WelcomeScreen {...props} />)).not.toContain('welcome-error');
   });
 
+  it('has a small language switch that marks the current language', () => {
+    const html = renderToString(<WelcomeScreen {...props} />);
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-testid="welcome-lang-de"/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*data-testid="welcome-lang-en"/);
+    setLocale('en');
+    const english = renderToString(<WelcomeScreen {...props} />);
+    expect(english).toMatch(/aria-pressed="true"[^>]*data-testid="welcome-lang-en"/);
+    expect(english).toContain('>Play<');
+  });
+
   it('has a loading screen with the logo', () => {
     const html = renderToString(<LoadingScreen />);
     expect(html).toContain('data-testid="loading-screen"');
