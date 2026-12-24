@@ -352,12 +352,12 @@ function fire(frame: number): Drawing {
         solid(c, FIRE.core);
       } else if (frame <= 3) {
         lobePath(c, lobes(27, 14, 6));
-        solid(c, frame === 2 ? FIRE.main : '#e8641c', 3, frame === 2 ? FIRE.rim : '#4a3350');
+        solid(c, frame === 2 ? '#ffae2e' : '#f0922a', 3, frame === 2 ? '#d9701a' : '#5a3d4a');
         lobePath(
           c,
           lobes(frame === 2 ? 17 : 11, 7, 5).map(([x, y, r]) => [x - 3, y - 4, r]),
         );
-        solid(c, frame === 2 ? FIRE.light : FIRE.main);
+        solid(c, frame === 2 ? '#ffe06a' : '#ffc040');
       } else {
         cloud(c, lobes(frame === 4 ? 23 : 16, frame === 4 ? 11 : 6, 5), 2.5, SMOKE);
       }
@@ -375,7 +375,7 @@ function acid(frame: number): Drawing {
       c.translate(s / 2, s / 2);
       const n = 8;
       const far = [0.62, 0.9, 1, 1][frame] as number;
-      const body = [0.42, 0.52, 0.5, 0][frame] as number;
+      const body = [0.36, 0.4, 0.42, 0][frame] as number;
       const drop = [8, 9, 8, 6][frame] as number;
       const layer = (grow: number, dx: number, dy: number, color: string): void => {
         const rnd = dice(137);
@@ -393,7 +393,7 @@ function acid(frame: number): Drawing {
           c.arc(x, y, Math.max(0.5, r + grow), 0, TAU);
           // The drop hangs on the crown, or trails a tip once it has come off.
           const root = frame === 3 ? at - r * 3 : body * edge * 0.7;
-          const wide = frame === 3 ? grow * 0.5 : r * 1.5 + 7 + grow;
+          const wide = frame === 3 ? grow * 0.5 : r * 1.2 + 5 + grow;
           const nx = -Math.sin(a);
           const ny = Math.cos(a);
           const bx = Math.cos(a) * root + dx;
@@ -411,9 +411,9 @@ function acid(frame: number): Drawing {
       layer(-2.5, -1.5, -2, '#a9c93a');
       if (frame < 2) disc(c, -3, -4, edge * body * 0.6, '#f6ffc4');
       if (frame === 2) {
-        disc(c, 0, 0, edge * 0.36, '#263c14');
+        disc(c, 0, 0, edge * 0.31, '#263c14');
         c.globalCompositeOperation = 'destination-out';
-        disc(c, 0, 0, edge * 0.32, '#000');
+        disc(c, 0, 0, edge * 0.27, '#000');
       }
     },
   };

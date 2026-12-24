@@ -743,12 +743,12 @@ export class Effects implements NumberSink {
       const a = (i / 3) * TAU + 0.9;
       // The smoke rises when the fire has burnt out.
       this.puff(
-        x + Math.cos(a) * r * 0.55,
-        y + Math.sin(a) * r * 0.45,
+        x + Math.cos(a) * r * 0.85,
+        y + Math.sin(a) * r * 0.75,
         Math.cos(a) * c * 0.3,
         -c * 0.8,
         620,
-        c * 0.9,
+        c * 0.7,
         0x9a8ca8,
       ).life = -190;
     }
@@ -1063,8 +1063,8 @@ export class Effects implements NumberSink {
       const a = (i / 6) * TAU;
       this.debris(
         this.tex.speck,
-        x + Math.cos(a) * r * 0.4,
-        y + Math.sin(a) * r * 0.4,
+        x + Math.cos(a) * r * 0.7,
+        y + Math.sin(a) * r * 0.7,
         a,
         r * 1.4,
         460,
