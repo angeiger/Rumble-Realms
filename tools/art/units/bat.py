@@ -111,9 +111,11 @@ class Unit:
         elif clip == "death":
             self.fly(d, 0, 0)
             f = K(t, (0, 0), (0.6, 1))
-            d.state.update(flap=K(t, (0, 40), (0.2, 80), (0.6, 60), (0.8, -20), (1, -10)), fold=0.5 * f)
+            d.state.update(flap=K(t, (0, 40), (0.2, 80), (0.55, 64), (0.72, -4), (1, 4)), fold=0.12 * f)
             z = K(t, (0, 0), (0.18, 0.12, "out"), (0.62, -0.32, "in"), (0.76, -0.22, "out"), (0.9, -0.32, "in"))
-            d.body.move(0, 0, z).turn(-150 * K(t, (0, 0), (0.62, 1, "in")), 20 * f, 0)
+            # It drops on its nose with spread wings: from below only the collar would show.
+            r = K(t, (0, 0), (0.62, 1, "in"))
+            d.body.move(0, 0, z).turn(58 * r, -14 * r, 10 * r)
             d.eyes.size(1, 1, 1 - 0.86 * K(t, (0, 0), (0.1, 1)))
             for e in (d.earL, d.earR):
                 e.turn(-20 * f)

@@ -1300,8 +1300,8 @@ direkt ändern. Gegen Skripte und Zweitkonten gelten jetzt einfache Grenzen:
 - **Größe:** Eine Figur ist im Kampf 1,45 Felder breit statt wie bisher etwa ein Feld. Erst damit erkennt man auf dem Handy das
   Gesicht. Für die Regeln zählt weiter nur die Position im Raster.
 - **Ansichten:** Eigene Figuren sieht man im Kampf von schräg hinten, gegnerische von schräg vorn. Der Tod hat nur eine Ansicht.
-- **Beschworenes Skelett:** pflaumenbraune statt violetter Knochen. Mit Rot-Grün-Schwäche war Violett nicht von Teamblau zu
-  unterscheiden.
+- **Beschworenes Skelett:** aschfahle Knochen, große Hörner in Teamfarbe, grün brennende Augen. Violett war mit Rot-Grün-Schwäche
+  nicht von Teamblau zu unterscheiden, und dunkle Knochen hielt die Testperson im Blindtest für den Assassinen.
 - **Hauptmotiv jeder Arena** (Dorf, Schädel, Stollentor, Tempel, Drache) steht oben in der Mitte, weil dort auch auf schmalen
   Handys etwas vom Rand zu sehen ist.
 
