@@ -1,5 +1,6 @@
 import { CARD_IDS, CARDS, DECK_SIZE, type CardId, type UpgradeIndex } from '@rumble-realms/engine';
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { playSfx } from '../audio/instance.ts';
 import type { PlayerState } from '../backend/types.ts';
 import { useAccountStore } from '../game/accountStore.ts';
 import { t } from '../i18n/index.ts';
@@ -334,7 +335,11 @@ export function DeckScreen({ player }: { player: PlayerState }): ReactElement {
       player={player}
       busy={busy}
       onSetDeck={async (cards) => uiErrorOf(await setDeck(cards))}
-      onLevelUp={async (card) => uiErrorOf(await levelUp(card))}
+      onLevelUp={async (card) => {
+        const error = uiErrorOf(await levelUp(card));
+        if (error === null) playSfx('levelUp');
+        return error;
+      }}
       onUnlockUpgrade={async (card, upgrade) => uiErrorOf(await unlockUpgrade(card, upgrade))}
       onSpendJokers={async (card) => uiErrorOf(await spendJokers(card, 1))}
     />

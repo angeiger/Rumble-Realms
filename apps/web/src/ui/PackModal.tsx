@@ -1,6 +1,7 @@
 import type { CardId } from '@rumble-realms/engine';
 import type { PackReward } from '@rumble-realms/shared';
 import { useState, type ReactElement } from 'react';
+import { playSfx } from '../audio/instance.ts';
 import type { PackInfo } from '../backend/types.ts';
 import { t } from '../i18n/index.ts';
 import type { UiErrorCode } from './accountText.ts';
@@ -99,11 +100,14 @@ export function PackModal({
     if (opening || busy) return;
     setOpening(true);
     setError(null);
+    playSfx('packShake');
     const res = await onOpen(shown.id);
     setOpening(false);
-    if (res.ok)
+    if (res.ok) {
+      playSfx('packOpen');
+      playSfx('packReward', 0.25);
       setShown({ ...shown, opened: { reward: res.reward, cardUnlocked: res.cardUnlocked } });
-    else setError(res.error);
+    } else setError(res.error);
   };
 
   const next = (): void => {
