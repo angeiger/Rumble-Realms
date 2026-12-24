@@ -4,6 +4,7 @@ import { playSfx } from '../audio/instance.ts';
 import type { PlayerState } from '../backend/types.ts';
 import { useAccountStore } from '../game/accountStore.ts';
 import { t } from '../i18n/index.ts';
+import { tn } from '../i18n/plural.ts';
 import { uiErrorOf, type UiErrorCode } from './accountText.ts';
 import { CardDetail } from './CardDetail.tsx';
 import { cardName, useLongPress } from './CardView.tsx';
@@ -115,7 +116,7 @@ function Tile({
             data-testid="tile-upgrades"
             data-count={upgrades.length}
             role="img"
-            aria-label={t('deck.upgradesUnlocked', { count: upgrades.length })}
+            aria-label={tn('deck.upgradesUnlocked', upgrades.length)}
           >
             {upgrades.map((i) => (
               <span className="tile__upgrade" key={i} />
@@ -171,7 +172,7 @@ export interface DeckViewProps {
   onSetDeck: (cards: CardId[]) => Promise<UiErrorCode | null>;
   onLevelUp: (card: CardId) => Promise<UiErrorCode | null>;
   onUnlockUpgrade: (card: CardId, upgrade: UpgradeIndex) => Promise<UiErrorCode | null>;
-  onSpendJokers: (card: CardId) => Promise<UiErrorCode | null>;
+  onSpendJokers: (card: CardId, copies: number) => Promise<UiErrorCode | null>;
   /** Only for tests. */
   initialDetail?: CardId;
   initialSlot?: number;
@@ -315,7 +316,7 @@ export function DeckView({
             error,
             onLevelUp: () => void run(() => onLevelUp(detail)),
             onUnlockUpgrade: (upgrade) => void run(() => onUnlockUpgrade(detail, upgrade)),
-            onSpendJokers: () => void run(() => onSpendJokers(detail)),
+            onSpendJokers: (copies) => void run(() => onSpendJokers(detail, copies)),
           }}
         />
       )}
@@ -341,7 +342,7 @@ export function DeckScreen({ player }: { player: PlayerState }): ReactElement {
         return error;
       }}
       onUnlockUpgrade={async (card, upgrade) => uiErrorOf(await unlockUpgrade(card, upgrade))}
-      onSpendJokers={async (card) => uiErrorOf(await spendJokers(card, 1))}
+      onSpendJokers={async (card, copies) => uiErrorOf(await spendJokers(card, copies))}
     />
   );
 }

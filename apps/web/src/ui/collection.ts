@@ -152,6 +152,12 @@ export interface JokerOffer {
   cost: number;
   have: number;
   enough: boolean;
+  /** Copies still missing for the next level (1 for a card that is not owned yet). */
+  missing: number;
+  /** Copies the jokers can buy at once, at most `missing`. */
+  fillCopies: number;
+  /** Jokers that `fillCopies` copies cost. */
+  fillCost: number;
 }
 
 /**
@@ -162,10 +168,17 @@ export function jokerOffer(player: PlayerState, card: CardId): JokerOffer | null
   if (!isInPool(card, player.highestArena)) return null;
   const owned = player.cards[card];
   if (owned !== undefined && owned.level >= MAX_LEVEL) return null;
+  const cost = jokerCost(card, 1);
+  const needed = owned === undefined ? null : levelUpCost(card, owned.level)?.copies;
+  const missing = owned === undefined ? 1 : Math.max(0, (needed ?? 0) - owned.copies);
+  const fillCopies = Math.min(missing, Math.floor(player.jokers / cost));
   return {
-    cost: jokerCost(card, 1),
+    cost,
     have: player.jokers,
     enough: checkSpendJokers(card, 1, player.jokers, player.highestArena) === null,
+    missing,
+    fillCopies,
+    fillCost: fillCopies * cost,
   };
 }
 

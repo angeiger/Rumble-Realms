@@ -108,9 +108,24 @@ describe('friends tab', () => {
   });
 });
 
+const boardView = (over: Partial<FriendsViewProps> = {}): string =>
+  view({ initialPart: 'board', ...over });
+
 describe('leaderboard', () => {
+  it('is a part of its own: not below the friend list, switched by a button', () => {
+    const friends = view();
+    expect(friends).toContain('data-testid="friends-part-board"');
+    expect(friends).toMatch(/aria-checked="true"[^>]*data-testid="friends-part-friends"/);
+    expect(friends).toContain('data-testid="friends-list"');
+    expect(friends).not.toContain('data-testid="leaderboard"');
+    const board = boardView();
+    expect(board).toContain('data-testid="leaderboard"');
+    expect(board).not.toContain('data-testid="friends-list"');
+    expect(board).toMatch(/aria-checked="true"[^>]*data-testid="friends-part-board"/);
+  });
+
   it('friends board: me and my friends by Elo with my row highlighted', () => {
-    const html = view();
+    const html = boardView();
     const at = (id: string): number => html.indexOf(`data-testid="board-row-${id}"`);
     expect(at('f1')).toBeGreaterThan(-1);
     expect(at('f1')).toBeLessThan(at('me'));
@@ -121,14 +136,14 @@ describe('leaderboard', () => {
   });
 
   it('global board: the top list and, below it, my place when I am not in it', () => {
-    const html = view({ board: 'global' });
+    const html = boardView({ board: 'global' });
     expect(html).toContain('data-testid="board-row-t1"');
     expect(html).not.toContain('data-testid="board-row-me"');
     expect(html).toMatch(/data-testid="board-my-rank"[^>]*>Dein Platz: 42</);
   });
 
   it('global board: no extra place when I am in the top list', () => {
-    const html = view({
+    const html = boardView({
       board: 'global',
       global: { top: [ME, pl('t2', 'Zwei', 900)], countAbove: null },
     });
@@ -137,20 +152,24 @@ describe('leaderboard', () => {
   });
 
   it('equal Elo shares the place', () => {
-    const html = view({ data: { friends: [pl('f1', 'Ben', 1100)], incoming: [], outgoing: [] } });
+    const html = boardView({
+      data: { friends: [pl('f1', 'Ben', 1100)], incoming: [], outgoing: [] },
+    });
     expect(html).toMatch(/data-testid="board-row-f1"[^>]*data-rank="1"/);
     expect(html).toMatch(/data-testid="board-row-me"[^>]*data-rank="1"/);
   });
 
   it('says it is loading while the board data is missing', () => {
-    expect(view({ data: null, status: 'loading' })).toContain('data-testid="board-loading"');
-    expect(view({ board: 'global', global: null, status: 'loading' })).toContain(
+    expect(boardView({ data: null, status: 'loading' })).toContain('data-testid="board-loading"');
+    expect(boardView({ board: 'global', global: null, status: 'loading' })).toContain(
       'data-testid="board-loading"',
     );
   });
 
   it('marks the chosen board', () => {
-    expect(view({ board: 'global' })).toMatch(/aria-checked="true"[^>]*data-testid="board-global"/);
+    expect(boardView({ board: 'global' })).toMatch(
+      /aria-checked="true"[^>]*data-testid="board-global"/,
+    );
   });
 });
 
@@ -177,7 +196,7 @@ describe('error texts', () => {
     expect(new Set(texts).size).toBe(CODES.length);
     expect(texts).not.toContain(en['error.generic']);
     expect(view()).toContain('Accept');
-    expect(view({ board: 'global' })).toContain('Your rank: 42');
+    expect(view({ board: 'global', initialPart: 'board' })).toContain('Your rank: 42');
   });
 
   it('de and en have the same friend keys', () => {

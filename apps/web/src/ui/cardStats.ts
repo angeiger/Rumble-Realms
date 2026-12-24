@@ -28,7 +28,8 @@ export function speedFieldsPerSecond(moveSpeed: number): number {
 }
 
 export type EffectKind = 'damage' | 'heal';
-export type RangeKind = 'melee' | 'contact' | 'ranged' | 'field';
+/** `fuse`: the bomb lights its fuse when an enemy is within `range` fields (D-050). */
+export type RangeKind = 'melee' | 'fuse' | 'ranged' | 'field';
 export type TargetKind = 'ground' | 'groundAir' | 'allies';
 
 export interface CardStats {
@@ -39,8 +40,10 @@ export interface CardStats {
   effect: number;
   /** Seconds between attacks; null for one-time attacks. */
   interval: number | null;
+  /** Seconds between attacks at the lowest HP, for units that attack faster when hurt (rage). */
+  intervalFastest: number | null;
   rangeKind: RangeKind;
-  /** Fields; only meaningful for `ranged`. 0 for `field` (whole field). */
+  /** Fields; for `ranged` and `fuse`. 0 for `field` (whole field). */
   range: number;
   /** Fields per second. */
   speed: number;
@@ -55,6 +58,7 @@ export function getCardStats(card: CardId, level: number): CardStats {
     role: def.role,
     hp: scaleStat(def.hp, level),
     speed: speedFieldsPerSecond(def.moveSpeed),
+    intervalFastest: null as number | null,
   };
   switch (a.kind) {
     case 'melee':
@@ -63,6 +67,10 @@ export function getCardStats(card: CardId, level: number): CardStats {
         effectKind: 'damage',
         effect: scaleStat(a.damage, level),
         interval: intervalSeconds(a.intervalTicks),
+        intervalFastest:
+          def.rage === undefined
+            ? null
+            : intervalSeconds(a.intervalTicks - def.rage.intervalReductionTicks),
         rangeKind: 'melee',
         range: 1,
         target: def.targets.air ? 'groundAir' : 'ground',
@@ -103,8 +111,8 @@ export function getCardStats(card: CardId, level: number): CardStats {
         effectKind: 'damage',
         effect: scaleStat(a.damage, level),
         interval: null,
-        rangeKind: 'contact',
-        range: 1,
+        rangeKind: 'fuse',
+        range: a.triggerRange,
         target: 'ground',
       };
   }

@@ -8,6 +8,7 @@ import {
   scaleStat,
   speedFieldsPerSecond,
 } from './cardStats.ts';
+import { intervalText, rangeText } from './CardView.tsx';
 
 describe('card stats', () => {
   it('converts ticks and move speed', () => {
@@ -35,7 +36,22 @@ describe('card stats', () => {
     const archer = getCardStats('archer', 1);
     expect(archer).toMatchObject({ count: 3, range: 5, rangeKind: 'ranged', target: 'groundAir' });
     expect(getCardStats('healer', 1)).toMatchObject({ effectKind: 'heal', effect: healAmount });
-    expect(getCardStats('tnt', 1)).toMatchObject({ interval: null, rangeKind: 'contact' });
+    expect(getCardStats('tnt', 1)).toMatchObject({ interval: null, rangeKind: 'fuse' });
+  });
+
+  it('walking TNT: the fuse starts at 2 fields, not on contact (D-050)', () => {
+    expect(getCardStats('tnt', 1)).toMatchObject({ rangeKind: 'fuse', range: 2 });
+    setLocale('de');
+    expect(rangeText(getCardStats('tnt', 1))).toBe('Lunte 2');
+  });
+
+  it('berserker: attack interval from 1,4 s down to 0,6 s (rage)', () => {
+    setLocale('de');
+    const berserker = getCardStats('berserker', 1);
+    expect(berserker).toMatchObject({ interval: 1.4, intervalFastest: 0.6 });
+    expect(intervalText(berserker)).toBe('1,4 → 0,6');
+    expect(getCardStats('knight', 1).intervalFastest).toBeNull();
+    expect(intervalText(getCardStats('knight', 1))).toBe('1,2');
   });
 
   it('reads the artillery beetle: whole-field range, 6 s interval', () => {
