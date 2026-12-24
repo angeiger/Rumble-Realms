@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { OnlineMatchKind } from '@rumble-realms/shared';
 import { t } from '../i18n/index.ts';
+import type { MatchEnding } from '../game/matchEnding.ts';
 import type { MatchReport } from '../game/store.ts';
 import type { SessionSnapshot } from '../game/types.ts';
 import { Hearts } from './Hearts.tsx';
@@ -22,7 +23,7 @@ export interface ResultViewProps {
   /** Opens the reward pack of this match (SPEC 10); the button shows only after a win. */
   onOpenPack?: (packId: string) => void;
   /** Set for a match against a human: names instead of "You", no bot, no rating when friendly. */
-  online?: { kind: OnlineMatchKind };
+  online?: { kind: OnlineMatchKind; ending?: MatchEnding | null };
 }
 
 const IDLE: MatchReport = { state: 'idle', result: null, error: null };
@@ -126,6 +127,30 @@ function ReportInfo({
   );
 }
 
+/** The reason line under the title, or null when the match was played to its end. */
+export function endingText(
+  ending: MatchEnding | null | undefined,
+  outcome: Outcome,
+  opponentName: string,
+): string | null {
+  if (ending === null || ending === undefined) return null;
+  switch (ending.reason) {
+    case 'abandoned':
+      return t('result.reason.abandoned');
+    case 'gaveUp':
+      return t('result.reason.gaveUp');
+    case 'missed':
+      return ending.who === 'me'
+        ? t('result.reason.missedMine')
+        : t('result.reason.missedTheirs', { name: opponentName });
+    case 'early':
+      if (ending.who === 'opponent' && outcome === 'win') {
+        return t('result.reason.leftTheirs', { name: opponentName });
+      }
+      return t('result.reason.early');
+  }
+}
+
 /** End of the match: outcome, final lives, number of rounds, buttons. */
 export function ResultView({
   snapshot,
@@ -143,12 +168,22 @@ export function ResultView({
   const oppName = snapshot.players[opp].name;
   const myName = online !== undefined ? snapshot.players[me].name : t('battle.you');
   const friendly = online?.kind === 'friendly';
+  const reason = endingText(online?.ending, outcome, oppName);
   return (
     <div className="modal modal--result" data-testid="result-screen">
       <div className={`result result--${outcome}`}>
         <h2 className="result__title" data-testid="result-title" data-outcome={outcome}>
           {t(`result.${outcome}`)}
         </h2>
+        {reason !== null && (
+          <p
+            className="result__reason"
+            data-testid="result-reason"
+            data-reason={online?.ending?.reason}
+          >
+            {reason}
+          </p>
+        )}
         <div className="result__score">
           <div className="result__label">{t('result.score')}</div>
           <div className="result__row">

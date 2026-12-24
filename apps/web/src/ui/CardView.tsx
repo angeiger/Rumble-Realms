@@ -6,12 +6,22 @@ import { formatNumber, getCardStats, type CardStats } from './cardStats.ts';
 import { FigureImage } from './FigureImage.tsx';
 import { upgradeName, upgradeText } from './upgradeText.ts';
 import {
+  championText,
+  isSourceless,
+  type SourcelessKind,
+  sourcelessName,
+  sourcelessText,
+} from './specialCards.ts';
+import {
   ClockIcon,
+  CrownIcon,
   DamageIcon,
+  DrumIcon,
   HealIcon,
   HpIcon,
   InfoIcon,
   RangeIcon,
+  ReinforceIcon,
   SpeedIcon,
 } from './icons.tsx';
 
@@ -102,17 +112,26 @@ export function CardView({
   const press = useLongPress(() => onInfo?.());
   const name = cardName(card);
   const isUpgrade = kind === 'upgrade';
+  const isElite = kind === 'elite';
+  // Drum and reinforcements are not about the deck card of the slot: show their own face.
+  if (isSourceless(kind)) {
+    return (
+      <SourcelessCard kind={kind} testId={testId} onTap={onTap} onInfo={onInfo} press={press} />
+    );
+  }
   const count = unitCount(card, activeMask, kind === 'double');
   const label = isUpgrade
     ? `${t('card.upgradeOf', { unit: name })} – ${upgradeName(card, upgrade)}`
     : kind === 'double'
       ? `${t('card.double')}: ${name}`
-      : name;
+      : isElite
+        ? `${t('card.elite')}: ${name}. ${championText()}`
+        : name;
   return (
     <div
       className={`card card--${def.rarity}${kind === 'double' ? ' card--double' : ''}${
-        isUpgrade ? ' card--upgrade' : ''
-      }`}
+        isElite ? ' card--elite' : ''
+      }${isUpgrade ? ' card--upgrade' : ''}`}
       data-testid={testId}
       data-card={card}
       data-kind={kind}
@@ -135,6 +154,11 @@ export function CardView({
       {kind === 'double' && (
         <div className="card__ribbon" data-testid="card-double">
           <span>{`×${DOUBLE_FACTOR}`}</span> {t('card.double')}
+        </div>
+      )}
+      {isElite && (
+        <div className="card__ribbon card__ribbon--elite" data-testid="card-elite">
+          <CrownIcon size={14} /> {t('card.elite')}
         </div>
       )}
       {isUpgrade && (
@@ -200,8 +224,81 @@ export function CardView({
               {formatNumber(s.speed)}
             </span>
           </div>
+          {isElite && (
+            <p className="card__champion" data-testid="card-champion">
+              {championText()}
+            </p>
+          )}
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * War drum and reinforcements: an own picture, name and effect instead of the values of a unit
+ * (the deck card of the slot has no effect there).
+ */
+function SourcelessCard({
+  kind,
+  testId,
+  onTap,
+  onInfo,
+  press,
+}: {
+  kind: SourcelessKind;
+  testId: string | undefined;
+  onTap: (() => void) | undefined;
+  onInfo: (() => void) | undefined;
+  press: ReturnType<typeof useLongPress>;
+}): ReactElement {
+  const name = sourcelessName(kind);
+  const text = sourcelessText(kind);
+  return (
+    <div
+      className={`card card--special card--${kind}`}
+      data-testid={testId}
+      data-kind={kind}
+      role="button"
+      tabIndex={0}
+      aria-label={`${name}. ${text}`}
+      {...press.handlers}
+      onClick={() => {
+        if (!press.consumeClick()) onTap?.();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onTap?.();
+        }
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div className={`card__ribbon card__ribbon--${kind}`} data-testid={`card-${kind}`}>
+        {t(kind === 'drum' ? 'card.drum' : 'card.reinforce')}
+      </div>
+      <div className="card__art card__art--special">
+        <span className="card__emblem" data-testid="card-emblem">
+          {kind === 'drum' ? <DrumIcon size={64} /> : <ReinforceIcon size={64} />}
+        </span>
+        <button
+          type="button"
+          className="card__info"
+          aria-label={t('draft.info', { name })}
+          data-testid="card-info"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onInfo?.();
+          }}
+        >
+          <InfoIcon size={18} />
+        </button>
+      </div>
+      <div className="card__name" style={{ '--len': name.length } as CSSProperties}>
+        {name}
+      </div>
+      <p className="card__upgrade-text">{text}</p>
     </div>
   );
 }

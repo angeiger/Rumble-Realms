@@ -753,3 +753,32 @@
     animation: none;
   }
 }
+
+/* War drums played in this round: small drum with the number, next to the upgrade symbols. */
+.drum-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px 1px 3px;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  background: #ffd9a0;
+  color: var(--outline);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  line-height: 1.1;
+}
+
+.drum-badge svg {
+  flex: none;
+}
+
+/* Why an online match ended early (result screen). */
+.result__reason {
+  margin: -2px 0 8px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-align: center;
+  color: var(--cream);
+  text-shadow: 0 2px 0 var(--outline);
+}

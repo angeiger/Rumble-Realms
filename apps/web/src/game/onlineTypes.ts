@@ -4,6 +4,7 @@
  * (same `session`, `snapshot`, `report`, same battle and result screen); this store adds what
  * comes before it (searching, inviting) and the turn clock.
  */
+import type { MatchEnding } from './matchEnding.ts';
 import type { ApiErrorCode, InviteInfo, OnlineMatchKind } from '@rumble-realms/shared';
 
 /**
@@ -49,6 +50,8 @@ export interface OnlineState {
   connected: boolean;
   /** Missed picks in a row; 1 means: one more ends the match. */
   missed: { mine: number; theirs: number };
+  /** Why the match ended early, as far as the app knows it; null while it runs or when played out. */
+  ending: MatchEnding | null;
 }
 
 export interface OnlineActions {

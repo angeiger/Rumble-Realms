@@ -2,7 +2,14 @@ import { START_DECK } from './config.ts';
 import { BackendUnavailableError, type Backend } from '../backend/types.ts';
 import { createLocalBackend } from '../backend/local.ts';
 import { setBackendForTests } from '../backend/index.ts';
-import type { ApiAction, ApiRequestOf, ApiResponse, ApiResponseOf } from '@rumble-realms/shared';
+import { ARENAS } from '@rumble-realms/engine';
+import {
+  arenaForElo,
+  type ApiAction,
+  type ApiRequestOf,
+  type ApiResponse,
+  type ApiResponseOf,
+} from '@rumble-realms/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StateStorage } from 'zustand/middleware';
 import { resetAccountStoreForTests, useAccountStore } from './accountStore.ts';
@@ -119,6 +126,29 @@ describe('game store', () => {
     expect(s.starting).toBe(false);
     expect(s.startError).toBeNull();
     expect(s.report.state).toBe('idle');
+  });
+
+  it('fixes the arena when the match opens, whatever the Elo does afterwards', async () => {
+    const account = useAccountStore.getState();
+    const player = account.player;
+    if (player === null) throw new Error('no player');
+    const highElo = ARENAS[ARENAS.length - 1]?.minElo ?? 0;
+    expect(arenaForElo(highElo)).toBeGreaterThan(arenaForElo(player.elo));
+    await useGameStore.getState().startMatch();
+    const arena = useGameStore.getState().arena;
+    expect(arena).toBe(arenaForElo(player.elo));
+    // Back in the menu with the ticket of the open match.
+    await useAccountStore.getState().refresh();
+    const fresh = useAccountStore.getState().player;
+    const ticket = fresh?.pendingMatch;
+    if (fresh === null || ticket === null || ticket === undefined) throw new Error('no ticket');
+    // The server books a win: the account's Elo jumps, the backdrop of the shown match stays.
+    useAccountStore.setState({ player: { ...fresh, elo: highElo } });
+    expect(useGameStore.getState().arena).toBe(arena);
+    // A match that opens now takes the new Elo.
+    useGameStore.getState().backToMenu();
+    useGameStore.getState().openBotMatch(ticket);
+    expect(useGameStore.getState().arena).toBe(arenaForElo(highElo));
   });
 
   it('startMatch takes a ticket, opens the battle and follows the session', async () => {

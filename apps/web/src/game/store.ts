@@ -1,7 +1,7 @@
 /** App state outside React: current screen, the running game session and its report. */
 import type { ApiErrorCode, ApiResponseOf, MatchTicket } from '@rumble-realms/shared';
 import { create } from 'zustand';
-import { useAccountStore } from './accountStore.ts';
+import { currentArena, useAccountStore } from './accountStore.ts';
 import { useBotStore } from './botStore.ts';
 import { clearPendingMatch, loadPendingMatch, savePendingMatch } from './pendingMatch.ts';
 import { createLocalSession } from './session.ts';
@@ -33,6 +33,11 @@ export interface GameStore {
   /** The last failure to start a match; cleared by the next start. */
   startError: StartError | null;
   report: MatchReport;
+  /**
+   * Arena (backdrop) of the match on the screen: fixed when the match opens from the player's Elo
+   * at that time, so that the backdrop does not change when the server books the new Elo.
+   */
+  arena: number;
   /**
    * Asks the server for a ticket and opens the battle. `pending` says what to do with an
    * unfinished match: 'resume' (default) or 'forfeit' (counts as a loss).
@@ -85,6 +90,12 @@ function detach(): void {
   const left = onlineScreen;
   onlineScreen = null;
   left?.onLeave();
+}
+
+/** The arena of the player's current Elo; arena 1 while the profile is not loaded. */
+function matchArena(): number {
+  const player = useAccountStore.getState().player;
+  return player === null ? 1 : currentArena(player);
 }
 
 /** Maps a failed API response to what the UI distinguishes ("no network" vs. a code). */
@@ -163,6 +174,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       starting: false,
       startError: null,
       report: IDLE_REPORT,
+      arena: matchArena(),
     });
     // Resumed into a match that was already over (nothing left to play).
     reportIfFinished();
@@ -194,6 +206,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
     starting: false,
     startError: null,
     report: IDLE_REPORT,
+    arena: 1,
 
     async startMatch(pending) {
       if (get().starting || get().report.state === 'sending') return;

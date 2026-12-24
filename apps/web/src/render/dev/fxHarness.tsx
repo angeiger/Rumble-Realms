@@ -417,6 +417,7 @@ function createFxSession(loop: boolean, startMs: number): GameSession {
     winner: null,
     speed: 1,
     activeUpgrades: [{}, {}],
+    drums: [0, 0],
   };
   let pending = startMs;
   return {

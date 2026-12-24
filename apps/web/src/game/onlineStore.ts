@@ -38,6 +38,7 @@ export const IDLE_ONLINE: OnlineState = {
   clock: null,
   connected: true,
   missed: { mine: 0, theirs: 0 },
+  ending: null,
 };
 
 /** What belongs to the match on the screen. */
@@ -46,6 +47,7 @@ const NO_MATCH = {
   clock: IDLE_ONLINE.clock,
   connected: IDLE_ONLINE.connected,
   missed: IDLE_ONLINE.missed,
+  ending: IDLE_ONLINE.ending,
 };
 
 /** So many failed calls in a row end the search or the opening of a match. */

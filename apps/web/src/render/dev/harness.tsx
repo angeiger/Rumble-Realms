@@ -10,6 +10,9 @@ export function mountHarness(root: HTMLElement, name: string): void {
     case 'fx':
       void import('./fxHarness.tsx').then((m) => m.mountFxHarness(root));
       return;
+    case 'cards':
+      void import('./cardsHarness.tsx').then((m) => m.mountCardsHarness(root));
+      return;
     default:
       root.textContent = `Unknown harness: ${name}`;
   }

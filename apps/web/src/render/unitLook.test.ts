@@ -26,6 +26,7 @@ import {
   summonStyle,
   zombieLying,
   zoneLook,
+  CHAMPION_SIZE,
   type LookUnit,
 } from './unitLook.ts';
 
@@ -34,6 +35,7 @@ function unit(over: Partial<LookUnit> = {}): LookUnit {
     card: 'archer',
     variant: 'normal',
     giant: false,
+    champion: false,
     ghost: false,
     summonerId: 0,
     stacks: 0,
@@ -122,6 +124,17 @@ describe('figureFor and sizeFactor', () => {
     expect(sizeFactor(unit({ card: 'golem', variant: 'mini' }))).toBeLessThan(1);
     expect(sizeFactor(unit({ card: 'whelp', stacks: 3 }))).toBeCloseTo(1.3, 12);
     expect(sizeFactor(unit({ card: 'whelp', stacks: 1 }))).toBeCloseTo(1.1, 12);
+  });
+  it('draws a champion bigger, also as zombie, ghost or revived unit', () => {
+    expect(sizeFactor(unit({ champion: true }))).toBeCloseTo(CHAMPION_SIZE, 12);
+    expect(CHAMPION_SIZE).toBeGreaterThan(1.15);
+    for (const over of [
+      { variant: 'zombie' as const },
+      { variant: 'revived' as const },
+      { ghost: true },
+    ]) {
+      expect(sizeFactor(unit({ champion: true, ...over }))).toBeGreaterThan(sizeFactor(unit(over)));
+    }
   });
 });
 
