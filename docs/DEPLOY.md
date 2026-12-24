@@ -40,6 +40,7 @@ Erst nach der Migration, weil die neue Function die neuen Datenbankfunktionen br
 | ------------ | ---------------------------- | -------- |
 | M5a          | `20261117120000_friends.sql` | ja       |
 | M5b          | `20261224120000_online.sql`  | ja       |
+| M6           | keine                        | ja       |
 
 Werden mehrere Pull Requests nacheinander gemergt, genügt es, die Schritte einmal nach dem letzten zu machen; der
 Probelauf zeigt dann alle neuen Dateien zusammen. Zwischen Merge und Schritt 3 funktionieren neue Teile der App noch
@@ -56,4 +57,5 @@ supabase logout
 
 Im Dashboard: **Database → Migrations** zeigt die neue Migration, **Edge Functions → api** ist frisch ausgeliefert.
 Vercel baut die App beim Merge selbst neu; danach https://rumble-realms.vercel.app in einem privaten Fenster öffnen.
-Eine schon installierte App lädt die neue Version beim nächsten Start (eventuell einmal ganz schließen).
+Eine schon installierte App oder ein offener Tab zeigt nach dem Merge von M6 zunächst noch die alte Version: einmal **alle**
+Fenster der App schließen und neu öffnen. Ab M6 erscheint stattdessen im Menü „Neue Version bereit“ mit einem Knopf.

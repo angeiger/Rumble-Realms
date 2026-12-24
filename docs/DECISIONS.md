@@ -1159,6 +1159,12 @@ gespeichert im Browser. Gefällt der Klang nicht, lassen sich einzelne Effekte s
 - **Wer sieht es:** nur Spieler mit 0 gespielten Spielen, die es in diesem Browser noch nicht beendet oder übersprungen
   haben. Der Stand liegt je Konto im Browser, nicht in der Datenbank; das spart eine Migration.
 - Unter **Profil** lässt es sich jederzeit wiederholen, dann ohne Pack und ohne Deck-Hinweise.
+- **Umgesetzt mit:** Maskottchen „Grummel“ (eine kleine Gewitterwolke mit Eimer auf dem Kopf), Gegner „Graf Tapsig“, zwei
+  Runden. Die Sprechblasen halten den Kampf nie an; nur die erste bleibt stehen, bis eine Karte gespielt ist.
+- **Vorrang:** Ein Einladungslink oder ein offenes Match geht vor. Wer ein echtes Match beginnt, sieht das Tutorial danach
+  nicht mehr.
+- Seed und Drehbuch hängen an der Engine: Nach einer Änderung an Regeln oder Kartenwerten kann `tutorialSession.test.ts`
+  einen neuen Seed verlangen.
 
 ### D-103 Zwei Lücken aus M5b geschlossen
 
@@ -1168,3 +1174,20 @@ gespeichert im Browser. Gefällt der Klang nicht, lassen sich einzelne Effekte s
 - **Einladungscode und Magic Link:** Der Code aus `/join/<code>` liegt jetzt im `localStorage` statt im `sessionStorage`
   und übersteht so auch eine Anmeldung, die in einem neuen Tab endet. Nach 30 Minuten verfällt er wie der Link selbst.
   Öffnet der Link einen anderen Browser oder die installierte App auf dem iPhone, geht er weiterhin verloren.
+
+### D-104 Sonderkarten und Matchende in der Oberfläche
+
+- **Champion:** 1,3-mal so groß, goldener Ring und Krone, auch als Untoter oder wiederbelebt.
+- **Trommel und Nachschub** haben ein eigenes Kartenbild, weil die ersetzte Karte dort keine Wirkung hat. Gespielte Trommeln
+  der laufenden Runde stehen als kleines Zeichen neben den Leben.
+- **Kulisse:** Die Arena wird beim Öffnen des Matches aus dem eigenen Elo bestimmt und bleibt bis zum Ende gleich.
+- **Grund am Ende eines Online-Matches:** Der Server schickt keinen Grund. Die App nennt deshalb nur, was sie sicher weiß
+  (selbst aufgegeben, zu viele Züge verpasst), sonst steht dort „vorzeitig beendet“ oder „vorzeitig verlassen“.
+
+### D-105 Installation und neue Versionen (SPEC 15)
+
+- **Installationshinweis** auf dem Startbildschirm erst nach dem ersten Spiel, nach dem Wegtippen 14 Tage lang nicht mehr;
+  dauerhaft im Profil. Android und Desktop: Knopf für den Dialog des Browsers. iPhone: Anleitung für Safari, bei Gästen mit
+  der Warnung, dass die installierte App einen eigenen Speicher hat und das Gastkonto dort fehlt.
+- **Neue Versionen laden sich nicht mehr von selbst.** Bisher konnte das mitten im Match die Seite neu laden. Jetzt erscheint
+  im Menü „Neue Version bereit“ mit einem Knopf. Meldet der Server eine veraltete App, holt derselbe Weg die neue Version.
