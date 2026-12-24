@@ -1,7 +1,7 @@
 /**
  * Harness /?harness=canvas: a full-screen BattleCanvas with a local match that plays
  * itself (the human picks slot 0 whenever an offer appears).
- * Query: seed=<n> (default 1), speed=1|2, deck=tnt,assassin,shroomling,bat (player deck).
+ * Query: seed=<n> (default 1), speed=1|2, arena=1..5 (backdrop, default 1), deck=tnt,assassin,shroomling,bat (player deck).
  */
 import { BOT_PROFILES, CARDS, ENGINE_VERSION, type CardId } from '@rumble-realms/engine';
 import { StrictMode, useEffect, useMemo } from 'react';
@@ -21,6 +21,7 @@ function Harness() {
   const seed = Number.parseInt(params.get('seed') ?? '1', 10) || 1;
   const speed = params.get('speed') === '2' ? 2 : 1;
   const deckParam = params.get('deck');
+  const arena = Number.parseInt(params.get('arena') ?? '1', 10) || 1;
 
   const session = useMemo(() => {
     const bot = BOT_PROFILES.find((b) => b.name.includes('Gustav')) ?? BOT_PROFILES[0];
@@ -53,7 +54,7 @@ function Harness() {
 
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
-      <BattleCanvas session={session} />
+      <BattleCanvas session={session} arena={arena} />
     </div>
   );
 }
