@@ -39,6 +39,7 @@ Die Figuren werden **als 3D-Modelle per Python-Skript in Blender gebaut, animier
 **Geprüft am 24.12.2026** auf einem Linux-Rechner mit 2 Kernen, ohne Grafikkarte: Das Paket `bpy` 5.3.1 aus PyPI braucht Python 3.13, belegt installiert rund 1 GB und lief ohne Bildschirm. Ein Bild mit 170 × 170 Pixeln dauerte mit Cycles (24 Samples) etwa 1 Sekunde, der Arbeitsspeicher lag in der Spitze bei 350 MB. Alle Figuren zusammen sind damit eine Sache von rund einer bis wenigen Stunden Rechenzeit.
 
 **Einrichtung**
+
 - Eigene Python-Umgebung **außerhalb** des Repos (z. B. `~/tools/blender-venv`), Version festschreiben. Fehlt Python 3.13, über `uv` installieren.
 - `bpy` kommt nicht in `package.json` und nicht in die CI. Die CI prüft nur die fertigen Bilder.
 - Skripte liegen in `tools/art/`. Kopfzeile dort: `SPDX-License-Identifier: GPL-3.0-or-later`, weil Blender für veröffentlichte Skripte mit `bpy` eine GPL-verträgliche Lizenz verlangt. Die gerenderten Bilder betrifft das nicht.
@@ -55,17 +56,17 @@ Die Figuren werden **als 3D-Modelle per Python-Skript in Blender gebaut, animier
 
 **Leitbild:** hochwertige Sammelfiguren aus einer verspielten Fantasywelt. Rund, plastisch, warm beleuchtet, mit Charakter und etwas Humor.
 
-| Merkmal | Vorgabe |
-|---|---|
-| Proportionen | gedrungen, großer Kopf (40–50 % der Höhe), große Hände, Füße und Waffen |
-| Form | eine klare Hauptform je Figur; keine dünnen Teile, die in Spielgröße verschwinden |
-| Kontur | dunkles Blauviolett, außen kräftig, innen dünner; in Spielgröße etwa 2 Pixel |
-| Licht | warmes Hauptlicht von links oben, kühles Randlicht von hinten rechts, weiche Schatten; für alle Figuren und Felder gleich |
-| Material | deutlich verschieden: Metall glänzt, Stoff ist matt, Knochen wächsern, Kristall und Magie leuchten |
-| Details | Nieten, Nähte, Schnallen, Kratzer, Stickereien – sichtbar auf der Karte, im Kampf nie störend |
-| Gesicht | große, ausdrucksstarke Augen; Mimik passt zur Figur |
-| Teamfarbe | Blau `#3b78f0` oder Orange-Rot `#ff6a2b` auf 25–40 % der sichtbaren Fläche, **auch von hinten** |
-| Farben | je Figur 3 Hauptfarben plus ein Akzent; Werte aus `palette.ts` als Ausgangspunkt |
+| Merkmal      | Vorgabe                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Proportionen | gedrungen, großer Kopf (40–50 % der Höhe), große Hände, Füße und Waffen                                                   |
+| Form         | eine klare Hauptform je Figur; keine dünnen Teile, die in Spielgröße verschwinden                                         |
+| Kontur       | dunkles Blauviolett, außen kräftig, innen dünner; in Spielgröße etwa 2 Pixel                                              |
+| Licht        | warmes Hauptlicht von links oben, kühles Randlicht von hinten rechts, weiche Schatten; für alle Figuren und Felder gleich |
+| Material     | deutlich verschieden: Metall glänzt, Stoff ist matt, Knochen wächsern, Kristall und Magie leuchten                        |
+| Details      | Nieten, Nähte, Schnallen, Kratzer, Stickereien – sichtbar auf der Karte, im Kampf nie störend                             |
+| Gesicht      | große, ausdrucksstarke Augen; Mimik passt zur Figur                                                                       |
+| Teamfarbe    | Blau `#3b78f0` oder Orange-Rot `#ff6a2b` auf 25–40 % der sichtbaren Fläche, **auch von hinten**                           |
+| Farben       | je Figur 3 Hauptfarben plus ein Akzent; Werte aus `palette.ts` als Ausgangspunkt                                          |
 
 **Größe ist die wichtigste Bedingung.** Auf einem 412 Pixel breiten Handy ist ein Feld rund 33 CSS-Pixel breit. Eine Figur ist 1,3 Felder breit und wird mit höchstens doppelter Auflösung gezeichnet, also **etwa 85 echte Pixel**. Entwirf zuerst die Silhouette in dieser Größe, dann die Details. In der Stilprobe darfst du für `FIGURE_CELLS` auch 1,4 und 1,5 zeigen.
 
@@ -77,28 +78,28 @@ Die Figuren werden **als 3D-Modelle per Python-Skript in Blender gebaut, animier
 
 Jede Figur braucht eine Vorderansicht (leicht gedreht) und eine Rückansicht (leicht gedreht). Links und rechts entstehen durch Spiegeln. Die eigenen Einheiten laufen nach oben und zeigen meist den Rücken: **Die Rückansicht muss genauso gut erkennbar sein wie die Vorderansicht.**
 
-| ID | Figur | Gestaltung | Von hinten erkennbar an | Bewegung mit Charakter |
-|---|---|---|---|---|
-| `archer` | Bogenschütze | flinker Waldläufer, spitze Kapuze, großer geschwungener Bogen | Köcher mit bunten Federn | spannt sichtbar, Sehne schnellt, Kapuze wippt nach |
-| `knight` | Ritter | kugeliger Topfhelm mit Federbusch, Rundschild, Breitschwert | Umhang und Federbusch | schwerer Gang; holt über die Schulter aus, Schlag mit Körpergewicht |
-| `tnt` | Lauf-TNT | wütendes Pulverfass mit Eisenringen und kurzen Beinen | brennende Lunte, aufgemalte Flamme | rennt mit rudernden Armen; bei Zündung bläht es sich auf |
-| `skeleton` | Skelett | freches Skelett mit übergroßem Schädel und Knochenkeule | Rippen, Wirbelsäule, zerrissenes Tuch | klappert und schlenkert; zerfällt beim Tod in Knochen |
-| `healer` | Heiler | rundlicher Mönch, weite Robe, Stab mit leuchtender Blüte | gesticktes Blütenzeichen | hebt den Stab, Licht steigt auf |
-| `musketeer` | Musketier | stolzer Schnauzbart, breiter Federhut, überlange Muskete | Hut, Feder, Pulverhörner | zielt ruhig, starker Rückstoß, Rauch, lädt nach |
-| `bat` | Fledermaus | pelzige Kugel, riesige Ohren, Reißzähne | Flügelform und Ohren | kräftiger Flügelschlag, beißt im Sturzflug |
-| `assassin` | Assassine | schlanke Gestalt, tief gezogene Kapuze, glühende Augen, zwei Krummdolche | langer Schal, gekreuzte Scheiden | geduckter Lauf; vor dem Sprung sammeln sich Schatten |
-| `berserker` | Berserker | bulliger Nordmann, Zottelbart, Hörnerhelm, Doppelaxt | Fellumhang, Zopf | Axtschwünge aus der Hüfte; wird mit sinkenden Lebenspunkten sichtbar wilder |
-| `shroomling` | Pilzling | kleiner Pilz mit riesigem Hut, mürrisches Gesicht | Hut mit Punkten | hüpft und federt, Kopfstoß mit dem Hut |
-| `pyromancer` | Pyromantin | freche Feuerhexe, Haare wie Flammen, Zauberhut mit Krempe | Flammenhaar | Feuerball wächst zwischen den Händen, dann Wurf |
-| `necromancer` | Nekromant | hagerer Totenbeschwörer, hoher Kragen, Schädelstab, grünes Leuchten | Kragen, zerfetzter Mantelsaum | schwebender Gang; Stab in den Boden, Runen leuchten |
-| `beetle` | Bombardierkäfer | gepanzerter Käfer, schillernder Panzer, Mörserrohr auf dem Rücken | Panzer mit Teamzeichen | sechs Beine laufen versetzt; stemmt sich ein, Rückstoß, Dampf |
-| `golem` | Steingolem | wuchtige Felsbrocken, Moos, leuchtende Risse, riesige Fäuste | Rückenfels mit Kristallen | langsam, jeder Schritt staubt; Schlag mit beiden Fäusten |
-| `frost_shaman` | Frostschamane | kleiner Schamane im dicken Pelz, Geweih, Eiskristallstab | Pelz mit Eiszapfen, Geweih | Kristall lädt sich auf, Eisstrahl |
-| `whelp` | Drachenjunges | tollpatschiger kleiner Drache, zu große Pfoten, kleine Flügel | Rückenstacheln, Schwanz | flattert angestrengt, bläst die Backen auf, spuckt Feuer |
-| `zombie` | Zombie | dasselbe Skelett mit moosigem Fleisch, ein Auge hängt | Moosflecken, Knochen am Rücken | richtet sich aus dem Boden auf, schlurft |
-| `ghost` | Geist | geisterhafte Form des Nekromanten, halb durchsichtig | auslaufender Nebelschweif | gleitet und wabert, Kleidung löst sich auf |
-| `mini_golem` | Mini-Golem | Bruchstück des Steingolems, niedlich-wütend | ein Kristall | hoppelt, wirft sich nach vorn |
-| `summoned_skeleton` | Beschworenes Skelett | violette Knochen, grüne Augen, kurzer Dolch, schmächtiger als `skeleton` | violettes Leuchten der Wirbelsäule | ruckartig, wie an Fäden gezogen |
+| ID                  | Figur                | Gestaltung                                                               | Von hinten erkennbar an               | Bewegung mit Charakter                                                      |
+| ------------------- | -------------------- | ------------------------------------------------------------------------ | ------------------------------------- | --------------------------------------------------------------------------- |
+| `archer`            | Bogenschütze         | flinker Waldläufer, spitze Kapuze, großer geschwungener Bogen            | Köcher mit bunten Federn              | spannt sichtbar, Sehne schnellt, Kapuze wippt nach                          |
+| `knight`            | Ritter               | kugeliger Topfhelm mit Federbusch, Rundschild, Breitschwert              | Umhang und Federbusch                 | schwerer Gang; holt über die Schulter aus, Schlag mit Körpergewicht         |
+| `tnt`               | Lauf-TNT             | wütendes Pulverfass mit Eisenringen und kurzen Beinen                    | brennende Lunte, aufgemalte Flamme    | rennt mit rudernden Armen; bei Zündung bläht es sich auf                    |
+| `skeleton`          | Skelett              | freches Skelett mit übergroßem Schädel und Knochenkeule                  | Rippen, Wirbelsäule, zerrissenes Tuch | klappert und schlenkert; zerfällt beim Tod in Knochen                       |
+| `healer`            | Heiler               | rundlicher Mönch, weite Robe, Stab mit leuchtender Blüte                 | gesticktes Blütenzeichen              | hebt den Stab, Licht steigt auf                                             |
+| `musketeer`         | Musketier            | stolzer Schnauzbart, breiter Federhut, überlange Muskete                 | Hut, Feder, Pulverhörner              | zielt ruhig, starker Rückstoß, Rauch, lädt nach                             |
+| `bat`               | Fledermaus           | pelzige Kugel, riesige Ohren, Reißzähne                                  | Flügelform und Ohren                  | kräftiger Flügelschlag, beißt im Sturzflug                                  |
+| `assassin`          | Assassine            | schlanke Gestalt, tief gezogene Kapuze, glühende Augen, zwei Krummdolche | langer Schal, gekreuzte Scheiden      | geduckter Lauf; vor dem Sprung sammeln sich Schatten                        |
+| `berserker`         | Berserker            | bulliger Nordmann, Zottelbart, Hörnerhelm, Doppelaxt                     | Fellumhang, Zopf                      | Axtschwünge aus der Hüfte; wird mit sinkenden Lebenspunkten sichtbar wilder |
+| `shroomling`        | Pilzling             | kleiner Pilz mit riesigem Hut, mürrisches Gesicht                        | Hut mit Punkten                       | hüpft und federt, Kopfstoß mit dem Hut                                      |
+| `pyromancer`        | Pyromantin           | freche Feuerhexe, Haare wie Flammen, Zauberhut mit Krempe                | Flammenhaar                           | Feuerball wächst zwischen den Händen, dann Wurf                             |
+| `necromancer`       | Nekromant            | hagerer Totenbeschwörer, hoher Kragen, Schädelstab, grünes Leuchten      | Kragen, zerfetzter Mantelsaum         | schwebender Gang; Stab in den Boden, Runen leuchten                         |
+| `beetle`            | Bombardierkäfer      | gepanzerter Käfer, schillernder Panzer, Mörserrohr auf dem Rücken        | Panzer mit Teamzeichen                | sechs Beine laufen versetzt; stemmt sich ein, Rückstoß, Dampf               |
+| `golem`             | Steingolem           | wuchtige Felsbrocken, Moos, leuchtende Risse, riesige Fäuste             | Rückenfels mit Kristallen             | langsam, jeder Schritt staubt; Schlag mit beiden Fäusten                    |
+| `frost_shaman`      | Frostschamane        | kleiner Schamane im dicken Pelz, Geweih, Eiskristallstab                 | Pelz mit Eiszapfen, Geweih            | Kristall lädt sich auf, Eisstrahl                                           |
+| `whelp`             | Drachenjunges        | tollpatschiger kleiner Drache, zu große Pfoten, kleine Flügel            | Rückenstacheln, Schwanz               | flattert angestrengt, bläst die Backen auf, spuckt Feuer                    |
+| `zombie`            | Zombie               | dasselbe Skelett mit moosigem Fleisch, ein Auge hängt                    | Moosflecken, Knochen am Rücken        | richtet sich aus dem Boden auf, schlurft                                    |
+| `ghost`             | Geist                | geisterhafte Form des Nekromanten, halb durchsichtig                     | auslaufender Nebelschweif             | gleitet und wabert, Kleidung löst sich auf                                  |
+| `mini_golem`        | Mini-Golem           | Bruchstück des Steingolems, niedlich-wütend                              | ein Kristall                          | hoppelt, wirft sich nach vorn                                               |
+| `summoned_skeleton` | Beschworenes Skelett | violette Knochen, grüne Augen, kurzer Dolch, schmächtiger als `skeleton` | violettes Leuchten der Wirbelsäule    | ruckartig, wie an Fäden gezogen                                             |
 
 **Sonderzustände, die weiter funktionieren müssen:** Champion (größer, Krone, goldener Ring), Riesenpilz, Tochter-TNT, wachsendes Drachenjunges, alle Statusanzeigen (Brand, Gift, Frost, Betäubung, Schild usw.) aus `unitLook.ts` und `statusOverlay.ts`. Krone, Lebensbalken und Statusanzeigen sitzen an festen Ankerpunkten, die jede Figur mitliefert: Boden, Kopf, Mitte, Waffenspitze.
 
@@ -106,17 +107,18 @@ Jede Figur braucht eine Vorderansicht (leicht gedreht) und eine Rückansicht (le
 
 ## 6. Animationen
 
-| Clip | Bilder (Richtwert) | Ansichten | Regeln |
-|---|---|---|---|
-| Stehen | 6 | beide | nahtlose Schleife: Atmen, Blinzeln, Stoff bewegt sich |
-| Laufen | 8 | beide | nahtlose Schleife, an die zurückgelegte Strecke gekoppelt, damit Füße nicht rutschen |
-| Angriff | 8 | beide | Ausholen → Treffer → Nachschwingen; das Trefferbild ist markiert |
-| Spezial | bis 10 | beide, wo nötig | Sprungaufladung (`assassin`), Lunte (`tnt`), Beschwörung (`necromancer`), Aufstehen (`zombie`) |
-| Tod | 8 | eine reicht | je Figur eigen, höchstens 600 ms; danach verschwindet die Figur |
+| Clip    | Bilder (Richtwert) | Ansichten       | Regeln                                                                                         |
+| ------- | ------------------ | --------------- | ---------------------------------------------------------------------------------------------- |
+| Stehen  | 6                  | beide           | nahtlose Schleife: Atmen, Blinzeln, Stoff bewegt sich                                          |
+| Laufen  | 8                  | beide           | nahtlose Schleife, an die zurückgelegte Strecke gekoppelt, damit Füße nicht rutschen           |
+| Angriff | 8                  | beide           | Ausholen → Treffer → Nachschwingen; das Trefferbild ist markiert                               |
+| Spezial | bis 10             | beide, wo nötig | Sprungaufladung (`assassin`), Lunte (`tnt`), Beschwörung (`necromancer`), Aufstehen (`zombie`) |
+| Tod     | 8                  | eine reicht     | je Figur eigen, höchstens 600 ms; danach verschwindet die Figur                                |
 
 **Handwerk:** jede Hauptaktion mit Ausholen, Überschwingen und Auspendeln. Haare, Umhänge und Federn kommen verzögert nach. Kräftiges Stauchen und Strecken, aber gleiches Volumen. Klare Posen statt gleichmäßiger Bewegung.
 
 **Zeitlogik**
+
 - Die Engine meldet `attack`, `shot`, `lob` und `heal` erst **im Moment des Treffers bzw. Abschusses**. Das Ausholen muss vorher beginnen. Leite es aus `nextAttackTick`, `targetId` und der Reichweite her. Kommt der Angriff doch nicht, blende weich zurück. Kommt er ohne Vorwarnung (erster Schlag nach dem Anlaufen), starte direkt am Trefferbild.
 - Geschosse starten an der Waffenspitze, zur Flugzeit aus dem Kampfzustand.
 - Angriffsclips passen in höchstens 80 % des aktuellen Angriffsintervalls. Der Berserker erreicht 0,6 s, Trommel und Verlangsamung ändern das Intervall zusätzlich.
@@ -131,13 +133,13 @@ Jede Figur braucht eine Vorderansicht (leicht gedreht) und eine Rückansicht (le
 
 Das Raster bleibt **12 × 24 quadratische Felder**. Eigene Hälfte immer unten.
 
-| Arena | Boden | Mittellinie | Rand | Leichte Bewegung |
-|---|---|---|---|---|
-| 1 Grünwiesen-Dorf | saftiges Gras mit Trampelpfaden, Klee, einzelnen Steinplatten | Bach mit flachen Trittsteinen | Fachwerkhäuser, Holzzaun, Marktstände, Obstbäume | Wimpel, Rauch, Schmetterlinge |
-| 2 Knochensumpf | feuchte Erde, Moos, halb versunkene Platten | morscher Bohlenweg über dunklem Wasser | Riesenknochen, knorrige Weiden, Leuchtpilze | Blasen, Nebel, Glühwürmchen |
-| 3 Goblin-Minen | behauener Fels mit Metallnieten | Lorengleis | Stützbalken, Kristalladern, Laternen, Loren voller Erz | flackernde Laternen, funkelnde Kristalle |
-| 4 Frostgipfel | festgetretener Schnee über Runenplatten | zugefrorener Fluss mit Rissen | Eiszacken, verschneite Tannen, Bergtempel | Schneeflocken, Nordlicht |
-| 5 Drachenhort | dunkle Basaltplatten mit Ornamenten | Lavaspalte | Goldberge, Drachenskelett, Säulenreste | Lavaglühen, Funken |
+| Arena             | Boden                                                         | Mittellinie                            | Rand                                                   | Leichte Bewegung                         |
+| ----------------- | ------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------ | ---------------------------------------- |
+| 1 Grünwiesen-Dorf | saftiges Gras mit Trampelpfaden, Klee, einzelnen Steinplatten | Bach mit flachen Trittsteinen          | Fachwerkhäuser, Holzzaun, Marktstände, Obstbäume       | Wimpel, Rauch, Schmetterlinge            |
+| 2 Knochensumpf    | feuchte Erde, Moos, halb versunkene Platten                   | morscher Bohlenweg über dunklem Wasser | Riesenknochen, knorrige Weiden, Leuchtpilze            | Blasen, Nebel, Glühwürmchen              |
+| 3 Goblin-Minen    | behauener Fels mit Metallnieten                               | Lorengleis                             | Stützbalken, Kristalladern, Laternen, Loren voller Erz | flackernde Laternen, funkelnde Kristalle |
+| 4 Frostgipfel     | festgetretener Schnee über Runenplatten                       | zugefrorener Fluss mit Rissen          | Eiszacken, verschneite Tannen, Bergtempel              | Schneeflocken, Nordlicht                 |
+| 5 Drachenhort     | dunkle Basaltplatten mit Ornamenten                           | Lavaspalte                             | Goldberge, Drachenskelett, Säulenreste                 | Lavaglühen, Funken                       |
 
 - **Der Boden bleibt ruhig.** Figuren sind immer das Auffälligste. Innerhalb des Feldes keine hohen Gegenstände, keine harten Kontraste, kein Blau oder Orange-Rot in Teamstärke.
 - Felder erkennt man am Material (Platten, Grasbüschel, Fugen), nicht an einem aufdringlichen Schachbrett.
@@ -165,6 +167,7 @@ Neu gestalten, gleiche Ereignisse wie heute (`effects.ts`, `textures.ts`): Pfeil
 **Heute:** `SpriteAtlas` (`atlas.ts`) zeichnet alle Figuren, Ringe, Effekte und Ziffern in **eine** Textur, dadurch reicht für alles Bewegliche ein Zeichenaufruf (D-106). Jedes Bild liegt doppelt im Atlas, die zweite Kopie dient additivem Leuchten. `UnitViews` bewegt je Einheit ein einzelnes Bild.
 
 **Neu**
+
 - Rendern → zuschneiden → Bogen je Figur und Team (`apps/web/public/assets/units/<id>/`) plus JSON mit Bildausschnitten, Ankerpunkten, Clips und Trefferbild. Format WebP mit Transparenz.
 - **Pro Match nur laden, was vorkommt:** die Karten beider Decks plus abgeleitete Figuren (Zombie, Geist, Mini-Golem, beschworenes Skelett). Rechnung: rund 80 Bilder zu etwa 6400 Pixeln je Figur, bis zu 12 Figuren, mit zweiter Kopie rund 12 Mio. Pixel. Das passt knapp in 4096 × 4096. Diese Größe ist die Obergrenze. Reicht sie nicht, spare zuerst Bilder der Rückansicht oder die zweite Kopie der Figuren.
 - Weiterhin **ein Atlas, ein Zeichenaufruf** für alles Bewegliche. Umgebungsbewegung läuft über denselben Weg.
@@ -176,13 +179,13 @@ Neu gestalten, gleiche Ereignisse wie heute (`effects.ts`, `textures.ts`): Pfeil
 
 **Grenzwerte**
 
-| Größe | Grenze |
-|---|---|
-| Alle neuen Bilddateien zusammen | 8 MB |
-| Bogen je Figur und Team | 200 KB |
-| Zusätzlicher Download bis zum Startbildschirm | 400 KB |
+| Größe                                                                      | Grenze              |
+| -------------------------------------------------------------------------- | ------------------- |
+| Alle neuen Bilddateien zusammen                                            | 8 MB                |
+| Bogen je Figur und Team                                                    | 200 KB              |
+| Zusätzlicher Download bis zum Startbildschirm                              | 400 KB              |
 | Rechenzeit pro Bild bei 100 Einheiten (`perf-render.mjs`, 4-fach gebremst) | 6 ms (heute 3,8 ms) |
-| Zeichenaufrufe | höchstens 3 |
+| Zeichenaufrufe                                                             | höchstens 3         |
 
 Rohbilder und Zwischenstände nicht committen. Fertige Bögen erst committen, wenn du mit ihnen zufrieden bist, sonst wächst das Repo unnötig.
 
@@ -193,6 +196,7 @@ Rohbilder und Zwischenstände nicht committen. Fertige Bögen erst committen, we
 Ein Skript, das fehlerfrei läuft, sagt nichts über das Aussehen. **Sieh dir jedes Ergebnis als Bild an.**
 
 **Pro Figur**
+
 1. Kontaktbogen rendern: beide Teams, beide Ansichten, alle Clips als Bildreihe, dazu Spielgröße (85 Pixel) auf allen fünf Böden und die Kartengröße.
 2. Bild öffnen und schriftlich kritisieren: Silhouette, Lesbarkeit, Teamfarbe, Material, Ausdruck, Posen, Durchdringungen, Lücken in der Kontur, Rauschen.
 3. Überarbeiten. **Mindestens zwei Runden**, auch wenn die erste gut wirkt.
@@ -217,6 +221,7 @@ Die Rollen aus `CLAUDE.md` gelten. Entwurf, Stil und Kritik macht die Hauptsitzu
 **Phase 2 – Technik fertigstellen:** Atlas, Laden, Zwischenspeicher, Animationslogik mit Tests, Kartenbilder, Leistungsmessung.
 
 **Phase 3 – Alle Figuren**, in vier Paketen:
+
 1. `skeleton`, `zombie`, `summoned_skeleton`, `tnt`, `healer`
 2. `musketeer`, `assassin`, `berserker`, `shroomling`
 3. `pyromancer`, `necromancer`, `ghost`, `frost_shaman`

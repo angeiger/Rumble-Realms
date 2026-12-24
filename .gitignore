@@ -21,3 +21,5 @@ playwright/.cache
 # Local Supabase CLI state
 supabase/.branches
 supabase/.temp
+__pycache__
+*.pyc

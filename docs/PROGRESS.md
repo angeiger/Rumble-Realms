@@ -6,6 +6,25 @@ in `docs/DECISIONS.md` (D-098 bis D-112).
 
 Stand: 24.12.2026, 19:50 UTC. Alle Meilensteine sind gebaut und selbst getestet. Jetzt ist Andreas dran: testen und mergen.
 
+## Laufend: M8 Grafik (Branch `m8-grafik`, zweigt von `m7-abschluss` ab)
+
+Auftrag: `docs/GRAFIK.md`. Arbeitsordner `.claude/worktrees/m8-grafik`. **Andreas hat am 24.12.2026 ausdrücklich verlangt, an den
+STOPPs nicht zu warten, sondern bis zu seinem Stopp durchzuarbeiten**, auch über einen Reset des 5-Stunden-Limits hinweg. Gemergt
+wird nichts. Bedienung der Pipeline: `tools/art/README.md`; Blender liegt in `~/tools/blender-venv`, Rohbilder in
+`~/.cache/rr-art`.
+
+| Schritt                                                    | Stand                                               |
+| ---------------------------------------------------------- | --------------------------------------------------- |
+| Phase 0: Branch, Worktree, Blender (`bpy` 5.3.1), Testbild | fertig                                              |
+| Pipeline (`tools/art`)                                     | fertig, rund 2 Minuten Rechenzeit je Figur          |
+| Phase 1: `knight`, `archer`, `bat`                         | gerendert, zwei Runden Kritik, im Repo              |
+| Phase 1: Arena 1 (`arenas/meadow.py`)                      | Entwurf fertig, volle Größe in Arbeit               |
+| Phase 1/2: Einbindung (Atlas, Laden, Animationslogik)      | an Subagent, Branch `m8-paket-technik`              |
+| Phase 3: übrige 17 Figuren                                 | `skeleton`, `zombie`, `summoned_skeleton` in Arbeit |
+| Phase 4: Arenen 2 bis 5                                    | offen                                               |
+| Phase 5: Effekte                                           | offen                                               |
+| Phase 6: Abschluss                                         | offen                                               |
+
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
 - **Weiterarbeiten bis zum 5-Stunden-Limit, danach automatisch dort weitermachen, wo es aufgehört hat, und das Projekt
