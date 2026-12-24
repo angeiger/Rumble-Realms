@@ -5,6 +5,8 @@ import { NO_EDGE_INSETS, type EdgeInsets } from './layout.ts';
 
 export interface BattleCanvasProps {
   session: GameSession;
+  /** Arena (1 to 5) whose backdrop is shown; follows the current Elo. Default 1. */
+  arena?: number;
 }
 
 /**
@@ -21,17 +23,18 @@ export const EdgeInsetsContext = createContext<EdgeInsets>(NO_EDGE_INSETS);
  * so an effect that is cleaned up before it finished (React StrictMode) simply discards
  * the result.
  */
-export function BattleCanvas({ session }: BattleCanvasProps) {
+export function BattleCanvas({ session, arena = 1 }: BattleCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<BattleRenderer | null>(null);
   const edge = useContext(EdgeInsetsContext);
   const edgeRef = useRef(edge);
+  const arenaRef = useRef(arena);
 
   useEffect(() => {
     const host = hostRef.current;
     if (host === null) return;
     let cancelled = false;
-    createBattleRenderer(host, session, () => cancelled, edgeRef.current).then(
+    createBattleRenderer(host, session, () => cancelled, edgeRef.current, arenaRef.current).then(
       (created) => {
         if (created === null) return;
         if (cancelled) {
@@ -39,6 +42,7 @@ export function BattleCanvas({ session }: BattleCanvasProps) {
         } else {
           rendererRef.current = created;
           created.setEdgeInsets(edgeRef.current);
+          created.setArena(arenaRef.current);
         }
       },
       (error: unknown) => {
@@ -56,6 +60,11 @@ export function BattleCanvas({ session }: BattleCanvasProps) {
     edgeRef.current = edge;
     rendererRef.current?.setEdgeInsets(edge);
   }, [edge]);
+
+  useEffect(() => {
+    arenaRef.current = arena;
+    rendererRef.current?.setArena(arena);
+  }, [arena]);
 
   return (
     <div

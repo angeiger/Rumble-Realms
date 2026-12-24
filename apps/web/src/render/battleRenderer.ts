@@ -13,7 +13,8 @@ import {
 } from '@rumble-realms/engine';
 import { Application, Container, Graphics } from 'pixi.js';
 import type { GameSession, SessionPhase } from '../game/types.ts';
-import { CANVAS_BACKGROUND, drawBackdrop } from './backdrop.ts';
+import { arenaTheme } from './arenaThemes.ts';
+import { drawBackdrop } from './backdrop.ts';
 import { Effects, NUMBER_FONT } from './effects.ts';
 import {
   NO_EDGE_INSETS,
@@ -44,6 +45,8 @@ export interface BattleRenderer {
   readonly stats: BattleRendererStats;
   /** Space at the top and bottom edge of the canvas that stays free of the field. */
   setEdgeInsets(insets: EdgeInsets): void;
+  /** Switches the backdrop to the one of `arena` (1 to 5). */
+  setArena(arena: number): void;
   destroy(): void;
 }
 
@@ -59,6 +62,7 @@ export async function createBattleRenderer(
   session: GameSession,
   isCancelled: () => boolean,
   edge: EdgeInsets = NO_EDGE_INSETS,
+  arena = 1,
 ): Promise<BattleRenderer | null> {
   const app = new Application();
   const width = Math.max(1, host.clientWidth);
@@ -70,7 +74,7 @@ export async function createBattleRenderer(
       resolution: Math.min(window.devicePixelRatio || 1, MAX_RESOLUTION),
       autoDensity: true,
       antialias: true,
-      background: CANVAS_BACKGROUND,
+      background: arenaTheme(arena).canvas,
     });
   } catch (error) {
     if (isCancelled()) return null;
@@ -89,7 +93,7 @@ export async function createBattleRenderer(
     app.destroy(DESTROY_RENDERER, { children: true });
     return null;
   }
-  return new Scene(app, host, session, edge);
+  return new Scene(app, host, session, edge, arena);
 }
 
 class Scene implements BattleRenderer {
@@ -104,6 +108,7 @@ class Scene implements BattleRenderer {
   private readonly observer: ResizeObserver;
   private layout: FieldLayout;
   private edge: EdgeInsets;
+  private arena: number;
   private me: PlayerIndex;
   private battle: BattleState;
   private now = 0;
@@ -117,8 +122,15 @@ class Scene implements BattleRenderer {
   private readonly host: HTMLElement;
   private readonly session: GameSession;
 
-  constructor(app: Application, host: HTMLElement, session: GameSession, edge: EdgeInsets) {
+  constructor(
+    app: Application,
+    host: HTMLElement,
+    session: GameSession,
+    edge: EdgeInsets,
+    arena: number,
+  ) {
     this.edge = edge;
+    this.arena = arena;
     this.app = app;
     this.host = host;
     this.session = session;
@@ -184,6 +196,18 @@ class Scene implements BattleRenderer {
     this.relayout();
   }
 
+  setArena(arena: number): void {
+    if (this.destroyed || arena === this.arena) return;
+    this.arena = arena;
+    this.redrawBackdrop();
+  }
+
+  private redrawBackdrop(): void {
+    this.app.renderer.background.color = arenaTheme(this.arena).canvas;
+    this.backdrop.clear();
+    drawBackdrop(this.backdrop, this.layout, this.me, this.arena);
+  }
+
   private relayout(): void {
     this.layout = computeLayout(this.app.screen.width, this.app.screen.height, this.edge);
     this.views.setLayout(this.layout);
@@ -191,8 +215,7 @@ class Scene implements BattleRenderer {
     this.figureTextures.setPixelsPerUnit(
       UnitViews.pixelsPerUnit(this.layout.cell) * this.app.renderer.resolution,
     );
-    this.backdrop.clear();
-    drawBackdrop(this.backdrop, this.layout, this.me);
+    this.redrawBackdrop();
   }
 
   private resetField(): void {
