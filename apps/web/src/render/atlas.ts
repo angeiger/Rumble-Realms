@@ -255,7 +255,7 @@ export class SpriteAtlas {
   constructor(renderer: Renderer, font: NumberFont) {
     this.renderer = renderer;
     this.font = font;
-    this.rawFx = createEffectTextures(renderer);
+    this.rawFx = createEffectTextures();
     const fx: Partial<Record<keyof EffectTextures, AtlasTexture>> = {};
     for (const key of Object.keys(this.rawFx) as (keyof EffectTextures)[]) {
       fx[key] = new AtlasTexture();
@@ -417,7 +417,7 @@ export class SpriteAtlas {
       );
     }
     // Created again for every build: a lost graphics context takes some of them with it.
-    const rawFx = this.rawFx ?? createEffectTextures(this.renderer);
+    const rawFx = this.rawFx ?? createEffectTextures();
     this.rawFx = null;
     for (const key of Object.keys(rawFx) as (keyof EffectTextures)[]) {
       const raw = rawFx[key];

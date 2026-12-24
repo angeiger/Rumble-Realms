@@ -35,7 +35,7 @@ function build() {
   const layout = computeLayout(412, 915);
   effects.setLayout(layout);
   views.setLayout(layout);
-  return { root, floor, units, fx, numbers, atlas, effects, views, layout, list: new QuadList() };
+  return { root, zones, floor, units, fx, numbers, atlas, effects, views, layout, list: new QuadList() };
 }
 
 let s: ReturnType<typeof build>;
@@ -226,7 +226,7 @@ describe('Effects', () => {
     expect(s.fx.children).toHaveLength(total);
   });
 
-  it('shows fewer particles in economy mode, but always the flash and the ring', () => {
+  it('shows fewer particles in economy mode, but always the fire ball and the shock wave', () => {
     s.effects.explosion(100, 100, 40);
     const full = shown(s.fx);
     s.effects.clear();
@@ -234,9 +234,10 @@ describe('Effects', () => {
     s.effects.explosion(100, 100, 40);
     const reduced = shown(s.fx);
     expect(reduced).toBeLessThan(full / 2);
-    const textures = s.fx.children.filter((c) => c.visible).map((c) => (c as Sprite).texture);
-    expect(textures).toContain(s.atlas.fx.ring);
-    expect(textures).toContain(s.atlas.fx.dot);
+    const pictures = (g: Group) =>
+      g.children.filter((c) => c.visible).map((c) => (c as Sprite).texture);
+    expect(pictures(s.fx)).toContain(s.atlas.fx.blast0);
+    expect(pictures(s.zones)).toContain(s.atlas.fx.shock0);
     for (let i = 0; i < 100; i++) s.effects.number(10 * i, 100, 5, 'hitOwn');
     expect(shown(s.numbers)).toBe(LOWEST.maxNumbers);
   });

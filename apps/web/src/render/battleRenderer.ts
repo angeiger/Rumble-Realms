@@ -196,6 +196,7 @@ class Scene implements BattleRenderer {
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.views.calm = this.reducedMotion;
+    this.effects.calm = this.reducedMotion;
     this.views.drafting = this.phase === 'draft';
     this.battle = session.battle;
     this.layout = computeLayout(app.screen.width, app.screen.height, this.edge);
@@ -355,6 +356,7 @@ class Scene implements BattleRenderer {
     switch (e.type) {
       case 'attack':
         this.views.attack(e.unit, e.target);
+        this.strike(e.unit, e.target);
         break;
       case 'shot': {
         this.views.attack(e.unit, e.target);
@@ -453,16 +455,10 @@ class Scene implements BattleRenderer {
         fieldToScreen(this.layout, this.me, e.tx, e.ty, this.b);
         this.views.attackAt(e.unit, this.b.x, this.b.y);
         const whelp = this.views.get(e.unit);
-        const lift = whelp?.lift ?? 0;
-        this.a.y -= lift + cell * 0.45;
+        const { x, y } = this.a;
+        this.a.y -= (whelp?.lift ?? 0) + cell * 0.45;
         if (whelp?.sheet != null) this.views.muzzle(e.unit, this.a);
-        this.effects.breath(
-          this.a.x,
-          this.a.y,
-          this.b.x,
-          this.b.y - lift - cell * 0.45,
-          e.range * cell,
-        );
+        this.effects.breath(this.a.x, this.a.y, this.b.x, this.b.y, x, y, e.range * cell);
         break;
       }
       case 'summon': {
@@ -479,6 +475,24 @@ class Scene implements BattleRenderer {
         break;
       }
     }
+  }
+
+  /** The trace of a blow and the star where it hits. */
+  private strike(unit: number, target: number): void {
+    const from = this.views.get(unit);
+    const to = this.views.get(target);
+    if (from === undefined || to === undefined || !this.views.muzzle(unit, this.a)) return;
+    const body = this.layout.cell * 0.45;
+    this.effects.strike(
+      from.figure,
+      from.size,
+      from.sx,
+      from.sy - from.lift - body,
+      this.a.x,
+      this.a.y,
+      to.sx,
+      to.sy - to.lift - body,
+    );
   }
 
   /** Flight time of an artillery shell of `card`, in ticks. */

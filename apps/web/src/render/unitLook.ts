@@ -165,35 +165,17 @@ export function summonStyle(card: CardId, variant: UnitVariant, ghost: boolean):
 }
 
 export interface ZoneLook {
-  /** Fill colour, rim colour and the colour of the rising specks or bubbles. */
-  fill: number;
-  rim: number;
+  /** Colour of the bubbles or the rising spores. */
   speck: number;
-  /** Height of the pool relative to its width (a flat puddle is lower than a cloud). */
-  squash: number;
-  /** Peak opacity of the fill. */
+  /** Peak opacity. */
   alpha: number;
-  /** Whether bubbles rise (acid) or spores (cloud). */
+  /** Whether bubbles pop on it (acid) or spores rise (cloud). */
   bubbles: boolean;
 }
 
 const ZONE_LOOKS: Record<ZoneKind, ZoneLook> = {
-  spores: {
-    fill: 0x8a5fd0,
-    rim: 0xa6f04a,
-    speck: 0xd2ff6a,
-    squash: 1,
-    alpha: 0.62,
-    bubbles: false,
-  },
-  acid: {
-    fill: 0xc3d62a,
-    rim: 0x6f9a1a,
-    speck: 0xf2ff9a,
-    squash: 0.72,
-    alpha: 0.78,
-    bubbles: true,
-  },
+  spores: { speck: 0xd6ff70, alpha: 0.8, bubbles: false },
+  acid: { speck: 0xf0ffa6, alpha: 0.9, bubbles: true },
 };
 
 export function zoneLook(kind: ZoneKind): ZoneLook {

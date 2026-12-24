@@ -7,6 +7,8 @@
  *   nova, meteor, breath, summons, spore cloud). The zombie lies down and gets up again.
  * Nothing is simulated: the scenario only sets fields and emits events.
  * Query: legend=0 hides the legend, loop=0 plays the script once, t=<ms> starts at that time.
+ * With `sheet=all` or `sheet=<name>,...` it shows film strips of single effects (fxSheet.ts),
+ * with `sheet=art` the pictures they are made of (fxArt.ts).
  */
 import {
   AIR,
@@ -484,6 +486,15 @@ function Harness() {
 }
 
 export function mountFxHarness(root: HTMLElement): void {
+  const sheet = new URLSearchParams(window.location.search).get('sheet');
+  if (sheet === 'art') {
+    void import('./fxArt.ts').then((m) => m.mountFxArt(root));
+    return;
+  }
+  if (sheet !== null) {
+    void import('./fxSheet.ts').then((m) => m.mountFxSheet(root, sheet));
+    return;
+  }
   document.body.style.margin = '0';
   createRoot(root).render(
     <StrictMode>
