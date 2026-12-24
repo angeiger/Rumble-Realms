@@ -45,6 +45,8 @@ export interface PerfResult {
   allocKbPerFrame: number;
   collections: number;
   heapMb: number;
+  /** Time to set up the renderer and draw the first frame, in ms. */
+  setupMs: number;
 }
 
 interface PerfApi {
@@ -197,6 +199,7 @@ export async function mountPerfHarness(root: HTMLElement): Promise<void> {
     audio.engine.unlock();
     audio.music.setTrack('battle');
   }
+  const setupStart = performance.now();
   const renderer = await createBattleRenderer(
     host,
     session,
@@ -234,6 +237,7 @@ export async function mountPerfHarness(root: HTMLElement): Promise<void> {
 
   // The first frame renders everything once and hands us the application.
   step();
+  const setupMs = performance.now() - setupStart;
   if (app === null) throw new Error('No application');
   const pixi = app as Application;
 
@@ -267,6 +271,7 @@ export async function mountPerfHarness(root: HTMLElement): Promise<void> {
         allocKbPerFrame: allocated / 1024 / Math.max(1, frames),
         collections,
         heapMb: heap() / 1048576,
+        setupMs,
       };
     },
     async shot(tick) {

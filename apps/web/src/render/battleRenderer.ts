@@ -12,11 +12,12 @@ import {
   type BattleState,
   type PlayerIndex,
 } from '@rumble-realms/engine';
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, ParticleContainer, Sprite as PixiSprite } from 'pixi.js';
 import type { GameSession, SessionPhase } from '../game/types.ts';
 import { arenaTheme } from './arenaThemes.ts';
-import { drawBackdrop } from './backdrop.ts';
-import { Effects, NUMBER_FONT } from './effects.ts';
+import { SpriteAtlas, type AtlasTexture } from './atlas.ts';
+import { bakeBackdrop } from './bakedBackdrop.ts';
+import { Effects } from './effects.ts';
 import {
   NO_EDGE_INSETS,
   computeLayout,
@@ -25,12 +26,9 @@ import {
   type FieldLayout,
   type Point,
 } from './layout.ts';
-import {
-  FigureTextures,
-  createEffectTextures,
-  destroyEffectTextures,
-  type EffectTextures,
-} from './textures.ts';
+import { NUMBER_FONT, measureNumberFont } from './numberFont.ts';
+import { Group, QuadList, type Quad } from './quads.ts';
+import { QUALITY_LEVELS, QualityGovernor, type QualitySettings } from './quality.ts';
 import { summonStyle } from './unitLook.ts';
 import { UnitViews } from './unitViews.ts';
 
@@ -40,6 +38,8 @@ export interface BattleRendererStats {
   updateMs: number;
   maxUpdateMs: number;
   units: number;
+  /** Level of the economy mode; 0 is full quality. */
+  quality: number;
 }
 
 export interface BattleRenderer {
@@ -51,7 +51,13 @@ export interface BattleRenderer {
   destroy(): void;
 }
 
-const MAX_RESOLUTION = 2;
+/** Quads created in advance; a battle with 180 units needs about 1000. */
+const QUAD_RESERVE = 1500;
+
+/** Device pixels per CSS pixel, but not more than `max`. */
+function screenResolution(max: number): number {
+  return Math.min(window.devicePixelRatio || 1, max);
+}
 
 /**
  * Creates the renderer inside `host`. Resolves to null if `isCancelled()` turned true while
@@ -72,9 +78,10 @@ export async function createBattleRenderer(
     await app.init({
       width,
       height,
-      resolution: Math.min(window.devicePixelRatio || 1, MAX_RESOLUTION),
+      resolution: screenResolution((QUALITY_LEVELS[0] as QualitySettings).maxResolution),
       autoDensity: true,
-      antialias: true,
+      // Everything on screen comes from smooth textures, so multisampling would only cost time.
+      antialias: false,
       background: arenaTheme(arena).canvas,
     });
   } catch (error) {
@@ -98,12 +105,22 @@ export async function createBattleRenderer(
 }
 
 class Scene implements BattleRenderer {
-  readonly stats: BattleRendererStats = { frames: 0, updateMs: 0, maxUpdateMs: 0, units: 0 };
+  readonly stats: BattleRendererStats = {
+    frames: 0,
+    updateMs: 0,
+    maxUpdateMs: 0,
+    units: 0,
+    quality: 0,
+  };
 
+  /** What Pixi draws: the backdrop picture and, in one go, all quads of the battle. */
   private readonly world = new Container();
-  private readonly backdrop = new Graphics();
-  private readonly figureTextures: FigureTextures;
-  private readonly effectTextures: EffectTextures;
+  private readonly backdrop = new PixiSprite();
+  private readonly particles: ParticleContainer<Quad<AtlasTexture>>;
+  /** Everything that moves; flattened into `list` once per frame. */
+  private readonly scene = new Group();
+  private readonly list = new QuadList<AtlasTexture>();
+  private readonly atlas: SpriteAtlas;
   private readonly views: UnitViews;
   private readonly effects: Effects;
   private readonly observer: ResizeObserver;
@@ -113,6 +130,9 @@ class Scene implements BattleRenderer {
   private me: PlayerIndex;
   private battle: BattleState;
   private now = 0;
+  private readonly governor = new QualityGovernor();
+  /** Resolution the atlas and the backdrop were drawn for. */
+  private bakedResolution = 0;
   private phase: SessionPhase;
   private readonly reducedMotion: boolean;
   private destroyed = false;
@@ -135,25 +155,28 @@ class Scene implements BattleRenderer {
     this.app = app;
     this.host = host;
     this.session = session;
-    const zones = new Container();
-    const floor = new Container();
-    const units = new Container();
-    const fx = new Container();
-    const numbers = new Container();
-    this.world.addChild(this.backdrop, zones, floor, units, fx, numbers);
+    const zones = new Group();
+    const floor = new Group();
+    const units = new Group();
+    const fx = new Group();
+    const numbers = new Group();
+    this.scene.addChild(zones, floor, units, fx, numbers);
+
+    const font = measureNumberFont();
+    this.atlas = new SpriteAtlas(app.renderer, font);
+    this.effects = new Effects({ zones, fx, numbers }, this.atlas, font);
+    this.views = new UnitViews({ floor, units }, this.atlas, this.effects);
+
+    this.particles = new ParticleContainer({
+      texture: this.atlas.sheet,
+      dynamicProperties: { vertex: true, position: true, rotation: true, uvs: true, color: true },
+    });
+    this.list.reserve(QUAD_RESERVE, this.atlas.fx.dot);
+    this.particles.particleChildren = this.list.quads;
+    this.world.addChild(this.backdrop, this.particles);
     this.world.interactiveChildren = false;
     app.stage.interactiveChildren = false;
     app.stage.addChild(this.world);
-
-    this.figureTextures = new FigureTextures(app.renderer);
-    this.effectTextures = createEffectTextures(app.renderer);
-    this.effects = new Effects({ zones, fx, numbers }, this.effectTextures);
-    this.views = new UnitViews(
-      { floor, units },
-      this.figureTextures,
-      this.effectTextures,
-      this.effects,
-    );
 
     this.me = session.getSnapshot().me;
     this.phase = session.getSnapshot().phase;
@@ -173,6 +196,9 @@ class Scene implements BattleRenderer {
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     app.ticker.add(this.tick);
+    // Pictures drawn on the graphics chip are gone after a lost context (app in the background).
+    // Pixi has repaired itself by then, as it listens first.
+    canvas.addEventListener('webglcontextrestored', this.redrawTextures);
 
     if (import.meta.env.DEV) {
       (window as unknown as { __rrStats?: BattleRendererStats }).__rrStats = this.stats;
@@ -203,18 +229,40 @@ class Scene implements BattleRenderer {
     this.redrawBackdrop();
   }
 
+  private readonly redrawTextures = (): void => {
+    if (this.destroyed) return;
+    this.atlas.build();
+    this.redrawBackdrop();
+  };
+
+  /** Economy mode went up or down a level. */
+  private applyQuality(): void {
+    const quality = this.governor.settings;
+    this.stats.quality = this.governor.level;
+    this.effects.setQuality(quality);
+    this.views.shadows = quality.shadows;
+    const { renderer, screen } = this.app;
+    const resolution = screenResolution(quality.maxResolution);
+    if (resolution === renderer.resolution) return;
+    renderer.resize(screen.width, screen.height, resolution);
+    // Going down, the finer pictures simply stay.
+    if (resolution > this.bakedResolution) this.relayout();
+  }
+
   private redrawBackdrop(): void {
     this.app.renderer.background.color = arenaTheme(this.arena).canvas;
-    this.backdrop.clear();
-    drawBackdrop(this.backdrop, this.layout, this.me, this.arena);
+    bakeBackdrop(this.backdrop, this.app.renderer, this.layout, this.me, this.arena);
   }
 
   private relayout(): void {
     this.layout = computeLayout(this.app.screen.width, this.app.screen.height, this.edge);
     this.views.setLayout(this.layout);
     this.effects.setLayout(this.layout);
-    this.figureTextures.setPixelsPerUnit(
-      UnitViews.pixelsPerUnit(this.layout.cell) * this.app.renderer.resolution,
+    const resolution = this.app.renderer.resolution;
+    this.bakedResolution = resolution;
+    this.atlas.setScale(
+      UnitViews.pixelsPerUnit(this.layout.cell) * resolution,
+      Effects.numberScale(this.layout.cell) * resolution,
     );
     this.redrawBackdrop();
   }
@@ -226,8 +274,9 @@ class Scene implements BattleRenderer {
 
   // ---- per frame ----------------------------------------------------------------------
 
-  private readonly tick = (ticker: { deltaMS: number }): void => {
+  private readonly tick = (ticker: { deltaMS: number; elapsedMS: number }): void => {
     if (this.destroyed) return;
+    if (this.governor.frame(ticker.elapsedMS)) this.applyQuality();
     const t0 = performance.now();
     const dt = ticker.deltaMS;
     const frame = this.session.advance(dt);
@@ -263,6 +312,7 @@ class Scene implements BattleRenderer {
     this.views.update(battle, this.me, this.layout, frame.alpha, dt, this.now);
     this.effects.update(battle, this.views, frame.alpha, dt, this.now);
     this.world.position.set(this.effects.shakeX, this.effects.shakeY);
+    this.list.flatten(this.scene);
 
     const ms = performance.now() - t0;
     const s = this.stats;
@@ -420,10 +470,11 @@ class Scene implements BattleRenderer {
     this.destroyed = true;
     this.observer.disconnect();
     this.app.ticker.remove(this.tick);
+    this.app.canvas.removeEventListener('webglcontextrestored', this.redrawTextures);
     this.views.destroy();
     this.effects.destroy();
-    this.figureTextures.destroy();
+    this.backdrop.texture.destroy(true);
+    this.atlas.destroy();
     this.app.destroy(DESTROY_RENDERER, { children: true });
-    destroyEffectTextures(this.effectTextures);
   }
 }

@@ -121,6 +121,7 @@ async function table() {
         'allocKbPerFrame',
         'collections',
         'heapMb',
+        'setupMs',
       ])
         row[key] = median(results.map((r) => r[key]));
       rows.push(row);
@@ -135,7 +136,7 @@ async function table() {
           `draw calls ${row.drawCalls.toFixed(0)} (max ${row.drawCallsMax}), ` +
           `textures ${row.textures}, objects ${row.displayObjects}, ` +
           `alloc ${row.allocKbPerFrame.toFixed(1)} KB/frame, GCs ${row.collections}, ` +
-          `heap ${row.heapMb.toFixed(1)} MB`,
+          `heap ${row.heapMb.toFixed(1)} MB, setup ${row.setupMs.toFixed(0)} ms`,
       );
     }
   }

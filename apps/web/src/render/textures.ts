@@ -1,21 +1,12 @@
 /**
- * Texture caches of the renderer (SPEC 15: sprites instead of per-frame Graphics).
- * Figures and team rings are drawn once per (card, team) with the shared drawing code of
- * `figures.ts` and then used as sprites. Effect textures are generated once.
+ * Pictures of the effects, drawn once (SPEC 15: sprites instead of per-frame Graphics). They
+ * are only the raw material: the texture atlas (atlas.ts) takes in every entry of
+ * `EffectTextures`, and the battle draws from there.
  */
 import { Graphics, Rectangle, Texture, type Renderer } from 'pixi.js';
-import { drawFigure, drawTeamRing, type FigureId, type Team } from './figures.ts';
 import { PALETTE } from './palette.ts';
+import type { QuadTexture } from './quads.ts';
 
-/** A texture plus where the unit's ground point lies in it (fractions of its size). */
-export interface AnchoredTexture {
-  texture: Texture;
-  anchorX: number;
-  anchorY: number;
-}
-
-/** Space around the drawing so that outlines are not cut off, in design units. */
-const PAD = 3;
 /** Textures never get smaller than this many pixels per design unit. */
 const MIN_RES = 0.5;
 const RES_STEP = 0.25;
@@ -23,87 +14,6 @@ const RES_STEP = 0.25;
 /** Rounds up to a multiple of `RES_STEP`, so that small size changes reuse the textures. */
 export function quantizeResolution(pxPerUnit: number): number {
   return Math.max(MIN_RES, Math.ceil(pxPerUnit / RES_STEP) * RES_STEP);
-}
-
-/** Figure and ring textures, generated lazily and at the resolution the screen needs. */
-export class FigureTextures {
-  private resolution = 0;
-  /** Counts rebuilds; views compare it to know when to fetch their textures again. */
-  generation = 0;
-  private readonly figures = new Map<string, AnchoredTexture>();
-  private readonly rings = new Map<Team, AnchoredTexture>();
-
-  private readonly renderer: Renderer;
-
-  constructor(renderer: Renderer) {
-    this.renderer = renderer;
-  }
-
-  /** Device pixels per design unit that figures are displayed with. */
-  setPixelsPerUnit(pxPerUnit: number): boolean {
-    const res = quantizeResolution(pxPerUnit);
-    if (res === this.resolution) return false;
-    this.clear();
-    this.resolution = res;
-    this.generation++;
-    return true;
-  }
-
-  figure(card: FigureId, team: Team): AnchoredTexture {
-    const key = `${card}:${team}`;
-    let entry = this.figures.get(key);
-    if (entry === undefined) {
-      const g = new Graphics();
-      drawFigure(g, card, team);
-      entry = this.bake(g);
-      this.figures.set(key, entry);
-    }
-    return entry;
-  }
-
-  ring(team: Team): AnchoredTexture {
-    let entry = this.rings.get(team);
-    if (entry === undefined) {
-      const g = new Graphics();
-      drawTeamRing(g, team);
-      entry = this.bake(g);
-      this.rings.set(team, entry);
-    }
-    return entry;
-  }
-
-  private bake(g: Graphics): AnchoredTexture {
-    const b = g.getLocalBounds();
-    const frame = new Rectangle(
-      Math.floor(b.x - PAD),
-      Math.floor(b.y - PAD),
-      Math.ceil(b.width + 2 * PAD),
-      Math.ceil(b.height + 2 * PAD),
-    );
-    const texture = this.renderer.generateTexture({
-      target: g,
-      frame,
-      resolution: this.resolution,
-      antialias: true,
-    });
-    g.destroy();
-    return {
-      texture,
-      anchorX: -frame.x / frame.width,
-      anchorY: -frame.y / frame.height,
-    };
-  }
-
-  private clear(): void {
-    for (const e of this.figures.values()) e.texture.destroy(true);
-    for (const e of this.rings.values()) e.texture.destroy(true);
-    this.figures.clear();
-    this.rings.clear();
-  }
-
-  destroy(): void {
-    this.clear();
-  }
 }
 
 function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): Texture {
@@ -117,45 +27,47 @@ function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D)
 }
 
 /** Textures of the effects, all white (tinted when used) unless noted. */
-export interface EffectTextures {
+export interface EffectTextures<T = QuadTexture> {
   /** Soft round glow, 64 px, white. */
-  dot: Texture;
+  dot: T;
   /** Thin ring, 128 px, white. */
-  ring: Texture;
+  ring: T;
   /** Horizontal beam with soft ends (anchored left-centre when used), 64 x 16 px, white. */
-  beam: Texture;
+  beam: T;
   /** Four-pointed spark, 32 px, white. */
-  spark: Texture;
+  spark: T;
   /** Arrow pointing right, drawn in design units of 44 x 12. */
-  arrow: Texture;
+  arrow: T;
   /** Musket ball, design size 14 x 14. */
-  bullet: Texture;
+  bullet: T;
   /** 4 x 4 white square. */
-  pixel: Texture;
+  pixel: T;
   /** Acid shell of the beetle, design size 14 x 14, green. */
-  shell: Texture;
+  shell: T;
   /** Small comic flame (orange with yellow core and outline), 48 x 64 px, anchor bottom-centre. */
-  flame: Texture;
+  flame: T;
   /** Snowflake, 64 px, white (tinted when used). */
-  snow: Texture;
+  snow: T;
   /** Translucent ice block with outline and highlights, 64 x 80 px. */
-  ice: Texture;
+  ice: T;
   /** Soap bubble: white rim, faint fill, 32 px (tinted when used). */
-  bubble: Texture;
+  bubble: T;
   /** Big translucent shield bubble with a bright rim, 128 px (tinted when used). */
-  shield: Texture;
+  shield: T;
   /** Red up arrow with outline (damage bonus), 32 x 40 px. */
-  arrowUp: Texture;
+  arrowUp: T;
   /** 90 degree wedge with its apex at the left-centre, 128 x 256 px, fading out (flame cone). */
-  cone: Texture;
+  cone: T;
   /** Irregular flat puddle blob with a darker rim, 128 x 128 px, white (tinted when used). */
-  puddle: Texture;
+  puddle: T;
+  /** Plain white, for the health bars. */
+  white: T;
 }
 
 export const ARROW_SIZE = { w: 44, h: 12 } as const;
 export const BULLET_SIZE = 14;
 
-export function createEffectTextures(renderer: Renderer): EffectTextures {
+export function createEffectTextures(renderer: Renderer): EffectTextures<Texture> {
   const dot = canvasTexture(64, 64, (c) => {
     const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,1)');
@@ -192,6 +104,10 @@ export function createEffectTextures(renderer: Renderer): EffectTextures {
     c.fill();
   });
   const pixel = canvasTexture(4, 4, (c) => {
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, 4, 4);
+  });
+  const white = canvasTexture(4, 4, (c) => {
     c.fillStyle = '#fff';
     c.fillRect(0, 0, 4, 4);
   });
@@ -416,9 +332,10 @@ export function createEffectTextures(renderer: Renderer): EffectTextures {
     arrowUp,
     cone,
     puddle,
+    white,
   };
 }
 
-export function destroyEffectTextures(t: EffectTextures): void {
-  for (const tex of Object.values(t)) tex.destroy(true);
+export function destroyEffectTextures(t: EffectTextures<Texture>): void {
+  for (const tex of Object.values(t) as Texture[]) tex.destroy(true);
 }
