@@ -447,7 +447,7 @@
   "result.playAgainOnline": "Neuer Gegner",
   "error.match_pending": "Du hast noch ein offenes Match. Beende es zuerst.",
   "error.opponent_busy": "Dein Gegner kämpft gerade. Versuche es gleich noch einmal.",
-  "error.invite_not_found": "Diese Einladung gibt es nicht mehr. Sie ist abgelaufen, zurückgezogen oder schon benutzt.",
+  "error.invite_not_found": "Diese Einladung gibt es nicht mehr: abgelaufen, zurückgezogen oder schon benutzt.",
   "error.invite_self": "Das ist deine eigene Einladung. Schicke sie an jemand anderen.",
   "error.not_your_turn": "Du bist gerade nicht dran.",
   "error.bad_slot": "Diese Karte steht nicht zur Wahl.",

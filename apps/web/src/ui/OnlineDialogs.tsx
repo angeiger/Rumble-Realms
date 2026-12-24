@@ -113,7 +113,7 @@ export async function shareInvite(
 export function HostDialog({
   invite,
   onCancel,
-  origin = window.location.origin,
+  origin = globalThis.location?.origin ?? '',
   now,
   share = shareInvite,
 }: {

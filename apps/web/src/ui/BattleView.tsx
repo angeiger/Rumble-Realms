@@ -58,6 +58,8 @@ export interface BattleViewProps {
   field: ReactNode;
   /** Set during an online match: clock, notices, names without bot badge, other leave dialog. */
   online?: OnlineBattleProps;
+  /** Only for tests: the leave dialog is open. */
+  initialLeaving?: boolean;
 }
 
 /** Notes under the header: missed turns and a lost connection. They push the field down instead of covering it. */
@@ -199,9 +201,10 @@ export function BattleView({
   actions,
   field,
   online,
+  initialLeaving = false,
 }: BattleViewProps): ReactElement {
   const [detail, setDetail] = useState<{ card: CardId; upgrade?: number | undefined } | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState(initialLeaving);
   const { insets, headerRef, probeRef } = useEdgeInsets();
   const { me, phase } = snapshot;
   const opp = me === 0 ? 1 : 0;
