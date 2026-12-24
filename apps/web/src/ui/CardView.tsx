@@ -35,9 +35,16 @@ export function cardName(card: CardId): string {
 
 export function rangeText(s: CardStats): string {
   if (s.rangeKind === 'melee') return t('detail.rangeMelee');
-  if (s.rangeKind === 'contact') return t('detail.rangeContact');
+  if (s.rangeKind === 'fuse') return t('detail.rangeFuse', { value: formatNumber(s.range) });
   if (s.rangeKind === 'field') return t('detail.rangeField');
   return formatNumber(s.range);
+}
+
+/** Seconds between attacks; with rage the slowest and the fastest value, e.g. "1,4 → 0,6". */
+export function intervalText(s: CardStats): string {
+  if (s.interval === null) return '–';
+  if (s.intervalFastest === null) return formatNumber(s.interval);
+  return `${formatNumber(s.interval)} → ${formatNumber(s.intervalFastest)}`;
 }
 
 /** Long press without a tap afterwards: `consumeClick()` tells the click handler to ignore it. */
@@ -212,12 +219,12 @@ export function CardView({
           </div>
           <div className="card__stats card__stats--more">
             <span className="chip">
-              {s.rangeKind !== 'contact' && <RangeIcon />}
+              <RangeIcon />
               {rangeText(s)}
             </span>
             <span className="chip">
               <ClockIcon />
-              {s.interval === null ? '–' : formatNumber(s.interval)}
+              {intervalText(s)}
             </span>
             <span className="chip">
               <SpeedIcon />

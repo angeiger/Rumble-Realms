@@ -1,6 +1,13 @@
 import { BOT_LEVELS, botUpgradeMask, CARD_IDS, type BotLevelId } from '@rumble-realms/engine';
 import { botProfileOf } from '@rumble-realms/shared';
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import type { PlayerState } from '../backend/types.ts';
 import { currentArena } from '../game/accountStore.ts';
 import { BOT_LEVEL_IDS } from '../game/botStore.ts';
@@ -18,6 +25,40 @@ import { maskIndices } from './upgradeText.ts';
 function upgradesText(count: number): string {
   if (count === 0) return t('botLevel.upgradesNone');
   return count === 1 ? t('botLevel.upgradesOne') : t('botLevel.upgradesMany', { count });
+}
+
+/**
+ * The drawn backdrop of the arena (SPEC 10) as an image, ready after the first frame. Until then,
+ * and where it cannot be drawn, the colour gradient of the arena stays. Returns the ref for the
+ * element that gets the picture.
+ */
+export function useArenaBackdrop(arena: number) {
+  const ref = useRef<HTMLElement>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    let raf = 0;
+    let timer = 0;
+    // After the first frame, and when the browser has time: the start must not wait for it.
+    raf = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        const el = ref.current;
+        if (el === null || cancelled) return;
+        void import('../render/titleBackdrop.ts')
+          .then((m) => m.titleBackdropUrl(el.clientWidth, el.clientHeight, arena))
+          .then((next) => {
+            if (!cancelled) setUrl(next);
+          })
+          .catch(() => undefined);
+      }, 150);
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [arena]);
+  return [ref, url] as const;
 }
 
 /** One button per bot level and a line with the card level of the chosen one (D-073). */
@@ -285,6 +326,7 @@ export function TitleScreen({
     return () => window.clearTimeout(id);
   }, []);
   const arena = currentArena(player);
+  const [backdropRef, backdropUrl] = useArenaBackdrop(arena);
   const pending = player.pendingMatch;
   const botName = pending ? (botProfileOf(pending.botProfile)?.name ?? t('battle.bot')) : '';
   const onlineOn = online?.available === true;
@@ -312,7 +354,17 @@ export function TitleScreen({
   );
 
   return (
-    <main className="title-screen" data-testid="title-screen" data-arena={arena}>
+    <main
+      ref={backdropRef}
+      className={`title-screen${backdropUrl !== null ? ' title-screen--art' : ''}`}
+      data-testid="title-screen"
+      data-arena={arena}
+      style={
+        backdropUrl !== null
+          ? ({ '--title-art': `url("${backdropUrl}")` } as CSSProperties)
+          : undefined
+      }
+    >
       <div className="title-center">
         <p className="arena-name" data-testid="arena-name">
           {arenaName(arena)}

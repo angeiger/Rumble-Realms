@@ -9,6 +9,7 @@ import { errorText, type UiErrorCode } from './accountText.ts';
 import { EmailForm } from './EmailForm.tsx';
 import { InstallProfileEntry } from './InstallCard.tsx';
 import { LOCALES } from './LanguageSwitch.tsx';
+import { SpeedSettings } from './SpeedSettings.tsx';
 import { TutorialCard } from './TutorialCard.tsx';
 import { UsernameForm } from './UsernameForm.tsx';
 import type { AuthMethods } from './WelcomeScreen.tsx';
@@ -252,6 +253,8 @@ export function ProfileScreen({
       </section>
 
       <SoundSettings />
+
+      <SpeedSettings />
 
       {onReplayTutorial !== undefined && <TutorialCard onReplay={onReplayTutorial} />}
 

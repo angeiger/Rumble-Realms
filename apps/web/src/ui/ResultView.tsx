@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import type { OnlineMatchKind } from '@rumble-realms/shared';
-import { t } from '../i18n/index.ts';
+import { ARENAS, CARDS, CARD_IDS } from '@rumble-realms/engine';
+import { t, type MessageKey } from '../i18n/index.ts';
+import { tn } from '../i18n/plural.ts';
 import type { MatchEnding } from '../game/matchEnding.ts';
 import type { MatchReport } from '../game/store.ts';
 import type { SessionSnapshot } from '../game/types.ts';
@@ -93,6 +95,9 @@ function ReportInfo({
     );
   }
   const r = report.result;
+  // The arena just reached and the cards that join the card pool with it (SPEC 7.5).
+  const arenaId = Math.min(ARENAS.length, Math.max(1, r?.highestArena ?? 1));
+  const newCards = CARD_IDS.filter((id) => CARDS[id].arena === arenaId);
   return (
     <div className="result__report" data-testid="result-report-state" data-state={state}>
       {r !== null && (
@@ -126,8 +131,17 @@ function ReportInfo({
             </button>
           )}
           {r.arenaUnlocked && (
-            <p className="result__note" data-testid="result-arena">
-              {t('result.arena')}
+            <p className="result__note result__note--arena" data-testid="result-arena">
+              <span className="result__arena-title">
+                {t('result.arena', { name: t(`arena.${arenaId}` as MessageKey) })}
+              </span>
+              {newCards.length > 0 && (
+                <span className="result__arena-cards" data-testid="result-arena-cards">
+                  {t('result.arenaCards', {
+                    cards: newCards.map((id) => t(`card.${id}.name` as MessageKey)).join(', '),
+                  })}
+                </span>
+              )}
             </p>
           )}
         </>
@@ -201,7 +215,10 @@ export function ResultView({
               lives={snapshot.lives[me]}
               size={26}
               testId="result-lives-me"
-              label={t('battle.livesOf', { name: myName, lives: snapshot.lives[me] })}
+              label={tn('battle.livesOf', snapshot.lives[me], {
+                name: myName,
+                lives: snapshot.lives[me],
+              })}
             />
           </div>
           <div className="result__row">
@@ -210,7 +227,10 @@ export function ResultView({
               lives={snapshot.lives[opp]}
               size={26}
               testId="result-lives-opponent"
-              label={t('battle.livesOf', { name: oppName, lives: snapshot.lives[opp] })}
+              label={tn('battle.livesOf', snapshot.lives[opp], {
+                name: oppName,
+                lives: snapshot.lives[opp],
+              })}
             />
           </div>
           <div className="result__rounds">{t('result.rounds', { rounds })}</div>

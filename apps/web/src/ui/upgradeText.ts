@@ -19,6 +19,31 @@ export function upgradeText(card: CardId, index: number): string {
   return t(`upgrade.${upgradeId(card, index)}.text` as MessageKey);
 }
 
+/**
+ * Upgrades whose fixed numbers (damage, shield, healing) are those of level 1 and grow with the
+ * card level, like all damage and healing (SPEC 6.3, D-064, D-108). Taken from the engine's
+ * `scaleByLevel` calls in `battle/sim.ts` and the shield in `upgrades.ts`.
+ */
+export const SCALING_UPGRADES: ReadonlySet<string> = new Set([
+  'archer.fire_arrows',
+  'knight.shield',
+  'skeleton.bone_hail',
+  'musketeer.bayonet',
+  'assassin.poison',
+  'shroomling.contagious',
+  'shroomling.mycelium',
+  'pyromancer.inferno',
+  'pyromancer.meteor',
+  'beetle.acid_pool',
+  'beetle.chitin_armor',
+  'golem.earthquake',
+]);
+
+/** True if the numbers in the text of this upgrade grow with the card level. */
+export function upgradeScales(card: CardId, index: number): boolean {
+  return SCALING_UPGRADES.has(upgradeId(card, index));
+}
+
 /** Indices (0..2) of the bits set in `mask`, ascending. */
 export function maskIndices(mask: number): UpgradeIndex[] {
   const out: UpgradeIndex[] = [];

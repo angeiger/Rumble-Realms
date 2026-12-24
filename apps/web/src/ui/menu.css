@@ -1201,3 +1201,8 @@
   font-family: var(--font-display);
   text-align: center;
 }
+
+/* Friends or leaderboard: the switch at the top of the friends screen. */
+.friends-parts {
+  flex: none;
+}

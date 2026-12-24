@@ -113,6 +113,9 @@ export interface FriendsOnline {
   onInviteLink: () => void;
 }
 
+/** The two parts of the screen; only one is shown at a time. */
+export type FriendsPart = 'friends' | 'board';
+
 export interface FriendsViewProps {
   me: PublicPlayer;
   status: FriendsStatus;
@@ -133,6 +136,8 @@ export interface FriendsViewProps {
   online?: FriendsOnline;
   /** Only for tests. */
   initialConfirmRemove?: string | null;
+  /** Only for tests: the part shown first. */
+  initialPart?: FriendsPart;
 }
 
 /** The friends tab for a given state: add field, requests, friends and the leaderboard. */
@@ -152,11 +157,13 @@ export function FriendsView({
   onRemove,
   online,
   initialConfirmRemove = null,
+  initialPart = 'friends',
 }: FriendsViewProps): ReactElement {
   const [name, setName] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(initialConfirmRemove);
   const pull = useRef<{ x: number; y: number } | null>(null);
+  const [part, setPart] = useState<FriendsPart>(initialPart);
   const loading = status === 'loading';
 
   const submit = async (event: FormEvent): Promise<void> => {
@@ -219,217 +226,248 @@ export function FriendsView({
         </p>
       )}
 
-      <section className="profile-card">
-        <h2 className="profile-card__title">{t('friends.add.title')}</h2>
-        <form className="friend-add" data-testid="friend-add-form" onSubmit={(e) => void submit(e)}>
-          <input
-            className="field__input friend-add__input"
-            data-testid="friend-add-input"
-            type="text"
-            value={name}
-            maxLength={16}
-            aria-label={t('friends.add.label')}
-            placeholder={t('friends.add.label')}
-            autoCapitalize="off"
-            autoCorrect="off"
-            autoComplete="off"
-            spellCheck={false}
-            enterKeyHint="send"
-            onChange={(e) => {
-              setName(e.target.value);
-              setNotice(null);
-            }}
-          />
+      {/* Friends and leaderboard are two parts: the board stays in reach with a long friend list. */}
+      <div
+        className="bot-picker__buttons friends-parts"
+        role="radiogroup"
+        aria-label={t('friends.title')}
+      >
+        {(['friends', 'board'] as const).map((id) => (
           <button
-            type="submit"
-            className="btn btn--small"
-            data-testid="friend-add-submit"
-            disabled={busy || name.trim() === ''}
-          >
-            {t('friends.add.button')}
-          </button>
-        </form>
-        {notice !== null && (
-          <p
-            className="field__status field__status--ok"
-            data-testid="friend-add-notice"
-            role="status"
-          >
-            {notice}
-          </p>
-        )}
-      </section>
-
-      {online !== undefined && (
-        <section className="profile-card" data-testid="friends-online">
-          <button
+            key={id}
             type="button"
-            className="btn btn--small btn--blue"
-            data-testid="invite-link-button"
-            disabled={online.busy || online.blocked}
-            onClick={online.onInviteLink}
+            role="radio"
+            aria-checked={id === part}
+            className={`bot-picker__btn${id === part ? ' bot-picker__btn--on' : ''}`}
+            data-testid={`friends-part-${id}`}
+            onClick={() => setPart(id)}
           >
-            {t('online.inviteLink')}
+            {t(id === 'friends' ? 'friends.title' : 'board.title')}
           </button>
-          {online.blocked && (
-            <p className="friends-note" data-testid="friends-online-blocked">
-              {t('online.friendsBlocked')}
-            </p>
-          )}
-        </section>
-      )}
+        ))}
+      </div>
 
-      {data !== null && data.incoming.length > 0 && (
-        <section className="profile-card" data-testid="friends-incoming">
-          <h2 className="profile-card__title">{t('friends.incoming')}</h2>
-          <ul className="friend-list">
-            {data.incoming.map((p) => (
-              <li key={p.id} className="friend-row" data-testid={`friend-incoming-${p.id}`}>
-                <Person player={p} />
-                <span className="friend-row__actions">
-                  <button
-                    type="button"
-                    className="btn btn--small btn--blue"
-                    data-testid={`friend-accept-${p.id}`}
-                    disabled={busy}
-                    onClick={() => onRespond(p.id, true)}
-                  >
-                    {t('friends.accept')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--small btn--quiet"
-                    data-testid={`friend-decline-${p.id}`}
-                    disabled={busy}
-                    onClick={() => onRespond(p.id, false)}
-                  >
-                    {t('friends.decline')}
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {part === 'friends' && (
+        <>
+          <section className="profile-card">
+            <h2 className="profile-card__title">{t('friends.add.title')}</h2>
+            <form
+              className="friend-add"
+              data-testid="friend-add-form"
+              onSubmit={(e) => void submit(e)}
+            >
+              <input
+                className="field__input friend-add__input"
+                data-testid="friend-add-input"
+                type="text"
+                value={name}
+                maxLength={16}
+                aria-label={t('friends.add.label')}
+                placeholder={t('friends.add.label')}
+                autoCapitalize="off"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                enterKeyHint="send"
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setNotice(null);
+                }}
+              />
+              <button
+                type="submit"
+                className="btn btn--small"
+                data-testid="friend-add-submit"
+                disabled={busy || name.trim() === ''}
+              >
+                {t('friends.add.button')}
+              </button>
+            </form>
+            {notice !== null && (
+              <p
+                className="field__status field__status--ok"
+                data-testid="friend-add-notice"
+                role="status"
+              >
+                {notice}
+              </p>
+            )}
+          </section>
 
-      <section className="profile-card" data-testid="friends-list">
-        <h2 className="profile-card__title">{t('friends.list')}</h2>
-        {data !== null && data.friends.length === 0 && (
-          <p className="friends-note" data-testid="friends-empty">
-            {t('friends.empty')}
-          </p>
-        )}
-        <ul className="friend-list">
-          {(data?.friends ?? []).map((p) => (
-            <li key={p.id} className="friend-row" data-testid={`friend-row-${p.id}`}>
-              <Person player={p} />
-              {confirmId === p.id ? null : (
-                <span className="friend-row__actions">
-                  {online !== undefined && (
-                    <button
-                      type="button"
-                      className="btn btn--small btn--blue"
-                      data-testid={`friend-challenge-${p.id}`}
-                      aria-label={t('online.challengeFriend', { name: p.username })}
-                      disabled={online.busy || online.blocked}
-                      onClick={() => online.onChallenge(p.id)}
-                    >
-                      {t('online.challenge')}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn--small btn--quiet"
-                    data-testid={`friend-remove-${p.id}`}
-                    disabled={busy}
-                    onClick={() => setConfirmId(p.id)}
-                  >
-                    {t('friends.remove')}
-                  </button>
-                </span>
+          {online !== undefined && (
+            <section className="profile-card" data-testid="friends-online">
+              <button
+                type="button"
+                className="btn btn--small btn--blue"
+                data-testid="invite-link-button"
+                disabled={online.busy || online.blocked}
+                onClick={online.onInviteLink}
+              >
+                {t('online.inviteLink')}
+              </button>
+              {online.blocked && (
+                <p className="friends-note" data-testid="friends-online-blocked">
+                  {t('online.friendsBlocked')}
+                </p>
               )}
-              {confirmId === p.id && (
-                <div
-                  className="friend-confirm"
-                  data-testid={`friend-confirm-${p.id}`}
-                  role="alertdialog"
-                >
-                  <p>{t('friends.removeAsk', { name: p.username })}</p>
-                  <span className="friend-row__actions">
-                    <button
-                      type="button"
-                      className="btn btn--small"
-                      data-testid={`friend-remove-yes-${p.id}`}
-                      disabled={busy}
-                      onClick={() => {
-                        setConfirmId(null);
-                        onRemove(p.id);
-                      }}
+            </section>
+          )}
+
+          {data !== null && data.incoming.length > 0 && (
+            <section className="profile-card" data-testid="friends-incoming">
+              <h2 className="profile-card__title">{t('friends.incoming')}</h2>
+              <ul className="friend-list">
+                {data.incoming.map((p) => (
+                  <li key={p.id} className="friend-row" data-testid={`friend-incoming-${p.id}`}>
+                    <Person player={p} />
+                    <span className="friend-row__actions">
+                      <button
+                        type="button"
+                        className="btn btn--small btn--blue"
+                        data-testid={`friend-accept-${p.id}`}
+                        disabled={busy}
+                        onClick={() => onRespond(p.id, true)}
+                      >
+                        {t('friends.accept')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--small btn--quiet"
+                        data-testid={`friend-decline-${p.id}`}
+                        disabled={busy}
+                        onClick={() => onRespond(p.id, false)}
+                      >
+                        {t('friends.decline')}
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="profile-card" data-testid="friends-list">
+            <h2 className="profile-card__title">{t('friends.list')}</h2>
+            {data !== null && data.friends.length === 0 && (
+              <p className="friends-note" data-testid="friends-empty">
+                {t('friends.empty')}
+              </p>
+            )}
+            <ul className="friend-list">
+              {(data?.friends ?? []).map((p) => (
+                <li key={p.id} className="friend-row" data-testid={`friend-row-${p.id}`}>
+                  <Person player={p} />
+                  {confirmId === p.id ? null : (
+                    <span className="friend-row__actions">
+                      {online !== undefined && (
+                        <button
+                          type="button"
+                          className="btn btn--small btn--blue"
+                          data-testid={`friend-challenge-${p.id}`}
+                          aria-label={t('online.challengeFriend', { name: p.username })}
+                          disabled={online.busy || online.blocked}
+                          onClick={() => online.onChallenge(p.id)}
+                        >
+                          {t('online.challenge')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn--small btn--quiet"
+                        data-testid={`friend-remove-${p.id}`}
+                        disabled={busy}
+                        onClick={() => setConfirmId(p.id)}
+                      >
+                        {t('friends.remove')}
+                      </button>
+                    </span>
+                  )}
+                  {confirmId === p.id && (
+                    <div
+                      className="friend-confirm"
+                      data-testid={`friend-confirm-${p.id}`}
+                      role="alertdialog"
                     >
-                      {t('friends.removeYes')}
-                    </button>
+                      <p>{t('friends.removeAsk', { name: p.username })}</p>
+                      <span className="friend-row__actions">
+                        <button
+                          type="button"
+                          className="btn btn--small"
+                          data-testid={`friend-remove-yes-${p.id}`}
+                          disabled={busy}
+                          onClick={() => {
+                            setConfirmId(null);
+                            onRemove(p.id);
+                          }}
+                        >
+                          {t('friends.removeYes')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--small btn--quiet"
+                          data-testid={`friend-remove-no-${p.id}`}
+                          onClick={() => setConfirmId(null)}
+                        >
+                          {t('friends.removeNo')}
+                        </button>
+                      </span>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {data !== null && data.outgoing.length > 0 && (
+            <section className="profile-card" data-testid="friends-outgoing">
+              <h2 className="profile-card__title">{t('friends.outgoing')}</h2>
+              <ul className="friend-list">
+                {data.outgoing.map((p) => (
+                  <li key={p.id} className="friend-row" data-testid={`friend-outgoing-${p.id}`}>
+                    <Person player={p} extra={t('friends.eloOf', { elo: p.elo })} />
                     <button
                       type="button"
                       className="btn btn--small btn--quiet"
-                      data-testid={`friend-remove-no-${p.id}`}
-                      onClick={() => setConfirmId(null)}
+                      data-testid={`friend-withdraw-${p.id}`}
+                      disabled={busy}
+                      onClick={() => onRemove(p.id)}
                     >
-                      {t('friends.removeNo')}
+                      {t('friends.withdraw')}
                     </button>
-                  </span>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {data !== null && data.outgoing.length > 0 && (
-        <section className="profile-card" data-testid="friends-outgoing">
-          <h2 className="profile-card__title">{t('friends.outgoing')}</h2>
-          <ul className="friend-list">
-            {data.outgoing.map((p) => (
-              <li key={p.id} className="friend-row" data-testid={`friend-outgoing-${p.id}`}>
-                <Person player={p} extra={t('friends.eloOf', { elo: p.elo })} />
-                <button
-                  type="button"
-                  className="btn btn--small btn--quiet"
-                  data-testid={`friend-withdraw-${p.id}`}
-                  disabled={busy}
-                  onClick={() => onRemove(p.id)}
-                >
-                  {t('friends.withdraw')}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
 
-      <section className="profile-card" data-testid="leaderboard">
-        <h2 className="profile-card__title">{t('board.title')}</h2>
-        <div className="bot-picker__buttons" role="radiogroup" aria-label={t('board.title')}>
-          {(['friends', 'global'] as const).map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={id === board}
-              className={`bot-picker__btn${id === board ? ' bot-picker__btn--on' : ''}`}
-              data-testid={`board-${id}`}
-              onClick={() => onBoard(id)}
-            >
-              {t(id === 'friends' ? 'board.friends' : 'board.global')}
-            </button>
-          ))}
-        </div>
-        <Board
-          entries={shown.entries}
-          outsideRank={shown.outsideRank}
-          elo={me.elo}
-          loading={boardLoading}
-        />
-      </section>
+      {part === 'board' && (
+        <section className="profile-card" data-testid="leaderboard">
+          <h2 className="profile-card__title">{t('board.title')}</h2>
+          <div className="bot-picker__buttons" role="radiogroup" aria-label={t('board.title')}>
+            {(['friends', 'global'] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={id === board}
+                className={`bot-picker__btn${id === board ? ' bot-picker__btn--on' : ''}`}
+                data-testid={`board-${id}`}
+                onClick={() => onBoard(id)}
+              >
+                {t(id === 'friends' ? 'board.friends' : 'board.global')}
+              </button>
+            ))}
+          </div>
+          <Board
+            entries={shown.entries}
+            outsideRank={shown.outsideRank}
+            elo={me.elo}
+            loading={boardLoading}
+          />
+        </section>
+      )}
     </main>
   );
 }

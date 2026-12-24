@@ -3,6 +3,7 @@ import { CARDS, type CardId } from '@rumble-realms/engine';
 import type { PackReward } from '@rumble-realms/shared';
 import type { PackInfo } from '../backend/types.ts';
 import { t } from '../i18n/index.ts';
+import { tn } from '../i18n/plural.ts';
 
 /** The pack to show first: the preferred one if it is still unopened, else the oldest. */
 export function pickPack(packs: readonly PackInfo[], preferId: string | null): PackInfo | null {
@@ -43,7 +44,11 @@ export function rewardLine(reward: PackReward, cardUnlocked: boolean): RewardLin
     case 'gold':
       return { kind: 'gold', text: t('pack.gold', { n: reward.gold }), isNew: false };
     case 'jokers':
-      return { kind: 'jokers', text: t('pack.jokers', { n: reward.jokers }), isNew: false };
+      return {
+        kind: 'jokers',
+        text: tn('pack.jokers', reward.jokers, { n: reward.jokers }),
+        isNew: false,
+      };
   }
 }
 

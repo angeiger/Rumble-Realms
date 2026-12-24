@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StateStorage } from 'zustand/middleware';
 import { resetAccountStoreForTests, useAccountStore } from './accountStore.ts';
+import { useBattleSpeed } from './battleSpeed.ts';
 import { useBotStore } from './botStore.ts';
 import { loadPendingMatch } from './pendingMatch.ts';
 import { useGameStore } from './store.ts';
@@ -99,6 +100,7 @@ let net: Net;
 let memory: Map<string, string>;
 
 beforeEach(async () => {
+  useBattleSpeed.setState({ speed: 1 });
   memory = new Map();
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => memory.get(k) ?? null,
