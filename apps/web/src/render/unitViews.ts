@@ -37,6 +37,7 @@ import {
   devParam,
 } from './artManifest.ts';
 import type { AnchoredTexture, SpriteAtlas, SpriteFrame, UnitSheet } from './atlas.ts';
+import { stepDust } from './effectMotion.ts';
 import { FIGURE_BOX, type FigureId, type Team } from './figures.ts';
 import { fieldToScreen, viewCol, type FieldLayout, type Point } from './layout.ts';
 import { PALETTE } from './palette.ts';
@@ -69,6 +70,8 @@ const CROWD_MIN = 4;
 const GLIDE_MS = 250;
 const ATTACK_MS = 240;
 const HIT_MS = 170;
+/** Way between two steps of a figure without a clip of its own, in fields. */
+const STEP_WAY = 0.3;
 const DEATH_MS = 400;
 /** A rendered death: the clip, then the figure fades. In battle time, 600 ms in all. */
 const DEATH_CLIP_MS = 450;
@@ -98,6 +101,8 @@ export interface NumberSink {
   number(x: number, y: number, amount: number, kind: NumberKind): void;
   /** A spark of the burning TNT fuse at (x, y); `intensity` 0..1. */
   fuseSpark(x: number, y: number, intensity: number): void;
+  /** A heavy figure puts its foot down at (x, y); `size` of the dust in cells. */
+  step(x: number, y: number, size: number): void;
 }
 
 /** Fuse flash colours: red and white, alternating. */
@@ -126,7 +131,7 @@ export class UnitView {
   readonly crown = new Sprite();
   /** Soft shadow on the ground. */
   readonly shadow = new Sprite();
-  /** Assassin: faint mark on the cell the shadow jump aims at (only while charging). */
+  /** Assassin: mark on the cell the shadow jump aims at (only while charging). */
   readonly marker = new Sprite();
 
   /** Ground position on screen (centre of the unit's cell, interpolated). */
@@ -182,6 +187,8 @@ export class UnitView {
   fuseTicks = 0;
   fusePhase = 0;
   sparkAcc = 0;
+  /** Way since the last cloud of dust, in fields. */
+  stepWay = 0;
   /** Whether `baseX`/`baseY` hold the position of the previous frame. */
   hasPos = false;
   /** Field cell and screen position without glide offset in the previous frame. */
@@ -210,7 +217,7 @@ export class UnitView {
     this.shadow.tint = 0x000000;
     this.shadow.anchor.set(0.5);
     this.marker.anchor.set(0.5);
-    this.marker.tint = 0xff4a3a;
+    this.marker.tint = 0xd0a2ff;
     this.marker.visible = false;
   }
 }
@@ -445,6 +452,7 @@ export class UnitViews {
         fuse = clamp(1 - (u.fuseTick - (battle.tick + alpha)) / v.fuseTicks, 0, 1);
       }
       const moving = u.moveCost > 0 && !isHeld(v.fxFlags) && battle.result === null;
+      if (moving && way < 1) this.walkDust(v, way / v.size);
       if (v.sheet !== null) {
         // A jump is no way on foot.
         input.way = way > 1 ? 0 : way / v.size;
@@ -481,6 +489,17 @@ export class UnitViews {
         this.animateDeath(v);
       }
     }
+  }
+
+  /** Heavy figures raise dust with every step. */
+  private walkDust(v: UnitView, way: number): void {
+    const dust = stepDust(v.figure, v.size, v.air);
+    if (dust === 0) return;
+    v.stepWay += way;
+    const step = v.sheet === null ? STEP_WAY : v.sheet.art.stride / 2;
+    if (v.stepWay < step) return;
+    v.stepWay %= step;
+    this.sink.step(v.sx, v.sy, dust);
   }
 
   // ---- internals ----------------------------------------------------------------------
@@ -618,9 +637,10 @@ export class UnitViews {
     fieldToScreen(layout, me, jx, jy, this.pos);
     const c = this.cell;
     const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
-    v.marker.position.set(this.pos.x, this.pos.y + c * 0.05);
-    v.marker.scale.set((c * (1.0 + 0.15 * pulse)) / 64, (c * (0.55 + 0.08 * pulse)) / 64);
-    v.marker.alpha = 0.4 + 0.3 * pulse;
+    v.marker.position.set(this.pos.x, this.pos.y);
+    v.marker.width = v.marker.height = c * (1.05 + (this.calm ? 0 : 0.12 * pulse));
+    v.marker.rotation = this.calm ? 0 : now * 0.0012;
+    v.marker.alpha = 0.75 + 0.2 * pulse;
     v.marker.zIndex = 0;
   }
 
@@ -659,6 +679,7 @@ export class UnitViews {
     v.fuseTicks = attack.kind === 'explode' ? attack.fuseTicks : 0;
     v.fusePhase = 0;
     v.sparkAcc = 0;
+    v.stepWay = 0;
     v.hasPos = false;
     v.glideT = GLIDE_MS;
     v.flash.tint = FUSE_WHITE;
@@ -756,7 +777,7 @@ export class UnitViews {
     v.ring.texture = ring.texture;
     v.ring.anchor.set(ring.anchorX, ring.anchorY);
     v.shadow.texture = this.atlas.fx.dot;
-    v.marker.texture = this.atlas.fx.dot;
+    v.marker.texture = this.atlas.fx.warn;
     v.barBack.texture = this.atlas.fx.white;
     v.barFill.texture = this.atlas.fx.white;
     v.topBase =
@@ -926,7 +947,9 @@ export class UnitViews {
     v.body.scale.set(k * sx * (drawn ? 1 : v.anim.side), k * sy);
     v.body.rotation = rot;
     if (v.body.alpha !== v.bodyAlphaWanted) v.body.alpha = v.bodyAlphaWanted;
-    v.overlay?.update(v.fxFlags, now, v.phase, cell, cell * 0.95 * v.size, v.topPx * 0.95, lift);
+    // Reduced motion: the signs of the states move only slowly.
+    const clock = this.calm ? now * 0.25 : now;
+    v.overlay?.update(v.fxFlags, clock, v.phase, cell, cell * 0.95 * v.size, v.topPx * 0.95, lift);
     this.placeSupport(v, flash);
   }
 
