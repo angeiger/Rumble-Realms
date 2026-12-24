@@ -111,10 +111,9 @@ Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen,
 
 Push-Nachrichten und Capacitor (App-Verpackung) lässt Andreas weg (D-107).
 
-**Unterbrochen am 24.12.2026 durch das Nutzungslimit.** Die vier Agenten sind angehalten, keiner hat bisher einen Bericht
-geliefert. In derselben Sitzung lassen sie sich mit ihrem Wissen fortsetzen (`SendMessage`), in einer neuen Sitzung die drei
-Prüfungen neu starten. Der Web Worker liegt als Zwischenstand auf dem lokalen Branch `abschluss-paket-worker` (Ordner
-`.claude/worktrees/abschluss-worker`): Lint und Typecheck laut Agent grün, Unit-Tests, Browser-Tests und Messung fehlen noch.
+Nach einer Pause durch das Nutzungslimit laufen die vier Agenten seit 17:25 UTC weiter. In einer neuen Sitzung gibt es sie nicht
+mehr: dann die drei Prüfungen neu starten. Der Web Worker liegt auf dem lokalen Branch `abschluss-paket-worker` (Ordner
+`.claude/worktrees/abschluss-worker`), Zwischenstand 738c519; dort fehlten Tests und Messung.
 
 ## Nächster Schritt
 
