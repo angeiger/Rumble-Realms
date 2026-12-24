@@ -12,3 +12,10 @@ export const BOT_THINK_MS = 1000;
 
 /** Start deck of every new player (SPEC 7.1). */
 export const START_DECK: CardId[] = [...STARTER_DECK];
+
+// --- Matches against humans (D-099) ---
+
+/** A pick from the server is played at the earliest this long after the one before it. */
+export const REMOTE_PICK_MS = 600;
+/** The display may be this much later than the server's clock before it catches up. */
+export const DISPLAY_LAG_MS = 3000;
