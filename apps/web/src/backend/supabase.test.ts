@@ -294,7 +294,10 @@ describe('loadPlayer', () => {
       ['decks', 'matches', 'packs', 'player_cards', 'profiles'].sort(),
     );
     // Online matches of the player are not bot matches.
-    expect(calls.find((c) => c.table === 'matches')?.ops).toContainEqual(['eq', ['kind', 'bot']]);
+    expect(calls.find((c) => c.table === 'matches')?.ops).toContainEqual([
+      'not',
+      ['bot_level', 'is', null],
+    ]);
     const packs = calls.find((c) => c.table === 'packs');
     expect(packs?.ops).toContainEqual(['eq', ['opened', false]]);
     expect(packs?.ops).toContainEqual(['order', ['created_at', { ascending: true }]]);

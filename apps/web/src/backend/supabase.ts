@@ -380,7 +380,9 @@ export function createSupabaseBackend(
           .from('matches')
           .select('id, seed, engine_version, bot_level, bot_profile, setup')
           .eq('player_a', user.id)
-          .eq('kind', 'bot')
+          // Bot matches only. Not `kind`: Vercel ships the app at the merge, the migration that
+          // adds that column follows by hand (D-091), and the profile must load in between.
+          .not('bot_level', 'is', null)
           .eq('result', 'pending'),
       ]);
       const profile = rows<ProfileRow>(profiles, 'profile')[0];
