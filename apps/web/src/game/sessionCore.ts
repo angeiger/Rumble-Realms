@@ -22,6 +22,7 @@ import {
   type RoundOutcome,
   type Winner,
 } from '@rumble-realms/engine';
+import { useBattleSpeed } from './battleSpeed.ts';
 import { INTRO_MS, MAX_FRAME_MS, ROUND_END_MS, TICK_MS } from './config.ts';
 import type {
   BattleSpeed,
@@ -141,7 +142,8 @@ export function createSessionCore(options: SessionCoreOptions): SessionCore {
   const events: BattleEvent[] = [];
 
   let phase: SessionPhase = phaseOf(match);
-  let speed: BattleSpeed = 1;
+  // Every match starts at the speed the player chose in the settings (SPEC 10).
+  let speed: BattleSpeed = useBattleSpeed.getState().speed;
   let roundResult: RoundOutcome | null = lastRound(match);
   /** Set by `finish`: the match ended without being played to its end. */
   let forced: { winner: Winner; lives: [number, number] } | null = null;
@@ -249,6 +251,8 @@ export function createSessionCore(options: SessionCoreOptions): SessionCore {
     setSpeed(next) {
       if ((next !== 1 && next !== 2) || next === speed) return;
       speed = next;
+      // The button in the battle changes the saved choice as well.
+      useBattleSpeed.getState().setSpeed(next);
       publish();
     },
 

@@ -9,7 +9,8 @@ import {
   type MatchState,
 } from '@rumble-realms/engine';
 import { nextBotPick, verifyBotMatch, type MatchTicket } from '@rumble-realms/shared';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { useBattleSpeed } from './battleSpeed.ts';
 import {
   BOT_THINK_MS,
   INTRO_MS,
@@ -26,6 +27,9 @@ import {
 import type { FrameInfo, GameSession, SessionPhase, SessionSnapshot } from './types.ts';
 
 const BOT = BOT_PROFILES[0] as BotProfile;
+
+// The chosen speed is saved between matches: every test starts at normal speed.
+beforeEach(() => useBattleSpeed.setState({ speed: 1 }));
 
 /** What the tests vary; `ticketOf` turns it into the server's ticket. */
 interface TestOptions {
@@ -820,5 +824,27 @@ describe('resume', () => {
       expect(hashState(h.match)).toBe(hashState(fresh.match));
       expect(h.session.getSnapshot().phase).toBe('draft');
     }
+  });
+});
+
+describe('battle speed setting', () => {
+  it('a new match starts at the saved speed', () => {
+    useBattleSpeed.setState({ speed: 2 });
+    expect(createLocalSession(opts(6)).getSnapshot().speed).toBe(2);
+  });
+
+  it('the speed button saves the choice for the next match', () => {
+    const s = createLocalSession(opts(6));
+    s.setSpeed(2);
+    expect(useBattleSpeed.getState().speed).toBe(2);
+    expect(createLocalSession(opts(7)).getSnapshot().speed).toBe(2);
+    s.setSpeed(1);
+    expect(createLocalSession(opts(8)).getSnapshot().speed).toBe(1);
+  });
+
+  it('a running match keeps its speed when the setting changes elsewhere', () => {
+    const s = createLocalSession(opts(6));
+    useBattleSpeed.setState({ speed: 2 });
+    expect(s.getSnapshot().speed).toBe(1);
   });
 });
