@@ -10,7 +10,7 @@
  *   any exception        -> 500 internal (logged without token, key or personal data)
  */
 import { handleApiBody } from '../_shared/packages/shared/src/index.ts';
-import type { ApiResponse, ServerEnv } from '../_shared/packages/shared/src/index.ts';
+import type { ApiResponse, ServerEnv, ServerStore } from '../_shared/packages/shared/src/index.ts';
 import { bearerToken, jsonResponse, preflightResponse, readJsonBody } from './http.ts';
 
 export interface ApiHandlerDeps {
@@ -19,8 +19,7 @@ export interface ApiHandlerDeps {
    * Throws if the check itself failed (network, auth server down): that is answered with 500.
    */
   authenticate(token: string): Promise<string | null>;
-  /** Exactly what the shared handlers need. */
-  store: Parameters<typeof handleApiBody>[0];
+  store: ServerStore;
   env: ServerEnv;
   /** Error log (default console.error). Gets only the account id, the action and the error. */
   logError?: (message: string) => void;

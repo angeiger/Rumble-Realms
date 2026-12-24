@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createMemoryStore } from '../_shared/packages/shared/src/index.ts';
-import type { ServerEnv, Store } from '../_shared/packages/shared/src/index.ts';
+import type { ServerEnv, ServerStore } from '../_shared/packages/shared/src/index.ts';
 import { createApiHandler } from './handler.ts';
 import type { ApiHandlerDeps } from './handler.ts';
 
@@ -117,7 +117,7 @@ Deno.test('the friend actions answer their expected errors with status 200', asy
 Deno.test('an exception gives 500 and a log line without the token', async () => {
   const store = createMemoryStore();
   store.addUser(USER);
-  const broken: Store = {
+  const broken: ServerStore = {
     ...store,
     getProfile: () => Promise.reject(new Error('connection reset')),
     getCards: () => Promise.reject(new Error('connection reset')),
@@ -144,7 +144,10 @@ Deno.test('a failing token check gives 500, not 401', async () => {
 Deno.test('an unexpected store code (internal) is answered with 500', async () => {
   const store = createMemoryStore();
   store.addUser(USER);
-  const odd: Store = { ...store, setUsername: () => Promise.resolve({ ok: false, code: 'stale' }) };
+  const odd: ServerStore = {
+    ...store,
+    setUsername: () => Promise.resolve({ ok: false, code: 'stale' }),
+  };
   const { handle, logs } = setup({ store: odd });
   const res = await handle(request('POST', { action: 'set_username', username: 'abc' }));
   assert.equal(res.status, 500);

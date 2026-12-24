@@ -721,6 +721,10 @@ begin
             or (f.user_id = p_to and f.friend_id = p_user))) then
     raise exception using errcode = 'P0001', message = 'rr:player_not_found';
   end if;
+  if exists (select 1 from public.match_invites as i
+              where i.code = p_code and i.host_id <> p_user and i.expires_at > clock_timestamp()) then
+    raise exception using errcode = 'P0001', message = 'rr:stale';
+  end if;
   if p_ttl_ms is null or p_ttl_ms <= 0 then
     raise exception using errcode = 'P0001', message = 'rr:bad_request';
   end if;
@@ -739,6 +743,7 @@ begin
     returning i.id, i.code, i.host_id, i.to_id into id, code, host_id, to_id;
   exception
     when unique_violation then
+      -- Somebody else has opened one with this code at the same moment.
       get stacked diagnostics v_constraint = constraint_name;
       if v_constraint = 'match_invites_code_key' then
         raise exception using errcode = 'P0001', message = 'rr:stale';

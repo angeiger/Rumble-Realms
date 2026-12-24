@@ -78,6 +78,7 @@ begin
 
   -- A failed attempt keeps the old one; the same code of one's own is no conflict.
   perform tests.throws_rr(format(call, s, null, 'BBBBBBBB', 5, 1000), 'stale', 'code of another open invitation: rr:stale');
+  perform tests.throws_rr(format(call, s, null, 'BBBBBBBB', 5, 0), 'stale', 'the code is checked before the lifetime: rr:stale');
   perform tests.throws_rr(format(call, h, null, 'x', 5, 1000), 'bad_request', 'invalid replacement: rr:bad_request');
   perform tests.eq((select array_agg(x.code) from public.match_invites as x where x.host_id = h), array['BBBBBBBB'],
                    'a failed call keeps the older invitation');

@@ -542,11 +542,7 @@ export class SupabaseStore implements Store, OnlineStore {
   // --- Online matches: reads ---
 
   /** Calls a function that only reads: it has no guard failures, so every error is thrown. */
-  async #read<T>(
-    fn: string,
-    args: Record<string, unknown>,
-    map: (data: unknown) => T,
-  ): Promise<T> {
+  async #read<T>(fn: string, args: Record<string, unknown>, map: (data: unknown) => T): Promise<T> {
     const { data, error } = await this.#db.rpc(fn, args);
     if (error !== null) throw dbFailure(fn, error);
     return map(data);
