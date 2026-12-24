@@ -929,6 +929,13 @@
   filter: drop-shadow(0 3px 0 rgb(20 23 46 / 0.35));
 }
 
+/* The rays reach far; title and texts stay above them. */
+.pack-dialog .dialog__title,
+.pack-info-slot {
+  position: relative;
+  z-index: 1;
+}
+
 .pack-info-slot {
   min-height: 104px;
   margin: 6px 0 10px;

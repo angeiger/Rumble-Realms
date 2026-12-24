@@ -298,7 +298,7 @@ export function PackModal({
         )}
         {more > 0 && (
           <p className="pack-dialog__more" data-testid="pack-remaining" data-count={more}>
-            {t('pack.remaining', { n: more })}
+            {more === 1 ? t('pack.remainingOne') : t('pack.remaining', { n: more })}
           </p>
         )}
         <button
