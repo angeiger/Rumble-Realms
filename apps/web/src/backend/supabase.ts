@@ -202,6 +202,7 @@ export function createSupabaseBackend(
   const backend: Backend = {
     mode: 'supabase',
     social,
+    online: null,
     authMethods: { guest: true, google: config.google, email: config.email },
 
     async getUser() {

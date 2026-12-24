@@ -5,7 +5,10 @@ import type {
   ApiRequestOf,
   ApiResponse,
   ApiResponseOf,
+  InviteInfo,
   MatchTicket,
+  OnlineMatchState,
+  OnlineTicket,
   OwnedCard,
 } from '@rumble-realms/shared';
 
@@ -34,7 +37,7 @@ export interface PlayerState {
   deck: CardId[];
   /** Unopened packs only, oldest first. */
   packs: PackInfo[];
-  /** The unfinished match (result = 'pending'), else null. */
+  /** The unfinished bot match (result = 'pending'), else null. Online matches: OnlineBackend. */
   pendingMatch: MatchTicket | null;
 }
 
@@ -65,6 +68,34 @@ export interface SocialBackend {
   countAbove(elo: number): Promise<number>;
 }
 
+export interface OnlineMatchView {
+  ticket: OnlineTicket;
+  state: OnlineMatchState;
+}
+
+/**
+ * Read side of online matches (D-099): rows of the views `online_matches` and `open_invites`
+ * and the private Realtime channels. Writes go through `Backend.call`. Realtime only makes
+ * things faster: every user of `watch…` must also read again from time to time by itself.
+ */
+export interface OnlineBackend {
+  loadMatch(matchId: string): Promise<OnlineMatchView | null>;
+  /** The player's open online match, if any. */
+  loadOpenMatch(): Promise<OnlineMatchView | null>;
+  /** Open invitations: the player's own and challenges to them. */
+  loadInvites(): Promise<InviteInfo[]>;
+  /** Listens on `match:<id>`. `onStatus`: whether the channel is connected. */
+  watchMatch(
+    matchId: string,
+    onState: (state: OnlineMatchState) => void,
+    onStatus?: (connected: boolean) => void,
+  ): () => void;
+  /** Listens on `user:<own id>`; `match` carries the id of the match that was created. */
+  watchUser(
+    onEvent: (event: { kind: 'invite' } | { kind: 'match'; matchId: string }) => void,
+  ): () => void;
+}
+
 export interface Backend {
   readonly mode: 'supabase' | 'local';
   readonly authMethods: { guest: boolean; google: boolean; email: boolean };
@@ -84,6 +115,8 @@ export interface Backend {
   isUsernameFree(name: string): Promise<boolean>;
   /** Friends and leaderboards; null in local mode (no server, D-085). */
   readonly social: SocialBackend | null;
+  /** Online matches; null in local mode. */
+  readonly online: OnlineBackend | null;
   call<A extends ApiAction>(
     action: A,
     request: ApiRequestOf<A>,

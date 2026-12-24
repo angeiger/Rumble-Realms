@@ -51,6 +51,7 @@ function fake(initialUser: AuthUser | null): Fake {
   const f: Fake = {
     mode: 'local',
     social: null,
+    online: null,
     authMethods: { guest: true, google: false, email: false },
     state: { user: initialUser, player: player(), down: false },
     calls: [],

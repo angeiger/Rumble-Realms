@@ -550,6 +550,9 @@ export function handleApiCall(
       return handleFriendRespond(store, env, user, call);
     case 'friend_remove':
       return handleFriendRemove(store, env, user, call);
+    default:
+      // Online matches (D-099): dispatched here as soon as their handlers exist.
+      return Promise.resolve(err('bad_request', `${call.action}: not implemented`));
   }
 }
 

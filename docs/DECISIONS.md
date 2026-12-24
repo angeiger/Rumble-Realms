@@ -1088,3 +1088,36 @@ Beim Gate am Gerät bitte besonders prüfen:
 
 Nach dem Merge nötig (docs/DEPLOY.md): Migration einspielen **und** Function ausliefern. Ohne die neue Function
 meldet die App wegen `ENGINE_VERSION` 5 beim Start eines Bot-Matches „neue Version“.
+
+## M5b – Online-Kämpfe (24.12.2026)
+
+### D-098 Einmalige Ausnahme vom Gate-Protokoll am 24.12.2026
+
+Andreas testet erst am Abend und hat erlaubt, bis dahin ohne sein Gate weiterzuarbeiten: Der Koordinator prüft jedes
+Gate selbst (Lint, Typecheck, alle Tests, Browser-Tests, Review) und beginnt dann den nächsten Meilenstein. Gemergt
+wird nichts. Jeder Meilenstein bleibt ein eigener Branch und Pull Request, der auf dem vorigen aufbaut:
+M5a (PR 8) → `m5b-online-kaempfe` → M6. Andreas testet und mergt sie später in dieser Reihenfolge. Der laufende Stand
+steht in `docs/PROGRESS.md`.
+
+### D-099 Online-Kämpfe im Detail (bestätigt und ändert D-093)
+
+Der Plan aus D-093 gilt. Genauer bzw. anders umgesetzt:
+
+- **Vertrag:** Aktionen und Zeilen in `packages/shared/src/protocol.ts`, Zeiten in `packages/shared/src/data/online.ts`,
+  Nachspielen in `packages/shared/src/online.ts`, Datenhaltung in `packages/shared/src/server/onlineStore.ts`.
+- **Meldung über Realtime:** Statt `{ pickIndex, slot }` (SPEC 14.3) schickt die Datenbank nach jeder Änderung den
+  ganzen Stand (alle Picks, Ergebnis, Restzeit). Eine verlorene Nachricht repariert sich so mit der nächsten.
+  Realtime macht das Spiel nur schneller; die App fragt zusätzlich regelmäßig selbst nach.
+- **Uhr:** Es zählt nur die Uhr der Datenbank. Zeiten gehen als Restzeit in Millisekunden zur App, nie als Uhrzeit;
+  eine falsch gestellte Uhr am Handy stört deshalb nicht.
+- **Zeit pro Zug:** 15 s in der Anzeige, 2 s Zuschlag für das Netz, beim ersten Zug zusätzlich 8 s zum Laden. Nach
+  einem Kampf beginnt die Zeit, wenn er bei einfacher Geschwindigkeit zu Ende gezeigt ist. Wer schneller schaut, darf
+  früher wählen.
+- **Verpasste Züge:** Der erste wird zufällig gespielt, der zweite in Folge zählt als Aufgabe. Ist ein Zug mehr als
+  60 s überfällig (beide waren weg), gibt der Spieler auf, der dran war.
+- **Ein offenes Match pro Spieler**, egal welcher Art. Wer noch ein Bot-Match offen hat, muss es erst beenden.
+- **Freundschaftskampf:** Einladung 3 min gültig (Freund) bzw. 30 min (Link), höchstens eine offene pro Spieler.
+  Bucht nichts, auch keine Spielezahl.
+- **Rangliste:** Elo beider Seiten mit vollem K, Sieger ein Pack, sonst 10 Gold; Aufgeben gibt kein Gold.
+- **Bot nach 20 s:** die Stufe, deren Elo am nächsten an der des Spielers liegt.
+- `ENGINE_VERSION` bleibt 5: Regeln und Bots ändern sich nicht.

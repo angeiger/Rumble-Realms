@@ -20,6 +20,14 @@ const VALID: Record<ApiAction, ApiCall> = {
   friend_request: { action: 'friend_request', username: 'Bob_2' },
   friend_respond: { action: 'friend_respond', playerId: UUID, accept: false },
   friend_remove: { action: 'friend_remove', playerId: UUID },
+  invite_create: { action: 'invite_create', engineVersion: 5 },
+  invite_cancel: { action: 'invite_cancel', inviteId: UUID },
+  invite_accept: { action: 'invite_accept', engineVersion: 5, code: 'ABCD2345' },
+  queue_poll: { action: 'queue_poll', engineVersion: 5 },
+  queue_leave: { action: 'queue_leave' },
+  match_pick: { action: 'match_pick', matchId: UUID, pickIndex: 12, slot: 2 },
+  match_timeout: { action: 'match_timeout', matchId: UUID, pickIndex: 0 },
+  match_forfeit: { action: 'match_forfeit', matchId: UUID },
 };
 
 /** `base` with `key` replaced (or removed with `undefined`). */
@@ -256,6 +264,40 @@ describe('parseApiCall: per action', () => {
     for (const id of ['', 'Bob_2', UUID.slice(1), `${UUID}0`, ` ${UUID}`, 1, null, [UUID]]) {
       expect(parseApiCall({ action: 'friend_remove', playerId: id })).toBeNull();
       expect(parseApiCall({ action: 'friend_respond', playerId: id, accept: true })).toBeNull();
+    }
+  });
+});
+
+describe('parseApiCall: online matches', () => {
+  it('takes an optional friend for an invitation, but only a valid id', () => {
+    const base = { action: 'invite_create', engineVersion: 5 };
+    expect(parseApiCall({ ...base, friendId: UUID.toUpperCase() })).toEqual({
+      ...base,
+      friendId: UUID,
+    });
+    for (const friendId of [null, '', 'bob', 1]) {
+      expect(parseApiCall({ ...base, friendId })).toBeNull();
+    }
+  });
+
+  it('normalizes the invitation code and rejects impossible ones', () => {
+    const base = { action: 'invite_accept', engineVersion: 5 };
+    expect(parseApiCall({ ...base, code: 'abcd-2345' })).toEqual({ ...base, code: 'ABCD2345' });
+    for (const code of ['', 'ABCD', 'ABCD2340', 12345678, null]) {
+      expect(parseApiCall({ ...base, code })).toBeNull();
+    }
+  });
+
+  it('checks versions, pick index and slot', () => {
+    for (const engineVersion of [0, -1, 1.5, '5', null]) {
+      expect(parseApiCall({ action: 'queue_poll', engineVersion })).toBeNull();
+    }
+    for (const pickIndex of [-1, 0.5, MAX_REPORTED_PICKS, '0']) {
+      expect(parseApiCall({ ...VALID.match_pick, pickIndex })).toBeNull();
+      expect(parseApiCall({ ...VALID.match_timeout, pickIndex })).toBeNull();
+    }
+    for (const slot of [-1, 3, 1.5, '1']) {
+      expect(parseApiCall({ ...VALID.match_pick, slot })).toBeNull();
     }
   });
 });

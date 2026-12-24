@@ -33,6 +33,7 @@ export function fakeBackend(
   return {
     mode: 'supabase',
     social: null,
+    online: null,
     authMethods: { guest: true, google: false, email: false, ...methods },
     getUser: async () => null,
     onAuthChange: () => () => undefined,
