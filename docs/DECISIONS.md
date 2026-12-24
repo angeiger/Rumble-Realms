@@ -1202,8 +1202,7 @@ gespeichert im Browser. Gefällt der Klang nicht, lassen sich einzelne Effekte s
 - **Automatischer Sparmodus ohne Einstellung:** Bleibt ein Gerät etwa 2,5 s lang unter 48 Bildern pro Sekunde, fallen
   schrittweise Partikel, Zahlen, Schatten, Wackeln und Auflösung weg. Später versucht die App wieder die volle Qualität.
   Die Schwellen sind geschätzt, nicht an einem Handy gemessen.
-- **Nicht geändert:** Die Bots rechnen weiter im selben Prozess wie die Darstellung. Auf langsamen Handys kann das Bild
-  stocken, während „Schwer“ oder „Meister“ überlegt. Abhilfe wäre ein eigener Rechenprozess (Web Worker), falls es stört.
+- Die Bots rechneten hier noch im selben Prozess wie die Darstellung; geändert mit D-109.
 
 ## Abschluss (24.12.2026)
 
@@ -1229,3 +1228,15 @@ Ein Abgleich aller Einheiten und Upgrades mit der SPEC hat wenige Abweichungen g
 - **Prüfregel für die Engine** strenger: auch `**`, `crypto`, `Intl`, Sprachfunktionen und Node-Module sind gesperrt.
 
 App und Server müssen dieselbe Version haben, also beides zusammen ausliefern (`docs/DEPLOY.md`).
+
+### D-109 Bots „Schwer“ und „Meister“ rechnen in einem eigenen Prozess (ändert D-106)
+
+- Ihre Simulationen laufen in einem Web Worker statt im Prozess der Darstellung, damit das Bild nicht stockt. „Leicht“ und
+  „Mittel“ brauchen kaum Rechenzeit und bleiben, wo sie waren.
+- **Gleiche Entscheidung:** Der Worker spielt das Match aus Ticket und Picks nach und benutzt dieselbe Funktion wie der Server
+  (D-084). Der Bot wählt nach der gewohnten Denkzeit, frühestens aber, wenn das Ergebnis da ist.
+- **Rückfall:** Fehlt der Worker, scheitert er oder antwortet er 8 s lang nicht (geschätzt), rechnet die App für den Rest des
+  Matches wie früher. Das nächste Match versucht es neu.
+- Die Datei (58,5 kB, gepackt 20 kB) wird mit der App gespeichert, Bot-Matches laufen auch offline.
+- **Messung (vorläufig, VM unter Last, 4-fach gebremste CPU):** längster blockierter Abschnitt je Bot-Zug im Mittel 402 → 172 ms
+  („Schwer“) und 559 → 182 bzw. 635 → 227 ms („Meister“).
