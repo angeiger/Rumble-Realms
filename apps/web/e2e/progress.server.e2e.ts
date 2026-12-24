@@ -432,6 +432,7 @@ test('Freunde: Anfrage per Benutzername, Annahme, Liste, Rangliste, Entfernen', 
       [page, idA, idB],
       [pageB, idB, idA],
     ] as const) {
+      await p.getByTestId('friends-part-board').click();
       await p.getByTestId('board-friends').click();
       await expect(p.getByTestId(`board-row-${me}`)).toHaveAttribute('aria-current', 'true');
       await expect(p.getByTestId(`board-row-${other}`)).toBeVisible();
@@ -441,6 +442,7 @@ test('Freunde: Anfrage per Benutzername, Annahme, Liste, Rangliste, Entfernen', 
     }
 
     // A removes B (with confirmation); after a reload B no longer sees A
+    await page.getByTestId('friends-part-friends').click();
     await page.getByTestId(`friend-remove-${idB}`).click();
     await page.getByTestId(`friend-remove-yes-${idB}`).click();
     await expect(page.getByTestId(`friend-row-${idB}`)).toHaveCount(0);
@@ -450,7 +452,10 @@ test('Freunde: Anfrage per Benutzername, Annahme, Liste, Rangliste, Entfernen', 
     await openTab(pageB, 'friends');
     await expect(pageB.getByTestId('friends-empty')).toBeVisible();
     await expect(pageB.getByTestId(`friend-row-${idA}`)).toHaveCount(0);
+    await pageB.getByTestId('friends-part-board').click();
     await pageB.getByTestId('board-friends').click();
+    // My own row is there, so the list has loaded
+    await expect(pageB.getByTestId(`board-row-${idB}`)).toBeVisible();
     await expect(pageB.getByTestId(`board-row-${idA}`)).toHaveCount(0);
     expect(errorsB).toEqual([]);
   } finally {

@@ -77,11 +77,15 @@ test('Draft: ein Tippen spielt, Info spielt nicht, Karten über dem Feld', async
   const picksBefore = await page.evaluate(
     () => document.querySelector('[data-testid="pick-hint"]')?.textContent ?? '',
   );
-  await page.getByTestId('offer-card-2').getByTestId('card-info').click();
-  await expect(page.getByTestId('card-detail')).toBeVisible();
+  const infoCard = page.getByTestId('offer-card-2');
+  const infoKind = await infoCard.getAttribute('data-kind');
+  // War drum and reinforcements have their own, smaller dialog.
+  const dialog = infoKind === 'drum' || infoKind === 'reinforce' ? 'special-info' : 'card-detail';
+  await infoCard.getByTestId('card-info').click();
+  await expect(page.getByTestId(dialog)).toBeVisible();
   await expect(page.getByTestId('level-picker')).toHaveCount(0);
-  await page.getByTestId('card-detail-close').click();
-  await expect(page.getByTestId('card-detail')).toBeHidden();
+  await page.getByTestId(`${dialog}-close`).click();
+  await expect(page.getByTestId(dialog)).toBeHidden();
   // Nothing was played: same status line, no new pick hint (an opening bot pick may still show)
   await expect(page.getByTestId('draft-status')).toHaveText(statusBefore ?? '');
   if (picksBefore === '') await expect(page.getByTestId('pick-hint')).toHaveCount(0);
@@ -408,6 +412,11 @@ test('Deck-Tab: Deck bleibt nach Neuladen, Match nutzt das Deck', async ({ page 
     );
     expect(offers).toHaveLength(3);
     for (const o of offers) {
+      // War drum and reinforcements belong to no card of the deck (and have no level).
+      if (o.kind === 'drum' || o.kind === 'reinforce') {
+        expect(o.card).toBe('');
+        continue;
+      }
       expect(allowed.has(o.card)).toBe(true);
       // Upgrade cards show the upgrade instead of values and level.
       if (o.kind !== 'upgrade') expect(o.text).toContain('Level 1');
