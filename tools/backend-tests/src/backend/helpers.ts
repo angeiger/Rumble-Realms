@@ -156,13 +156,24 @@ export interface Answer<A extends ApiAction> {
   ms: number;
 }
 
+/**
+ * Like `raw`, but asks again after a 503. Our function never answers that: the runtime does, when
+ * it replaces an isolate that has used up its CPU time just as a call arrives. Every booking can
+ * be repeated without harm, as the app does it.
+ */
+async function rawAgain(init: Parameters<typeof raw>[0]): Promise<RawAnswer> {
+  let answer = await raw(init);
+  for (let i = 0; i < 2 && answer.status === 503; i++) answer = await raw(init);
+  return answer;
+}
+
 /** Calls `action` like the app (POST, JSON, the guest's token). */
 export async function call<A extends ApiAction>(
   who: Pick<Guest, 'token'>,
   action: A,
   request: ApiRequestOf<A>,
 ): Promise<Answer<A>> {
-  const r = await raw({ token: who.token, body: JSON.stringify({ action, ...request }) });
+  const r = await rawAgain({ token: who.token, body: JSON.stringify({ action, ...request }) });
   return { status: r.status, body: r.body as ApiResponse<ApiResponseOf<A>>, ms: r.ms };
 }
 
