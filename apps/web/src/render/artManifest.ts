@@ -88,17 +88,21 @@ export interface UnitArt {
   readonly loops: readonly boolean[];
   readonly hit: number;
   readonly stride: number;
-  /** Highest head point while standing, in sheet pixels above the ground (for bars and numbers). */
+  /** Top of the head (with ears or hat) while standing, in sheet pixels above the ground (for bars and numbers). */
   readonly headTop: number;
 }
+
+/** What may count as part of the head above the head point, in sheet pixels. */
+const HEAD_GEAR = 16;
 
 /** Prepares one entry of the manifest. */
 export function unitArt(raw: RawUnit): UnitArt {
   const clips = CLIP_NAMES.map((name) => raw.clips[name]);
-  let headTop = 0;
-  const idle = raw.clips.idle;
-  for (const f of [...(idle?.front ?? []), ...(idle?.back ?? [])])
-    headTop = Math.max(headTop, -f[7]);
+  const idle = [...(raw.clips.idle?.front ?? []), ...(raw.clips.idle?.back ?? [])];
+  const head = Math.max(0, ...idle.map((f) => -f[7]));
+  // Ears and hats belong to the head; plumes, wings and weapons above it do not.
+  const lowest = Math.min(...idle.map((f) => -f[5]));
+  const headTop = Math.max(head, Math.min(lowest, head + HEAD_GEAR));
   return {
     raw,
     counts: clips.map((c) => c?.front.length ?? 0),
