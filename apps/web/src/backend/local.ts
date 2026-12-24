@@ -84,6 +84,7 @@ export function createLocalBackend(storage: StateStorage = safeStorage): Backend
   return {
     mode: 'local',
     social: null,
+    online: null,
     authMethods: { guest: true, google: false, email: false },
 
     async getUser() {

@@ -10,8 +10,8 @@
 #   eval "$(bash supabase/tests/stack.sh env)" export API_URL and the keys for the tests
 #   bash supabase/tests/stack.sh env --plain   the same as KEY=value lines (for $GITHUB_ENV)
 #
-# Only the services the game needs run (database, auth, REST API, gateway, Edge Functions),
-# to save memory. `supabase start` serves the functions in supabase/functions itself (Edge
+# Only the services the game needs run (database, auth, REST API, gateway, Realtime, Edge
+# Functions), to save memory. `supabase start` serves the functions in supabase/functions itself (Edge
 # Runtime container, config from supabase/config.toml), so no `supabase functions serve` is
 # needed; `up` waits until the function `api` answers. The running workers do NOT pick up
 # code changes by themselves: `functions` restarts the Edge Runtime container.
@@ -27,7 +27,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${ROOT}"
 
-EXCLUDE="studio,imgproxy,storage-api,logflare,vector,realtime,postgres-meta,supavisor,mailpit"
+EXCLUDE="studio,imgproxy,storage-api,logflare,vector,postgres-meta,supavisor,mailpit"
 FUNCTION_URL_PATH="/functions/v1/api"
 WAIT_SECONDS=90
 

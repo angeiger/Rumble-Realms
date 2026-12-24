@@ -2,6 +2,8 @@
 import type { AuthMethods } from './WelcomeScreen.tsx';
 import type { Backend, PlayerState } from '../backend/types.ts';
 import type { AppViewProps } from '../App.tsx';
+import { IDLE_ONLINE } from '../game/onlineStore.ts';
+import type { OnlineStore } from '../game/onlineTypes.ts';
 
 export function fakePlayer(over: Partial<PlayerState> = {}): PlayerState {
   return {
@@ -33,6 +35,7 @@ export function fakeBackend(
   return {
     mode: 'supabase',
     social: null,
+    online: null,
     authMethods: { guest: true, google: false, email: false, ...methods },
     getUser: async () => null,
     onAuthChange: () => () => undefined,
@@ -51,6 +54,29 @@ export function fakeBackend(
 
 const noop = (): void => undefined;
 const yes = async (): Promise<boolean> => true;
+
+/** The online store with an available server and actions that do nothing; override what a test needs. */
+export function fakeOnline(over: Partial<OnlineStore> = {}): OnlineStore {
+  const later = async (): Promise<void> => undefined;
+  return {
+    ...IDLE_ONLINE,
+    available: true,
+    search: later,
+    cancelSearch: later,
+    challenge: later,
+    createLink: later,
+    cancelInvite: later,
+    accept: later,
+    decline: later,
+    resume: later,
+    giveUp: later,
+    setJoinCode: noop,
+    clearError: noop,
+    watchLobby: () => noop,
+    reset: noop,
+    ...over,
+  };
+}
 
 /** Props of `AppView` for a ready player in the menu on the battle tab; override what a test needs. */
 export function viewProps(over: Partial<AppViewProps> = {}): AppViewProps {

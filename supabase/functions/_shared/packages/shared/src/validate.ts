@@ -15,6 +15,7 @@ import {
 } from '../../engine/src/index.ts';
 import type { BotLevelId, CardId, UpgradeIndex } from '../../engine/src/index.ts';
 import { MAX_REPORTED_PICKS } from './data/server.ts';
+import { normalizeInviteCode } from './online.ts';
 import { MAX_JOKER_COPIES } from './progression.ts';
 import { API_ACTIONS, type ApiAction, type ApiCall } from './protocol.ts';
 
@@ -42,6 +43,14 @@ function isIntIn(value: unknown, min: number, max: number): value is number {
 /** A UUID in canonical form, returned in lower case (as the database prints it); else null. */
 function uuidOf(value: unknown): string | null {
   return typeof value === 'string' && UUID_PATTERN.test(value) ? value.toLowerCase() : null;
+}
+
+function isVersion(value: unknown): value is number {
+  return isIntIn(value, 1, Number.MAX_SAFE_INTEGER);
+}
+
+function isPickIndex(value: unknown): value is number {
+  return isIntIn(value, 0, MAX_REPORTED_PICKS - 1);
 }
 
 function isAction(value: unknown): value is ApiAction {
@@ -131,6 +140,47 @@ export function parseApiCall(body: unknown): ApiCall | null {
     case 'friend_remove': {
       const playerId = uuidOf(field(body, 'playerId'));
       return playerId === null ? null : { action, playerId };
+    }
+    case 'invite_create': {
+      const engineVersion = field(body, 'engineVersion');
+      const friend = field(body, 'friendId');
+      if (!isVersion(engineVersion)) return null;
+      if (friend === undefined) return { action, engineVersion };
+      const friendId = uuidOf(friend);
+      return friendId === null ? null : { action, engineVersion, friendId };
+    }
+    case 'invite_cancel': {
+      const inviteId = uuidOf(field(body, 'inviteId'));
+      return inviteId === null ? null : { action, inviteId };
+    }
+    case 'invite_accept': {
+      const engineVersion = field(body, 'engineVersion');
+      const code = field(body, 'code');
+      if (!isVersion(engineVersion) || typeof code !== 'string') return null;
+      const normalized = normalizeInviteCode(code);
+      return normalized === null ? null : { action, engineVersion, code: normalized };
+    }
+    case 'queue_poll': {
+      const engineVersion = field(body, 'engineVersion');
+      return isVersion(engineVersion) ? { action, engineVersion } : null;
+    }
+    case 'queue_leave':
+      return { action };
+    case 'match_pick': {
+      const matchId = uuidOf(field(body, 'matchId'));
+      const pickIndex = field(body, 'pickIndex');
+      const slot = field(body, 'slot');
+      if (matchId === null || !isPickIndex(pickIndex)) return null;
+      return isIntIn(slot, 0, OFFER_SIZE - 1) ? { action, matchId, pickIndex, slot } : null;
+    }
+    case 'match_timeout': {
+      const matchId = uuidOf(field(body, 'matchId'));
+      const pickIndex = field(body, 'pickIndex');
+      return matchId === null || !isPickIndex(pickIndex) ? null : { action, matchId, pickIndex };
+    }
+    case 'match_forfeit': {
+      const matchId = uuidOf(field(body, 'matchId'));
+      return matchId === null ? null : { action, matchId };
     }
   }
 }

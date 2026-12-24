@@ -105,3 +105,19 @@ export interface GameSession {
    */
   advance(dtMs: number): FrameInfo;
 }
+
+/**
+ * A match against a human (D-099). The opponent's picks and the server's corrections come in
+ * through `sync`; the session itself knows neither network nor clock.
+ */
+export interface OnlineSession extends GameSession {
+  /**
+   * The picks the server has stored, always all of them. Picks beyond the ones already played
+   * here are queued and played as soon as the display gets there (each opponent pick with a
+   * short pause, so that it can be seen). If the lists differ (the server picked for this
+   * player because the time was up), the match is rebuilt from the server's list.
+   */
+  sync(picks: readonly number[]): void;
+  /** Ends the match at once with this winner (somebody gave up or was away too long). */
+  end(winner: Winner): void;
+}

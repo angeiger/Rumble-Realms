@@ -102,8 +102,8 @@ bash supabase/tests/stack.sh functions  # nach einer Code-Änderung die Edge Fun
 bash supabase/tests/stack.sh down       # stoppen
 ```
 
-`up` startet nur die Teile, die das Spiel braucht (Datenbank, Anmeldung, Datenzugriff, Edge Functions), damit der
-Arbeitsspeicher reicht. Die Edge Function `api` wird dabei automatisch mitgestartet; ein extra
+`up` startet nur die Teile, die das Spiel braucht (Datenbank, Anmeldung, Datenzugriff, Realtime, Edge Functions), damit
+der Arbeitsspeicher reicht (zusammen rund 620 MB). Die Edge Function `api` wird dabei automatisch mitgestartet; ein extra
 `supabase functions serve` ist nicht nötig. Der Stack ist dann unter `http://127.0.0.1:54321` erreichbar, die Function
 unter `http://127.0.0.1:54321/functions/v1/api`. Änderungen am Code der Function liest sie nicht von selbst neu ein:
 danach `stack.sh functions` aufrufen.
@@ -154,6 +154,10 @@ nicht steuern; der Test spielt deshalb bis zu drei Matches, bis eines gewonnen i
 Minuten. Jeder Test legt eigene Konten an, die Datenbank muss dazwischen nicht geleert werden. Ohne geladene
 Adresse und Schlüssel werden die Tests mit einem Hinweis übersprungen.
 
+`apps/web/e2e/online.server.e2e.ts` lässt zwei Browser mit eigenen Konten gegeneinander antreten (seit M5b):
+Herausforderung unter Freunden, Einladungslink mit Neuladen mitten im Match, ein ganzes Ranglisten-Match und ein
+Gegner, der verschwindet. Nur diese Datei: `pnpm test:e2e:server online.server`.
+
 ### Die App selbst gegen den lokalen Server ausprobieren
 
 ```bash
@@ -193,6 +197,8 @@ starten, `pnpm test:backend`, danach `pnpm test:e2e:server` (Browser gegen dense
 liegen Bericht und Screenshots als Artefakt `playwright-results-server` bereit). Er braucht keine Secrets.
 
 ## Was die App und der Server in M4 können
+
+Freunde und Rangliste kamen mit M5a dazu, Kämpfe zwischen zwei Spielern mit M5b (siehe D-093 und D-099).
 
 - **Edge Function `api`** mit acht Aktionen: `set_username`, `set_deck`, `level_up_card`, `unlock_upgrade`,
   `spend_jokers`, `create_match`, `report_match`, `open_pack`. Sie benutzt dieselbe Engine wie die App und spielt

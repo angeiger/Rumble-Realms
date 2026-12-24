@@ -11,7 +11,13 @@
  * in Node and in Deno. Imports across packages are relative on purpose: Deno resolves them
  * without an import map (D-083).
  */
-import type { BotLevelId, CardId, PlayerConfig, UpgradeIndex } from '../../engine/src/index.ts';
+import type {
+  BotLevelId,
+  CardId,
+  PlayerConfig,
+  PlayerIndex,
+  UpgradeIndex,
+} from '../../engine/src/index.ts';
 
 /** Name of the Edge Function behind all actions. */
 export const API_FUNCTION = 'api';
@@ -84,6 +90,24 @@ export const API_ERROR_CODES = [
    * requests both ways), so no new request between them is possible.
    */
   'friend_limit',
+
+  // --- Online matches (D-099) ---
+  /** The player has an open match of another kind; it must be finished or given up first. */
+  'match_pending',
+  /** The other player is in a match right now. */
+  'opponent_busy',
+  /** Unknown, expired, used or withdrawn invitation, or one meant for somebody else. */
+  'invite_not_found',
+  /** One's own invitation. */
+  'invite_self',
+  /** It is not this player's turn, or the pick index is not the next one; read the state again. */
+  'not_your_turn',
+  /** The slot is not on offer. */
+  'bad_slot',
+  /** The turn clock of the player whose pick is due is still running. */
+  'too_early',
+  /** The match is over already. */
+  'match_over',
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -114,6 +138,65 @@ export interface MatchTicket {
   botProfile: string;
   /** Snapshot of the player's deck with the levels and unlocked upgrades of its four cards. */
   player: PlayerConfig;
+}
+
+/** 'friendly' = by invitation, books nothing; 'ranked' = matchmaking, Elo and rewards. */
+export type OnlineMatchKind = 'friendly' | 'ranked';
+
+/**
+ * Everything both apps need to run one match between two humans identically (D-099). The same
+ * for both players except `me`. Players are indexed by engine player: 0 = player A.
+ */
+export interface OnlineTicket {
+  matchId: string;
+  kind: OnlineMatchKind;
+  seed: number;
+  engineVersion: number;
+  /** Snapshots of both decks when the match was created. */
+  players: [PlayerConfig, PlayerConfig];
+  names: [string, string];
+  /** The side of the reader. */
+  me: PlayerIndex;
+}
+
+/**
+ * The running state of an online match. Sent to both players on the private Realtime channel
+ * `match:<id>` (event `state`) after every change, and readable from the view `online_matches`.
+ * It always contains ALL picks, so a lost message is repaired by the next one.
+ */
+export interface OnlineMatchState {
+  picks: number[];
+  result: 'pending' | 'a_won' | 'b_won' | 'draw' | 'abandoned';
+  /** Missed picks in a row per side; MISSED_PICKS_LIMIT ends the match. */
+  missed: [number, number];
+  /**
+   * Milliseconds left for the pick that is due, counted from now, PICK_GRACE_MS included
+   * (negative = overdue). null when the match is over.
+   */
+  deadlineMs: number | null;
+  /** Milliseconds until the current draft opens (the battle before it is shown); <= 0: open. */
+  draftMs: number;
+}
+
+/** What was booked for one side of a finished ranked match. */
+export interface OnlineBooking {
+  eloDelta: number;
+  gold: number;
+  arenaUnlocked: boolean;
+  packId: string | null;
+}
+
+/** An open invitation as its host and the challenged friend see it. */
+export interface InviteInfo {
+  id: string;
+  /** For the link `/join/<code>`; the challenged friend accepts with it as well. */
+  code: string;
+  hostId: string;
+  hostName: string;
+  /** null = invitation link for anybody. */
+  toId: string | null;
+  toName: string | null;
+  expiresMs: number;
 }
 
 /** Content of an opened pack (SPEC 7.4); stored in `packs.contents`. */
@@ -188,6 +271,10 @@ export interface ApiActions {
    * `MatchState.picks`). The server replays the match, checks the bot's picks and books Elo
    * and reward. Reporting a match again returns the booked result (`repeated: true`). A
    * report that can never become valid is answered with `match_rejected` and counts as a loss.
+   *
+   * For an online match the server knows the result already: the report only asks for the
+   * booking from the caller's side (`repeated: true`, picks ignored; `match_rejected` with
+   * 'incomplete' while it is still running).
    */
   report_match: {
     request: { matchId: string; picks: number[] };
@@ -237,6 +324,70 @@ export interface ApiActions {
     request: { playerId: string };
     response: { playerId: string };
   };
+
+  // --- Online matches (SPEC 8.2, 14.3, D-099). Errors all of them can give: engine_mismatch
+  // (where a version is sent), username_missing, match_not_found (not a player of this match).
+  /**
+   * Opens an invitation: a challenge to a friend (`friendId`) or a link for anybody. Replaces
+   * the caller's older one. Errors: match_pending, player_not_found (not a friend).
+   */
+  invite_create: {
+    request: { engineVersion: number; friendId?: string };
+    response: { invite: InviteInfo };
+  };
+  /** The host withdraws the invitation, or the challenged friend declines. Errors: invite_not_found. */
+  invite_cancel: {
+    request: { inviteId: string };
+    response: { inviteId: string };
+  };
+  /**
+   * Accepts an invitation by its code and creates the friendly match.
+   * Errors: invite_not_found, invite_self, match_pending, opponent_busy.
+   */
+  invite_accept: {
+    request: { engineVersion: number; code: string };
+    response: { matchId: string };
+  };
+  /**
+   * Searches a ranked opponent; the client repeats it every QUEUE_POLL_MS. After
+   * QUEUE_BOT_AFTER_MS without a human the player gets a bot match (`bot`).
+   * Errors: match_pending (open bot match).
+   */
+  queue_poll: {
+    request: { engineVersion: number };
+    response:
+      | { state: 'waiting'; waitedMs: number }
+      | { state: 'matched'; matchId: string }
+      | { state: 'bot'; ticket: MatchTicket };
+  };
+  /** Stops searching. `matchId`: an opponent was found in the meantime, the match is on. */
+  queue_leave: {
+    request: Record<never, never>;
+    response: { matchId: string | null };
+  };
+  /**
+   * Plays the pick number `pickIndex` (0-based over the whole match). Sending the same pick
+   * again is answered like the first time. Errors: not_your_turn, bad_slot, match_over.
+   */
+  match_pick: {
+    request: { matchId: string; pickIndex: number; slot: number };
+    response: { state: OnlineMatchState };
+  };
+  /**
+   * Claims that the time for pick `pickIndex` is up. The server checks its own clock and plays
+   * a random slot for the player whose pick is due, or ends the match (MISSED_PICKS_LIMIT,
+   * STALE_MATCH_MS). If that pick has been made meanwhile, it just answers the current state.
+   * Errors: too_early.
+   */
+  match_timeout: {
+    request: { matchId: string; pickIndex: number };
+    response: { state: OnlineMatchState };
+  };
+  /** Gives up. On a match that is over it just answers the state. */
+  match_forfeit: {
+    request: { matchId: string };
+    response: { state: OnlineMatchState };
+  };
 }
 
 export type ApiAction = keyof ApiActions;
@@ -258,6 +409,14 @@ export const API_ACTIONS: readonly ApiAction[] = [
   'friend_request',
   'friend_respond',
   'friend_remove',
+  'invite_create',
+  'invite_cancel',
+  'invite_accept',
+  'queue_poll',
+  'queue_leave',
+  'match_pick',
+  'match_timeout',
+  'match_forfeit',
 ];
 
 // ---------------------------------------------------------------------------
@@ -323,3 +482,43 @@ export interface PendingMatchRow {
   bot_profile: string;
   setup: PlayerConfig;
 }
+
+/** A row of the view `online_matches` (own matches only); see OnlineTicket, OnlineMatchState. */
+export interface OnlineMatchViewRow {
+  id: string;
+  kind: OnlineMatchKind;
+  seed: number;
+  engine_version: number;
+  player_a: string;
+  player_b: string;
+  name_a: string;
+  name_b: string;
+  setup_a: PlayerConfig;
+  setup_b: PlayerConfig;
+  picks: number[];
+  result: OnlineMatchState['result'];
+  missed_a: number;
+  missed_b: number;
+  deadline_ms: number | null;
+  draft_ms: number;
+}
+
+/** A row of the view `open_invites`: open invitations of the reader and challenges to them. */
+export interface OpenInviteRow {
+  id: string;
+  code: string;
+  host_id: string;
+  host_name: string;
+  to_id: string | null;
+  to_name: string | null;
+  expires_ms: number;
+}
+
+/**
+ * Private Realtime channels, broadcast by the database only. Clients may listen to their own.
+ * `match:<matchId>`: event `state` with an OnlineMatchState. `user:<accountId>`: event `invite`
+ * (a challenge was sent or withdrawn; read `open_invites` again) and event `match` with
+ * `{ matchId }` (the invitation was accepted).
+ */
+export const matchChannel = (matchId: string): string => `match:${matchId}`;
+export const userChannel = (accountId: string): string => `user:${accountId}`;

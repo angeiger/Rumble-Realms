@@ -7,6 +7,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import type { OnlineMatchKind } from '@rumble-realms/shared';
+import type { TurnClock } from '../game/onlineTypes.ts';
 import { t } from '../i18n/index.ts';
 import type { MatchReport } from '../game/store.ts';
 import type { BattleSpeed, SessionSnapshot } from '../game/types.ts';
@@ -19,6 +21,7 @@ import { DraftBar } from './DraftBar.tsx';
 import { Hearts } from './Hearts.tsx';
 import { CloseIcon } from './icons.tsx';
 import { ResultView } from './ResultView.tsx';
+import { TurnClockPill } from './TurnClock.tsx';
 import { upgradeName } from './upgradeText.ts';
 
 export interface BattleActions {
@@ -29,6 +32,21 @@ export interface BattleActions {
   retryReport?: () => void;
   /** Opens the reward pack of the match just won. */
   openPack?: (packId: string) => void;
+  /** Online match: gives up the match (the leave dialog then offers it). */
+  giveUp?: () => void;
+}
+
+/** What an online match adds to the battle screen (D-099). Absent in a bot match. */
+export interface OnlineBattleProps {
+  kind: OnlineMatchKind;
+  /** null while a battle is shown and when the match is over. */
+  clock: TurnClock | null;
+  /** Realtime is connected and the last call reached the server. */
+  connected: boolean;
+  /** Missed picks in a row; 1 means: one more ends the match. */
+  missed: { mine: number; theirs: number };
+  /** Only for tests: freezes the clock's "now". */
+  now?: number;
 }
 
 export interface BattleViewProps {
@@ -38,6 +56,47 @@ export interface BattleViewProps {
   actions: BattleActions;
   /** The field (the canvas); fills the whole screen, header and cards lie over it (D-043). */
   field: ReactNode;
+  /** Set during an online match: clock, notices, names without bot badge, other leave dialog. */
+  online?: OnlineBattleProps;
+  /** Only for tests: the leave dialog is open. */
+  initialLeaving?: boolean;
+}
+
+/** Notes under the header: missed turns and a lost connection. They push the field down instead of covering it. */
+export function OnlineNotices({
+  online,
+}: {
+  online: Pick<OnlineBattleProps, 'connected' | 'missed'>;
+}): ReactElement | null {
+  const { connected, missed } = online;
+  if (connected && missed.mine === 0 && missed.theirs === 0) return null;
+  return (
+    <div className="battle__notices" data-testid="online-notices">
+      {!connected && (
+        <span
+          className="online-notice online-notice--offline"
+          data-testid="notice-offline"
+          role="status"
+        >
+          {t('online.offline')}
+        </span>
+      )}
+      {missed.mine > 0 && (
+        <span
+          className="online-notice online-notice--warn"
+          data-testid="notice-missed-mine"
+          role="alert"
+        >
+          {t('online.missed.mine')}
+        </span>
+      )}
+      {missed.theirs > 0 && (
+        <span className="online-notice" data-testid="notice-missed-theirs" role="status">
+          {t('online.missed.theirs')}
+        </span>
+      )}
+    </div>
+  );
 }
 
 /** "X plays Y (n)" note for the most recent pick, plus a note about forfeited units. */
@@ -136,9 +195,16 @@ function useEdgeInsets(): {
 }
 
 /** Whole battle screen for one snapshot. Pure: all state of the game comes in via props. */
-export function BattleView({ snapshot, report, actions, field }: BattleViewProps): ReactElement {
+export function BattleView({
+  snapshot,
+  report,
+  actions,
+  field,
+  online,
+  initialLeaving = false,
+}: BattleViewProps): ReactElement {
   const [detail, setDetail] = useState<{ card: CardId; upgrade?: number | undefined } | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  const [leaving, setLeaving] = useState(initialLeaving);
   const { insets, headerRef, probeRef } = useEdgeInsets();
   const { me, phase } = snapshot;
   const opp = me === 0 ? 1 : 0;
@@ -147,12 +213,13 @@ export function BattleView({ snapshot, report, actions, field }: BattleViewProps
   const showLoss = (phase === 'roundEnd' || phase === 'finished') && snapshot.roundResult !== null;
   const winner = snapshot.roundResult?.result.winner;
   const lostLife = (p: 0 | 1): boolean => showLoss && winner !== p;
+  const myName = online !== undefined ? snapshot.players[me].name : t('battle.you');
   const level = (card: CardId): number => snapshot.players[me].levels[card] ?? 1;
   const livesPill = (
     <div className="lives-pill">
       <ActiveUpgrades
         masks={snapshot.activeUpgrades[me]}
-        name={t('battle.you')}
+        name={myName}
         team="own"
         testId="upgrades-me"
       />
@@ -161,9 +228,9 @@ export function BattleView({ snapshot, report, actions, field }: BattleViewProps
         breaking={lostLife(me)}
         size={16}
         testId="lives-me"
-        label={t('battle.livesOf', { name: t('battle.you'), lives: snapshot.lives[me] })}
+        label={t('battle.livesOf', { name: myName, lives: snapshot.lives[me] })}
       />
-      <span className="battle__name battle__name--me">{t('battle.you')}</span>
+      <span className="battle__name battle__name--me">{myName}</span>
     </div>
   );
 
@@ -195,7 +262,7 @@ export function BattleView({ snapshot, report, actions, field }: BattleViewProps
               testId="lives-opponent"
               label={t('battle.livesOf', { name: oppName, lives: snapshot.lives[opp] })}
             />
-            <span className="bot-badge">{t('battle.bot')}</span>
+            {snapshot.players[opp].isBot && <span className="bot-badge">{t('battle.bot')}</span>}
             <ActiveUpgrades
               masks={snapshot.activeUpgrades[opp]}
               name={oppName}
@@ -226,6 +293,7 @@ export function BattleView({ snapshot, report, actions, field }: BattleViewProps
         >
           <CloseIcon />
         </button>
+        {online !== undefined && phase !== 'finished' && <OnlineNotices online={online} />}
       </header>
 
       <div className="battle__bottom" data-draft={inDraft}>
@@ -235,6 +303,15 @@ export function BattleView({ snapshot, report, actions, field }: BattleViewProps
             onPlay={actions.play}
             onInfo={(card, upgrade) => setDetail({ card, upgrade })}
             trailing={livesPill}
+            clock={
+              online?.clock != null ? (
+                <TurnClockPill
+                  clock={online.clock}
+                  opponentName={oppName}
+                  {...(online.now !== undefined ? { now: online.now } : {})}
+                />
+              ) : null
+            }
           />
         ) : (
           <div className="draft__status draft__status--end">{livesPill}</div>
@@ -256,20 +333,23 @@ export function BattleView({ snapshot, report, actions, field }: BattleViewProps
             className="dialog dialog--small"
             role="alertdialog"
             aria-modal="true"
-            aria-label={t('battle.leaveTitle')}
+            aria-label={t(online ? 'online.leave.title' : 'battle.leaveTitle')}
             data-testid="leave-dialog"
+            data-online={online !== undefined}
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="dialog__title">{t('battle.leaveTitle')}</h2>
-            <p className="dialog__text">{t('battle.leaveText')}</p>
-            <div className="dialog__buttons">
+            <h2 className="dialog__title">
+              {t(online ? 'online.leave.title' : 'battle.leaveTitle')}
+            </h2>
+            <p className="dialog__text">{t(online ? 'online.leave.text' : 'battle.leaveText')}</p>
+            <div className={`dialog__buttons${online ? ' dialog__buttons--stack' : ''}`}>
               <button
                 type="button"
                 className="btn btn--blue"
                 data-testid="leave-cancel"
                 onClick={() => setLeaving(false)}
               >
-                {t('battle.leaveCancel')}
+                {t(online ? 'online.leave.stay' : 'battle.leaveCancel')}
               </button>
               <button
                 type="button"
@@ -277,8 +357,21 @@ export function BattleView({ snapshot, report, actions, field }: BattleViewProps
                 data-testid="leave-confirm"
                 onClick={actions.leave}
               >
-                {t('battle.leaveConfirm')}
+                {t(online ? 'online.leave.menu' : 'battle.leaveConfirm')}
               </button>
+              {online !== undefined && actions.giveUp !== undefined && (
+                <button
+                  type="button"
+                  className="btn btn--quiet"
+                  data-testid="leave-giveup"
+                  onClick={() => {
+                    setLeaving(false);
+                    actions.giveUp?.();
+                  }}
+                >
+                  {t('online.leave.giveUp')}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -288,6 +381,7 @@ export function BattleView({ snapshot, report, actions, field }: BattleViewProps
         <ResultView
           snapshot={snapshot}
           {...(report !== undefined ? { report } : {})}
+          {...(online !== undefined ? { online: { kind: online.kind } } : {})}
           onPlayAgain={actions.playAgain}
           onToTitle={actions.leave}
           {...(actions.retryReport !== undefined ? { onRetry: actions.retryReport } : {})}

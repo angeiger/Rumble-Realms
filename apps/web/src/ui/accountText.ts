@@ -14,6 +14,16 @@ const ERROR_KEYS: Partial<Record<UiErrorCode, MessageKey>> = {
   request_pending: 'error.request_pending',
   friend_limit: 'error.friend_limit',
   username_missing: 'error.username_missing',
+  match_pending: 'error.match_pending',
+  opponent_busy: 'error.opponent_busy',
+  invite_not_found: 'error.invite_not_found',
+  invite_self: 'error.invite_self',
+  not_your_turn: 'error.not_your_turn',
+  bad_slot: 'error.bad_slot',
+  too_early: 'error.too_early',
+  match_over: 'error.match_over',
+  match_not_found: 'error.match_not_found',
+  engine_mismatch: 'error.engine_mismatch',
   unavailable: 'error.unavailable',
 };
 

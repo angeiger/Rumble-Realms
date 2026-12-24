@@ -54,6 +54,11 @@ export const STORE_ERROR_CODES = [
   'already_friends',
   'request_pending',
   'friend_limit',
+  /** Online matches (onlineStore.ts, same meaning as in the API). */
+  'engine_mismatch',
+  'opponent_busy',
+  'invite_not_found',
+  'invite_self',
 ] as const;
 
 export type StoreErrorCode = (typeof STORE_ERROR_CODES)[number];
@@ -104,9 +109,12 @@ export interface Store {
   // --- Reads (never fail for a missing row: they return null or an empty list) ---
   getProfile(user: string): Promise<ProfileRow | null>;
   getCards(user: string): Promise<PlayerCardRow[]>;
-  /** The player's unfinished match, if any. */
+  /** The player's unfinished bot match, if any (never a match between humans). */
   getPendingMatch(user: string): Promise<MatchRow | null>;
-  /** A match of this player (as player A), whatever its state. */
+  /**
+   * A bot match of this player, whatever its state. null for a match between humans, also if
+   * the player is player A in it (that is `getOnlineMatch`).
+   */
   getMatch(user: string, matchId: string): Promise<MatchRow | null>;
   /** A pack of this player. */
   getPack(user: string, packId: string): Promise<PackRow | null>;
@@ -166,9 +174,10 @@ export interface Store {
   ): Promise<StoreResult<{ copies: number; jokers: number; cardUnlocked: boolean }>>;
 
   /**
-   * Creates a pending bot match; the store takes the snapshot (`setup`) of the player's deck
-   * itself. Errors: username_missing, match_pending, not_found, deck_invalid (the stored deck
-   * is broken), bad_request.
+   * Creates a pending bot match (`match_pending`: the player has an open match of any kind);
+   * the player leaves the queue and loses an open invitation (onlineStore.ts). The store takes
+   * the snapshot (`setup`) of the player's deck itself. Errors: username_missing,
+   * match_pending, not_found, deck_invalid (the stored deck is broken), bad_request.
    */
   createMatch(
     user: string,

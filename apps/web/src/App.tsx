@@ -4,6 +4,7 @@ import type { PlayerState } from './backend/types.ts';
 import { type AccountStatus, useAccountStore } from './game/accountStore.ts';
 import { useBotStore } from './game/botStore.ts';
 import { useFriendsStore } from './game/friendsStore.ts';
+import { useOnlineStore } from './game/onlineStore.ts';
 import { usePackUi } from './game/packUi.ts';
 import { type Screen, type Tab, useGameStore } from './game/store.ts';
 import { useLocale } from './i18n/useLocale.ts';
@@ -15,6 +16,7 @@ import { welcomeToOpen } from './ui/packLogic.ts';
 import { BattleScreen } from './ui/BattleScreen.tsx';
 import { DeckScreen } from './ui/DeckScreen.tsx';
 import { FriendsScreen } from './ui/FriendsScreen.tsx';
+import { OnlineBars, OnlineOverlays, type OnlineUi } from './ui/OnlineDialogs.tsx';
 import { ProfileScreen, type ProfileScreenProps } from './ui/ProfileScreen.tsx';
 import { StatBar } from './ui/StatBar.tsx';
 import { TabBar } from './ui/TabBar.tsx';
@@ -35,6 +37,11 @@ export interface AppViewProps {
   username: Pick<UsernameFormProps, 'checkFree' | 'onSubmit'>;
   title: Omit<TitleScreenProps, 'player'>;
   profile: Omit<ProfileScreenProps, 'player'>;
+  /**
+   * Online matches (M5b): search, invitations, challenges. Absent or `available: false` in local
+   * mode; the menu then looks as it did before.
+   */
+  online?: OnlineUi;
   /** Reward packs: the dialog and the button that opens it. */
   pack: {
     open: boolean;
@@ -53,7 +60,8 @@ function Menu({
   title,
   profile,
   onShowPacks,
-}: Pick<AppViewProps, 'tab' | 'onTab' | 'title' | 'profile'> & {
+  online,
+}: Pick<AppViewProps, 'tab' | 'onTab' | 'title' | 'profile' | 'online'> & {
   onShowPacks: () => void;
   player: PlayerState;
 }): ReactElement {
@@ -65,6 +73,7 @@ function Menu({
         gold={player.gold}
         jokers={player.jokers}
       />
+      {online !== undefined && <OnlineBars online={online} />}
       <TabPager
         tab={tab}
         onTab={onTab}
@@ -74,10 +83,17 @@ function Menu({
             <TitleScreen
               {...title}
               player={player}
+              {...(online !== undefined ? { online } : {})}
               extra={<PackButton count={player.packs.length} onClick={onShowPacks} />}
             />
           ),
-          friends: <FriendsScreen player={player} active={tab === 'friends'} />,
+          friends: (
+            <FriendsScreen
+              player={player}
+              active={tab === 'friends'}
+              {...(online !== undefined ? { online } : {})}
+            />
+          ),
           profile: <ProfileScreen {...profile} player={player} />,
         }}
       />
@@ -97,6 +113,7 @@ export function AppView({
   username,
   title,
   profile,
+  online,
   pack,
 }: AppViewProps): ReactElement {
   let content: ReactElement;
@@ -114,6 +131,7 @@ export function AppView({
         title={title}
         profile={profile}
         onShowPacks={pack.onShow}
+        {...(online !== undefined ? { online } : {})}
       />
     );
   }
@@ -130,6 +148,9 @@ export function AppView({
             onOpen={pack.onOpen}
             onClose={pack.onClose}
           />
+        )}
+        {status === 'ready' && player !== null && screen === 'menu' && online !== undefined && (
+          <OnlineOverlays online={online} packOpen={pack.open} />
         )}
       </div>
       <div className="rotate-hint" role="alert">
@@ -159,6 +180,7 @@ export function App(): ReactElement {
   const botLevel = useBotStore((s) => s.level);
   const setBotLevel = useBotStore((s) => s.setLevel);
   const packUi = usePackUi();
+  const online = useOnlineStore();
   const welcomeShown = useRef(false);
   const packs = account.player?.packs ?? null;
   // The guaranteed first pack opens by itself once the player is in the menu (SPEC 9.5).
@@ -169,6 +191,12 @@ export function App(): ReactElement {
     welcomeShown.current = true;
     usePackUi.getState().show(welcome.id);
   }, [account.status, screen, packs]);
+  // Open match and challenges are read and followed while the signed-in player is in the menu.
+  const lobbyOpen = account.status === 'ready' && screen === 'menu';
+  useEffect(() => {
+    if (!lobbyOpen) return;
+    return useOnlineStore.getState().watchLobby();
+  }, [lobbyOpen]);
   const backend = getBackend();
   const setName = async (name: string) => uiErrorOf(await account.setUsername(name));
   return (
@@ -197,6 +225,7 @@ export function App(): ReactElement {
         onResume: () => void startMatch('resume'),
         onForfeit: () => void startMatch('forfeit'),
       }}
+      online={online}
       pack={{
         open: packUi.open,
         preferId: packUi.preferId,
@@ -220,6 +249,7 @@ export function App(): ReactElement {
         onSignOut: () => {
           setTab('battle');
           useFriendsStore.getState().reset();
+          useOnlineStore.getState().reset();
           void account.signOut();
         },
       }}

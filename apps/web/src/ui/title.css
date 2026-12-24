@@ -10,6 +10,9 @@
     radial-gradient(circle at 50% 35%, var(--team-blue) 0%, transparent 65%),
     linear-gradient(180deg, var(--team-blue-dark) 0%, #122a6b 100%);
   text-align: center;
+  /* With the online sections the tab can be taller than a small phone. */
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 /* Placeholder backdrops of the arenas (SPEC 7.5); real scenery follows in M6. */
@@ -59,7 +62,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 16px;
 }
 
@@ -359,4 +362,151 @@
 
 .username-form .form-buttons {
   margin-top: 8px;
+}
+
+/* Online matches (M5b): practice section, locked search, windows and bars over the menu. */
+.practice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 380px;
+  padding: 10px 12px 12px;
+  border: 3px solid var(--outline);
+  border-radius: 18px;
+  background: rgb(9 13 36 / 0.45);
+}
+
+.practice__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.15rem;
+  text-shadow: 0 2px 0 var(--outline);
+}
+
+.online-lock {
+  max-width: 320px;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.online-dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.online-dialog .spinner {
+  margin: 0 0 8px;
+  border-color: var(--outline);
+  border-right-color: transparent;
+}
+
+.online-dialog__time {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+
+.online-dialog .dialog__buttons {
+  width: 100%;
+}
+
+.online-dialog__buttons {
+  flex-wrap: wrap;
+}
+
+.online-dialog__link {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  align-items: baseline;
+  width: 100%;
+  margin: 0 0 10px;
+  font-weight: 800;
+}
+
+.online-dialog__link dt {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+.online-dialog__link dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.host-link {
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+  user-select: all;
+}
+
+.host-code {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  letter-spacing: 0.18em;
+  user-select: all;
+}
+
+.dialog__buttons--stack {
+  flex-direction: column;
+}
+
+.dialog__buttons--stack .btn {
+  flex: none;
+}
+
+/* In flow between stat bar and tabs: covers nothing. */
+.online-bars {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left));
+  background: #0f1f55;
+  border-bottom: 3px solid var(--outline);
+}
+
+.online-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 3px solid var(--outline);
+  border-radius: 14px;
+  background: var(--gold);
+  color: var(--outline);
+}
+
+.online-bar--error {
+  background: var(--cream);
+}
+
+.online-bar__text {
+  flex: 1 1 140px;
+  min-width: 0;
+  margin: 0;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.online-bar__title {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 400;
+}
+
+.online-bar__more {
+  font-size: 0.85rem;
+}
+
+.online-bar__actions {
+  display: flex;
+  gap: 8px;
 }

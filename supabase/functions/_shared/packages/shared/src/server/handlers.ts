@@ -1,9 +1,9 @@
 /**
  * The server logic of the `api` Edge Function (protocol.ts, SPEC 14.2, D-085): one function
- * per action. The handlers check the request against the game rules (progression.ts,
- * username.ts, match.ts), compute what is booked (costs, Elo, rewards, pack content) and let
- * the store book it atomically (store.ts). The same code runs on the server (SupabaseStore)
- * and in the client's local mode (MemoryStore).
+ * per action, those of matches between humans in online.ts. The handlers check the request
+ * against the game rules (progression.ts, username.ts, match.ts), compute what is booked
+ * (costs, Elo, rewards, pack content) and let the store book it atomically (store.ts). The
+ * same code runs on the server (SupabaseStore) and in the client's local mode (MemoryStore).
  *
  * Errors the store reports are mapped to API codes: expected ones with the same name 1:1,
  * `not_found` (no profile) to `unauthorized`, anything else to `internal` with a detail.
@@ -14,7 +14,7 @@
 import { BOT_LEVELS, ENGINE_VERSION, FREE_RENAMES, LOSS_GOLD } from '../../../engine/src/index.ts';
 import type { BotLevelId, CardId } from '../../../engine/src/index.ts';
 import { MAX_FRIENDSHIPS } from '../data/server.ts';
-import { pickBotProfile, serverCheckPolicy, verifyBotMatch } from '../match.ts';
+import { serverCheckPolicy, verifyBotMatch } from '../match.ts';
 import {
   arenaForElo,
   checkDeck,
@@ -32,45 +32,46 @@ import type { OwnedCard } from '../progression.ts';
 import type {
   ApiAction,
   ApiCall,
-  ApiError,
-  ApiErrorCode,
-  ApiRequestOf,
   ApiResponse,
-  ApiResponseOf,
   MatchOutcome,
-  MatchTicket,
   PlayerCardRow,
   ProfileRow,
 } from '../protocol.ts';
 import { checkUsername } from '../username.ts';
 import { parseApiCall } from '../validate.ts';
-import type { FinishMatchInput, MatchRow, ServerEnv, Store, StoreErrorCode } from './store.ts';
+import {
+  checkVersion,
+  err,
+  noProfile,
+  ok,
+  SCORE,
+  startBotMatch,
+  storeFailure,
+  ticketOfMatch,
+} from './common.ts';
+import type { ActionHandler, ApiFailure, ApiResultOf, ServerStore } from './common.ts';
+import {
+  handleInviteAccept,
+  handleInviteCancel,
+  handleInviteCreate,
+  handleMatchForfeit,
+  handleMatchPick,
+  handleMatchTimeout,
+  handleQueueLeave,
+  handleQueuePoll,
+  onlineOutcomeOf,
+  openOnlineMatch,
+} from './online.ts';
+import { sideOf } from './onlineStore.ts';
+import type { OnlineMatchRow } from './onlineStore.ts';
+import type { FinishMatchInput, MatchRow, ServerEnv, Store } from './store.ts';
 
-/** The answer of one action. */
-export type ApiResultOf<A extends ApiAction> = ApiResponse<ApiResponseOf<A>>;
-
-/** Signature of the handler of action `A`. `user` is the already authenticated account id. */
-export type ActionHandler<A extends ApiAction> = (
-  store: Store,
-  env: ServerEnv,
-  user: string,
-  request: ApiRequestOf<A>,
-) => Promise<ApiResultOf<A>>;
-
-/**
- * Match seeds have 53 bits (MatchTicket.seed): 21 high bits times 2^32 plus 32 low bits, so
- * two draws of `randInt` cover 0 .. 2^53 - 1 uniformly.
- */
-const SEED_HIGH = 2 ** 21;
-const SEED_LOW = 2 ** 32;
+export { ticketOfMatch } from './common.ts';
+export type { ActionHandler, ApiResultOf, ServerStore } from './common.ts';
 
 /** How often level_up_card reads and checks again after the store reported `stale`. */
 const STALE_RETRIES = 1;
 
-/** Store codes that exist in the API with the same meaning. */
-type SharedCode = Extract<StoreErrorCode, ApiErrorCode>;
-
-const SCORE: Readonly<Record<MatchOutcome, 0 | 0.5 | 1>> = { win: 1, draw: 0.5, loss: 0 };
 const RESULT_OF: Readonly<Record<MatchOutcome, 'a_won' | 'b_won' | 'draw'>> = {
   win: 'a_won',
   loss: 'b_won',
@@ -96,53 +97,11 @@ function abandoned(picks: readonly number[]): FinishMatchInput {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function ok<T>(data: T): ApiResponse<T> {
-  return { ok: true, data };
-}
-
-type ApiFailure = { ok: false; error: ApiError };
-
-function err(code: ApiErrorCode, detail?: string): ApiFailure {
-  return detail === undefined
-    ? { ok: false, error: { code } }
-    : { ok: false, error: { code, detail } };
-}
-
-function noProfile(): ApiFailure {
-  return err('unauthorized', 'no profile');
-}
-
-/** Maps an error of the store (see file comment). */
-function storeFailure(
-  action: ApiAction,
-  code: StoreErrorCode,
-  expected: readonly SharedCode[],
-): ApiFailure {
-  if (code === 'not_found') return noProfile();
-  const hit = expected.find((c) => c === code);
-  if (hit !== undefined) return err(hit);
-  return err('internal', `${action}: unexpected store error ${code}`);
-}
-
 function ownedCard(rows: readonly PlayerCardRow[], card: CardId): OwnedCard | undefined {
   const row = rows.find((r) => r.card_id === card);
   return row === undefined
     ? undefined
     : { level: row.level, copies: row.copies, unlockedUpgrades: row.unlocked_upgrades };
-}
-
-/** The ticket of a stored match (also of a `PendingMatchRow` the client read itself). */
-export function ticketOfMatch(
-  row: Pick<MatchRow, 'id' | 'seed' | 'engine_version' | 'bot_level' | 'bot_profile' | 'setup'>,
-): MatchTicket {
-  return {
-    matchId: row.id,
-    seed: row.seed,
-    engineVersion: row.engine_version,
-    botLevel: row.bot_level,
-    botProfile: row.bot_profile,
-    player: row.setup,
-  };
 }
 
 /**
@@ -286,12 +245,14 @@ export const handleSpendJokers: ActionHandler<'spend_jokers'> = async (store, _e
 // ---------------------------------------------------------------------------
 
 export const handleCreateMatch: ActionHandler<'create_match'> = async (store, env, user, req) => {
-  if (req.engineVersion !== ENGINE_VERSION) {
-    return err('engine_mismatch', `client ${req.engineVersion}, server ${ENGINE_VERSION}`);
-  }
+  const mismatch = checkVersion(req.engineVersion);
+  if (mismatch !== null) return mismatch;
   const profile = await store.getProfile(user);
   if (profile === null) return noProfile();
   if (profile.username === null) return err('username_missing');
+
+  // A match between humans must be finished or given up first.
+  if ((await openOnlineMatch(store, user)) !== null) return err('match_pending');
 
   const pending = await store.getPendingMatch(user);
   if (pending !== null) {
@@ -309,17 +270,7 @@ export const handleCreateMatch: ActionHandler<'create_match'> = async (store, en
     if (failed !== null) return failed;
   }
 
-  const bot = pickBotProfile(req.botLevel, env.randInt);
-  const seed = env.randInt(SEED_HIGH) * SEED_LOW + env.randInt(SEED_LOW);
-  const r = await store.createMatch(user, req.botLevel, bot.id, seed, ENGINE_VERSION);
-  if (r.ok) return ok({ ticket: ticketOfMatch(r.value), resumed: false });
-  if (r.code === 'match_pending') {
-    // A second request created a match in between: that one is the player's match now.
-    const current = await store.getPendingMatch(user);
-    if (current !== null) return ok({ ticket: ticketOfMatch(current), resumed: true });
-    return err('internal', 'create_match: match_pending, but no pending match');
-  }
-  return storeFailure('create_match', r.code, ['username_missing', 'deck_invalid']);
+  return startBotMatch(store, env, 'create_match', user, req.botLevel);
 };
 
 /**
@@ -368,13 +319,42 @@ async function bookedResult(
   });
 }
 
+/**
+ * The booking of a match between humans from the caller's side (protocol.ts). The server ended
+ * and booked it already; a friendly match has no booking.
+ */
+function onlineBookedResult(
+  row: OnlineMatchRow,
+  user: string,
+  profile: ProfileRow,
+): ApiResultOf<'report_match'> {
+  const side = sideOf(row, user);
+  if (side === null) return err('match_not_found');
+  if (row.result === 'pending') return err('match_rejected', 'incomplete');
+  if (row.result === 'abandoned') return err('match_rejected', 'abandoned');
+  const booking = row.bookings?.[side];
+  return ok({
+    outcome: onlineOutcomeOf(row.result, side),
+    eloDelta: booking?.eloDelta ?? 0,
+    elo: profile.elo,
+    highestArena: profile.highest_arena,
+    arenaUnlocked: booking?.arenaUnlocked ?? false,
+    gold: booking?.gold ?? 0,
+    packId: booking?.packId ?? null,
+    repeated: true,
+  });
+}
+
 export const handleReportMatch: ActionHandler<'report_match'> = async (store, env, user, req) => {
   const [profile, match] = await Promise.all([
     store.getProfile(user),
     store.getMatch(user, req.matchId),
   ]);
   if (profile === null) return noProfile();
-  if (match === null) return err('match_not_found');
+  if (match === null) {
+    const online = await store.getOnlineMatch(user, req.matchId);
+    return online === null ? err('match_not_found') : onlineBookedResult(online, user, profile);
+  }
   if (match.result !== 'pending') return bookedResult(store, user, match, profile);
 
   if (match.engine_version !== ENGINE_VERSION) {
@@ -522,7 +502,7 @@ export const handleFriendRemove: ActionHandler<'friend_remove'> = async (
 
 /** Runs one checked call (see `parseApiCall`) for the authenticated account `user`. */
 export function handleApiCall(
-  store: Store,
+  store: ServerStore,
   env: ServerEnv,
   user: string,
   call: ApiCall,
@@ -550,12 +530,28 @@ export function handleApiCall(
       return handleFriendRespond(store, env, user, call);
     case 'friend_remove':
       return handleFriendRemove(store, env, user, call);
+    case 'invite_create':
+      return handleInviteCreate(store, env, user, call);
+    case 'invite_cancel':
+      return handleInviteCancel(store, env, user, call);
+    case 'invite_accept':
+      return handleInviteAccept(store, env, user, call);
+    case 'queue_poll':
+      return handleQueuePoll(store, env, user, call);
+    case 'queue_leave':
+      return handleQueueLeave(store, env, user, call);
+    case 'match_pick':
+      return handleMatchPick(store, env, user, call);
+    case 'match_timeout':
+      return handleMatchTimeout(store, env, user, call);
+    case 'match_forfeit':
+      return handleMatchForfeit(store, env, user, call);
   }
 }
 
 /** Checks a raw JSON body and runs it; a body that is not a valid call gives `bad_request`. */
 export async function handleApiBody(
-  store: Store,
+  store: ServerStore,
   env: ServerEnv,
   user: string,
   body: unknown,

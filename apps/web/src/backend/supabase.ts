@@ -10,12 +10,16 @@ import {
   type ApiResponseOf,
   type DeckRow,
   type FriendshipRow,
+  type OnlineMatchViewRow,
+  type OpenInviteRow,
   type OwnedCard,
   type PackRow,
   type PendingMatchRow,
   type PlayerCardRow,
   type ProfileRow,
   type PublicProfileRow,
+  matchChannel,
+  userChannel,
 } from '@rumble-realms/shared';
 import {
   createClient,
@@ -24,10 +28,14 @@ import {
   type User,
 } from '@supabase/supabase-js';
 import { buildFriends, toPublicPlayer } from './friendsMapping.ts';
+import { toInvite, toOnlineMatch, toOnlineState } from './onlineMapping.ts';
+import { createListener } from './realtime.ts';
 import {
   BackendUnavailableError,
   type AuthUser,
   type Backend,
+  type OnlineBackend,
+  type OnlineMatchView,
   type PlayerState,
   type SocialBackend,
 } from './types.ts';
@@ -67,6 +75,11 @@ function rows<T>(result: { data: T[] | null; error: unknown }, what: string): T[
   }
   return result.data;
 }
+
+const MATCH_COLUMNS =
+  'id, kind, seed, engine_version, player_a, player_b, name_a, name_b, setup_a, setup_b, ' +
+  'picks, result, missed_a, missed_b, deadline_ms, draft_ms';
+const INVITE_COLUMNS = 'id, code, host_id, host_name, to_id, to_name, expires_ms';
 
 export interface PlayerRows {
   profile: ProfileRow;
@@ -199,9 +212,90 @@ export function createSupabaseBackend(
     },
   };
 
+  const listen = createListener(supabase);
+
+  /** The first row as a match; a row that cannot be read is a failure, not "no match". */
+  function firstMatch(found: OnlineMatchViewRow[], meId: string): OnlineMatchView | null {
+    const row = found[0];
+    if (row === undefined) return null;
+    const view = toOnlineMatch(row, meId);
+    if (view === null) throw new BackendUnavailableError('malformed online match');
+    return view;
+  }
+
+  const online: OnlineBackend = {
+    async loadMatch(matchId) {
+      const user = await requireUser();
+      const result = await supabase
+        .from('online_matches')
+        .select(MATCH_COLUMNS)
+        .eq('id', matchId)
+        .returns<OnlineMatchViewRow[]>();
+      return firstMatch(rows<OnlineMatchViewRow>(result, 'online match'), user.id);
+    },
+
+    async loadOpenMatch() {
+      const user = await requireUser();
+      const result = await supabase
+        .from('online_matches')
+        .select(MATCH_COLUMNS)
+        .eq('result', 'pending')
+        .limit(1)
+        .returns<OnlineMatchViewRow[]>();
+      return firstMatch(rows<OnlineMatchViewRow>(result, 'open online match'), user.id);
+    },
+
+    async loadInvites() {
+      await requireUser();
+      const result = await supabase.from('open_invites').select(INVITE_COLUMNS);
+      return rows<OpenInviteRow>(result, 'invitations').flatMap((r) => toInvite(r) ?? []);
+    },
+
+    watchMatch(matchId, onState, onStatus) {
+      return listen({
+        topic: matchChannel(matchId),
+        events: {
+          state: (payload) => {
+            const state = toOnlineState(payload);
+            if (state !== null) onState(state);
+          },
+        },
+        onStatus,
+      });
+    },
+
+    watchUser(onEvent) {
+      let stopped = false;
+      let stop: (() => void) | null = null;
+      requireUser().then(
+        (user) => {
+          if (stopped) return;
+          stop = listen({
+            topic: userChannel(user.id),
+            events: {
+              invite: () => onEvent({ kind: 'invite' }),
+              match: (payload) => {
+                const matchId = (payload as { matchId?: unknown } | null | undefined)?.matchId;
+                if (typeof matchId === 'string') onEvent({ kind: 'match', matchId });
+              },
+            },
+          });
+        },
+        // Not signed in (any more): the caller reads regularly anyway.
+        () => undefined,
+      );
+      return () => {
+        stopped = true;
+        stop?.();
+        stop = null;
+      };
+    },
+  };
+
   const backend: Backend = {
     mode: 'supabase',
     social,
+    online,
     authMethods: { guest: true, google: config.google, email: config.email },
 
     async getUser() {
@@ -286,6 +380,9 @@ export function createSupabaseBackend(
           .from('matches')
           .select('id, seed, engine_version, bot_level, bot_profile, setup')
           .eq('player_a', user.id)
+          // Bot matches only. Not `kind`: Vercel ships the app at the merge, the migration that
+          // adds that column follows by hand (D-091), and the profile must load in between.
+          .not('bot_level', 'is', null)
           .eq('result', 'pending'),
       ]);
       const profile = rows<ProfileRow>(profiles, 'profile')[0];

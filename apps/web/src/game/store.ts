@@ -1,5 +1,5 @@
 /** App state outside React: current screen, the running game session and its report. */
-import type { ApiErrorCode, ApiResponseOf } from '@rumble-realms/shared';
+import type { ApiErrorCode, ApiResponseOf, MatchTicket } from '@rumble-realms/shared';
 import { create } from 'zustand';
 import { useAccountStore } from './accountStore.ts';
 import { useBotStore } from './botStore.ts';
@@ -38,6 +38,10 @@ export interface GameStore {
    * unfinished match: 'resume' (default) or 'forfeit' (counts as a loss).
    */
   startMatch: (pending?: 'resume' | 'forfeit') => Promise<void>;
+  /** Opens the bot match of a ticket that is already there (matchmaking without an opponent). */
+  openBotMatch: (ticket: MatchTicket) => void;
+  /** Opens a running online match (called by onlineStore.ts only). */
+  openOnlineMatch: (match: OnlineScreen) => void;
   /** Reports the finished match again after it failed (no network). */
   retryReport: () => Promise<void>;
   play: (slot: number) => void;
@@ -45,6 +49,18 @@ export interface GameStore {
   setSpeed: (speed: BattleSpeed) => void;
   /** Leaves the battle. An unfinished match stays open (on the server and in the browser). */
   backToMenu: () => void;
+}
+
+/** An online match as this store sees it; network and clock are behind it (onlineMatch.ts). */
+export interface OnlineScreen {
+  matchId: string;
+  session: GameSession;
+  /** Whether the server has the result; only then there is a booking to ask for. */
+  isOver: () => boolean;
+  /** Calls `run` when the server has the result. */
+  onOver: (run: () => void) => void;
+  /** The match has left the screen, finished or not. */
+  onLeave: () => void;
 }
 
 /**
@@ -60,10 +76,15 @@ const FINAL_REJECTIONS: readonly (ApiErrorCode | 'unavailable')[] = [
 const IDLE_REPORT: MatchReport = { state: 'idle', result: null, error: null };
 
 let unsubscribe: (() => void) | null = null;
+/** The online match on the screen; null for a bot match. */
+let onlineScreen: OnlineScreen | null = null;
 
 function detach(): void {
   if (unsubscribe !== null) unsubscribe();
   unsubscribe = null;
+  const left = onlineScreen;
+  onlineScreen = null;
+  left?.onLeave();
 }
 
 /** Maps a failed API response to what the UI distinguishes ("no network" vs. a code). */
@@ -80,11 +101,13 @@ export const useGameStore = create<GameStore>()((set, get) => {
   async function sendReport(session: GameSession, matchId: string): Promise<void> {
     if (reporting.has(matchId)) return;
     reporting.add(matchId);
+    // The picks of an online match are only on the server; the browser keeps those of a bot match.
+    const isBotMatch = onlineScreen?.matchId !== matchId;
     set({ report: { state: 'sending', result: null, error: null } });
     try {
       const res = await useAccountStore.getState().reportMatch(matchId, [...session.picks]);
       if (res.ok) {
-        clearPendingMatch();
+        if (isBotMatch) clearPendingMatch();
         if (get().session === session) {
           set({ report: { state: 'done', result: res.data, error: null } });
         }
@@ -92,7 +115,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
       }
       const error = errorOf(res.error);
       if (FINAL_REJECTIONS.includes(error)) {
-        clearPendingMatch();
+        if (isBotMatch) clearPendingMatch();
         // Elo, games and the open match changed on the server; a failed call does not reload.
         await useAccountStore.getState().refresh();
       }
@@ -112,18 +135,55 @@ export const useGameStore = create<GameStore>()((set, get) => {
     }
   }
 
-  /** Watches the session: copies the snapshot and reports the match when it is finished. */
-  function follow(session: GameSession, matchId: string): void {
+  /**
+   * Puts the session on the screen, copies its snapshots and reports the match once when it is
+   * finished (online: when the server knows the result as well).
+   */
+  function show(session: GameSession, matchId: string, online: OnlineScreen | null): void {
+    detach();
+    currentMatchId = matchId;
+    onlineScreen = online;
     let reported = false;
+    const reportIfFinished = (): void => {
+      if (reported || get().session !== session) return;
+      if (session.getSnapshot().phase !== 'finished' || online?.isOver() === false) return;
+      reported = true;
+      void sendReport(session, matchId);
+    };
     unsubscribe = session.subscribe(() => {
       if (get().session !== session) return;
-      const snapshot = session.getSnapshot();
-      set({ snapshot });
-      if (snapshot.phase === 'finished' && !reported) {
-        reported = true;
-        void sendReport(session, matchId);
-      }
+      set({ snapshot: session.getSnapshot() });
+      reportIfFinished();
     });
+    online?.onOver(reportIfFinished);
+    set({
+      screen: 'battle',
+      session,
+      snapshot: session.getSnapshot(),
+      starting: false,
+      startError: null,
+      report: IDLE_REPORT,
+    });
+    // Resumed into a match that was already over (nothing left to play).
+    reportIfFinished();
+  }
+
+  /** Opens a bot match with the picks made so far. */
+  function openTicket(ticket: MatchTicket, picks: readonly number[]): void {
+    savePendingMatch(ticket, picks);
+    let session: GameSession;
+    try {
+      session = createLocalSession({
+        ticket,
+        playerName: useAccountStore.getState().player?.username ?? '',
+        picks,
+        onPick: (all) => savePendingMatch(ticket, all),
+      });
+    } catch {
+      set({ starting: false, startError: 'internal' });
+      return;
+    }
+    show(session, ticket.matchId, null);
   }
 
   return {
@@ -137,6 +197,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     async startMatch(pending) {
       if (get().starting || get().report.state === 'sending') return;
+      if (onlineScreen !== null) {
+        // "Play again" after an online match: the next one is chosen in the menu.
+        get().backToMenu();
+        return;
+      }
       set({ starting: true, startError: null });
       let res: Awaited<ReturnType<ReturnType<typeof useAccountStore.getState>['createMatch']>>;
       try {
@@ -150,36 +215,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
         return;
       }
       const { ticket, resumed } = res.data;
-      const picks = resumed ? (loadPendingMatch(ticket.matchId) ?? []) : [];
-      savePendingMatch(ticket, picks);
-      let session: GameSession;
-      try {
-        session = createLocalSession({
-          ticket,
-          playerName: useAccountStore.getState().player?.username ?? '',
-          picks,
-          onPick: (all) => savePendingMatch(ticket, all),
-        });
-      } catch {
-        set({ starting: false, startError: 'internal' });
-        return;
-      }
-      detach();
-      currentMatchId = ticket.matchId;
-      follow(session, ticket.matchId);
-      const snapshot = session.getSnapshot();
-      set({
-        screen: 'battle',
-        session,
-        snapshot,
-        starting: false,
-        report: IDLE_REPORT,
-      });
-      if (snapshot.phase === 'finished') {
-        // Resumed into a match that was already over (nothing left to play).
-        void sendReport(session, ticket.matchId);
-      }
+      openTicket(ticket, resumed ? (loadPendingMatch(ticket.matchId) ?? []) : []);
     },
+
+    openBotMatch: (ticket) => openTicket(ticket, []),
+    openOnlineMatch: (match) => show(match.session, match.matchId, match),
 
     async retryReport() {
       const { session, report } = get();
