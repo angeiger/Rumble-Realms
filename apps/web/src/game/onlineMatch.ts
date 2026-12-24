@@ -163,7 +163,8 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
       handle.catchUp(next.draftMs);
       scheduleClaim();
       publish();
-      void send();
+      // After a failure the waiting time counts, or two answers would chase each other.
+      if (sendFailures === 0) void send();
       return;
     }
     closeNetwork();
@@ -222,6 +223,7 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
     sending = false;
     if (stopped || over) return;
     setReached(res.ok || res.code !== 'unavailable');
+    const wait = retryDelay(sendFailures++); // back to 0 as soon as the list has grown
     if (res.ok) {
       receive(res.data.state); // sends the next one, if there is one
     } else if (res.code === 'bad_slot') {
@@ -234,7 +236,7 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
     }
     if (state.picks.length > pickIndex || refusedIndex === pickIndex) return;
     if (stopped || over) return;
-    timers.set('send', retryDelay(sendFailures++), () => void send());
+    timers.set('send', wait, () => void send());
   }
 
   // --- Expired turns ------------------------------------------------------------------------
@@ -258,8 +260,8 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
     claiming = false;
     if (stopped || over) return;
     setReached(res.ok || res.code !== 'unavailable');
+    const wait = retryDelay(1 + claimFailures++);
     if (res.ok) {
-      claimFailures = 0;
       receive(res.data.state);
     } else if (res.code !== 'unavailable' && res.code !== 'too_early') {
       await read();
@@ -269,7 +271,7 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
       claimFailures = 0;
       scheduleClaim();
     } else {
-      timers.set('claim', retryDelay(1 + claimFailures++), () => void claim());
+      timers.set('claim', wait, () => void claim());
     }
   }
 
@@ -305,7 +307,11 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
     },
     async forfeit() {
       const res = await callOnline('match_forfeit', { matchId });
+      if (stopped) return res;
       if (res.ok) receive(res.data.state);
+      else if (res.code !== 'unavailable') await read(); // e.g. closed as outdated
+      // Over already while the last battle was still shown: go to the result now.
+      if (over && state.result !== 'pending') session.end(winnerOf(state.result));
       return res;
     },
     stop,
@@ -319,10 +325,14 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
       if (stopped || over || channelUp === up) return;
       channelUp = up;
       publish();
+      if (up) sendFailures = 0;
       // Up: messages sent before the subscription are missing. Down: read faster from now on.
       void read();
     });
-    unreturn = onPageReturn(() => void read());
+    unreturn = onPageReturn(() => {
+      sendFailures = 0;
+      void read();
+    });
     scheduleClaim();
     scheduleRead();
   }

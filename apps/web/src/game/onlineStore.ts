@@ -504,7 +504,8 @@ export const useOnlineStore = create<OnlineStore>()((set, get) => {
       const { matchId } = openMatch;
       set({ error: null });
       const res = await callOnline('match_forfeit', { matchId });
-      if (res.ok || res.code === 'match_not_found') {
+      // engine_mismatch: the server has closed a match that nobody can play on.
+      if (res.ok || res.code === 'match_not_found' || res.code === 'engine_mismatch') {
         edits++;
         if (get().openMatch?.matchId === matchId) set({ openMatch: null });
         await useAccountStore.getState().refresh();

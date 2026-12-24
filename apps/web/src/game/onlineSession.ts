@@ -160,7 +160,9 @@ export function createOnlineSessionHandle(options: OnlineSessionOptions): Online
       ended = true;
       const snapshot = base.getSnapshot();
       if (snapshot.phase === 'finished' && snapshot.winner === winner) return;
-      core.finish(winner);
+      // Played to its end: show how it ended instead of the moment on the screen.
+      if (server.winner === winner) core.replace(cloneMatchState(server));
+      else core.finish(winner);
     },
   };
 
