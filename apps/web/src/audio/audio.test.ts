@@ -320,7 +320,7 @@ describe('settings', () => {
     const saved = JSON.parse(store.get(AUDIO_STORAGE_KEY) as string) as {
       state: Record<string, unknown>;
     };
-    expect(saved.state).toEqual({ sfxOn: true, sfxVolume: 0.3, musicOn: false, musicVolume: 0.5 });
+    expect(saved.state).toEqual({ sfxOn: true, sfxVolume: 0.3, musicOn: false, musicVolume: 0.6 });
     const written = store.get(AUDIO_STORAGE_KEY) as string;
     useAudioSettings.setState({ ...DEFAULT_AUDIO_SETTINGS });
     store.set(AUDIO_STORAGE_KEY, written);

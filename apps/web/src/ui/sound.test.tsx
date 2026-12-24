@@ -27,7 +27,7 @@ describe('sound settings', () => {
     expect(html).toContain('aria-label="Lautstärke der Effekte"');
     expect(html).toContain('aria-label="Lautstärke der Musik"');
     expect(html).toContain('aria-valuetext="80 Prozent"');
-    expect(html).toContain('aria-valuetext="50 Prozent"');
+    expect(html).toContain('aria-valuetext="60 Prozent"');
     expect(html).toContain('type="range"');
     setLocale('en');
     expect(renderToString(<SoundSettings />)).toContain('aria-valuetext="80 percent"');

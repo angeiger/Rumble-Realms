@@ -17,7 +17,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   sfxOn: true,
   sfxVolume: 0.8,
   musicOn: true,
-  musicVolume: 0.5,
+  musicVolume: 0.6,
 };
 
 export interface AudioSettingsStore extends AudioSettings {
