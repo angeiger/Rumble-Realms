@@ -337,6 +337,7 @@
   font-size: 0.9rem;
   font-weight: 800;
   text-align: center;
+  text-wrap: balance;
 }
 
 .pick-hint__text--pme {

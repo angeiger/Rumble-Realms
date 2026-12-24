@@ -1238,8 +1238,12 @@ App und Server müssen dieselbe Version haben, also beides zusammen ausliefern (
 - **Rückfall:** Fehlt der Worker, scheitert er oder antwortet er 8 s lang nicht (geschätzt), rechnet die App für den Rest des
   Matches wie früher. Das nächste Match versucht es neu.
 - Die Datei (58,5 kB, gepackt 20 kB) wird mit der App gespeichert, Bot-Matches laufen auch offline.
-- **Messung (vorläufig, VM unter Last, 4-fach gebremste CPU):** längster blockierter Abschnitt je Bot-Zug im Mittel 402 → 172 ms
-  („Schwer“) und 559 → 182 bzw. 635 → 227 ms („Meister“).
+- **Messung** (VM ohne andere Läufe, 4-fach gebremste CPU, je drei Runden mit demselben Startwert und denselben Karten): Der
+  längste blockierte Abschnitt je Bot-Zug sank ab Runde 2 im Mittel von 283 auf 55 ms („Schwer“) und von 525 auf 117 ms
+  („Meister“), der Höchstwert von 433 auf 59 und von 769 auf 265 ms.
+- In Runde 1 ist er mit und ohne Worker gleich (0,2 bis 0,7 s). Das liegt also nicht am Bot, sondern vermutlich am Start des
+  Kampfbildschirms.
+- Der Bot traf mit und ohne Worker dieselben Entscheidungen.
 
 ### D-110 Konto, Start und Sprache (ergänzt D-088)
 

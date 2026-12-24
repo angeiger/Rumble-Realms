@@ -120,7 +120,8 @@ test('Draft: ein Tippen spielt, Info spielt nicht, Karten über dem Feld', async
   // Second pick
   await waitForMyTurn(page);
   const hint = await page.getByTestId('pick-hint').textContent();
-  // The hint sits in the middle third of the screen and does not overlap the offer cards or the screen edge
+  // The hint sits in the middle third of the screen and does not overlap the offer cards or the
+  // screen edge. Measured at its lower edge: a long text has two lines and grows upwards.
   await page.waitForTimeout(500); // past the fade-in slide
   const hintBox = await page
     .getByTestId('pick-hint')
@@ -131,10 +132,12 @@ test('Draft: ein Tippen spielt, Info spielt nicht, Karten über dem Feld', async
   const viewport = page.viewportSize() ?? { width: 412, height: 915 };
   expect(hintBox).not.toBeNull();
   expect(offerBox).not.toBeNull();
-  const hintMid = (hintBox?.y ?? 0) + (hintBox?.height ?? 0) / 2;
-  expect(hintMid).toBeGreaterThan(viewport.height / 3);
-  expect(hintMid).toBeLessThan((viewport.height * 2) / 3);
-  expect((hintBox?.y ?? 0) + (hintBox?.height ?? 0)).toBeLessThanOrEqual(offerBox?.y ?? 0);
+  const hintBottom = (hintBox?.y ?? 0) + (hintBox?.height ?? 0);
+  expect(hintBottom).toBeGreaterThan(viewport.height / 3);
+  expect(hintBottom).toBeLessThan((viewport.height * 2) / 3);
+  expect(hintBottom).toBeLessThanOrEqual(offerBox?.y ?? 0);
+  // At most two lines
+  expect(hintBox?.height ?? 1e9).toBeLessThan(64);
   expect(hintBox?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect((hintBox?.x ?? 0) + (hintBox?.width ?? 1e9)).toBeLessThanOrEqual(viewport.width);
   await page.getByTestId('offer-card-0').click();
