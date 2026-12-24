@@ -12,10 +12,17 @@ import {
   type BattleState,
   type PlayerIndex,
 } from '@rumble-realms/engine';
-import { Application, Container, ParticleContainer, Sprite as PixiSprite } from 'pixi.js';
+import {
+  Application,
+  Container,
+  ParticleContainer,
+  Sprite as PixiSprite,
+  type IParticle,
+} from 'pixi.js';
 import type { GameSession, SessionPhase } from '../game/types.ts';
 import { arenaTheme } from './arenaThemes.ts';
-import { SpriteAtlas, type AtlasTexture } from './atlas.ts';
+import { fetchSheet, matchSheets, releaseSheets } from './artLoader.ts';
+import { SpriteAtlas, createBattleShader, type AtlasTexture } from './atlas.ts';
 import { bakeBackdrop } from './bakedBackdrop.ts';
 import { Effects } from './effects.ts';
 import {
@@ -48,6 +55,8 @@ export interface BattleRenderer {
   setEdgeInsets(insets: EdgeInsets): void;
   /** Switches the backdrop to the one of `arena` (1 to 5). */
   setArena(arena: number): void;
+  /** Resolves when the pictures of the figures asked for so far are in use. */
+  artReady(): Promise<void>;
   destroy(): void;
 }
 
@@ -71,6 +80,9 @@ export async function createBattleRenderer(
   edge: EdgeInsets = NO_EDGE_INSETS,
   arena = 1,
 ): Promise<BattleRenderer | null> {
+  // The pictures of the figures can come in while the graphics are set up.
+  const { players, me } = session.getSnapshot();
+  for (const key of matchSheets(players, me)) void fetchSheet(key);
   const app = new Application();
   const width = Math.max(1, host.clientWidth);
   const height = Math.max(1, host.clientHeight);
@@ -116,7 +128,7 @@ class Scene implements BattleRenderer {
   /** What Pixi draws: the backdrop picture and, in one go, all quads of the battle. */
   private readonly world = new Container();
   private readonly backdrop = new PixiSprite();
-  private readonly particles: ParticleContainer<Quad<AtlasTexture>>;
+  private readonly particles: ParticleContainer<Quad<AtlasTexture> & IParticle>;
   /** Everything that moves; flattened into `list` once per frame. */
   private readonly scene = new Group();
   private readonly list = new QuadList<AtlasTexture>();
@@ -167,12 +179,15 @@ class Scene implements BattleRenderer {
     this.effects = new Effects({ zones, fx, numbers }, this.atlas, font);
     this.views = new UnitViews({ floor, units }, this.atlas, this.effects);
 
-    this.particles = new ParticleContainer({
+    const shader = createBattleShader(app.renderer);
+    // Pixi's type asks for whole textures, but its particles only read what `AtlasTexture` has.
+    this.particles = new ParticleContainer<Quad<AtlasTexture> & IParticle>({
       texture: this.atlas.sheet,
+      ...(shader === null ? {} : { shader }),
       dynamicProperties: { vertex: true, position: true, rotation: true, uvs: true, color: true },
     });
     this.list.reserve(QUAD_RESERVE, this.atlas.fx.dot);
-    this.particles.particleChildren = this.list.quads;
+    this.particles.particleChildren = this.list.quads as (Quad<AtlasTexture> & IParticle)[];
     this.world.addChild(this.backdrop, this.particles);
     this.world.interactiveChildren = false;
     app.stage.interactiveChildren = false;
@@ -183,9 +198,12 @@ class Scene implements BattleRenderer {
     this.reducedMotion =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.views.calm = this.reducedMotion;
+    this.views.drafting = this.phase === 'draft';
     this.battle = session.battle;
     this.layout = computeLayout(app.screen.width, app.screen.height, this.edge);
     this.relayout();
+    this.wantSheets();
 
     const canvas = app.canvas;
     canvas.style.display = 'block';
@@ -231,7 +249,7 @@ class Scene implements BattleRenderer {
 
   private readonly redrawTextures = (): void => {
     if (this.destroyed) return;
-    this.atlas.build();
+    this.atlas.rebuild();
     this.redrawBackdrop();
   };
 
@@ -263,8 +281,19 @@ class Scene implements BattleRenderer {
     this.atlas.setScale(
       UnitViews.pixelsPerUnit(this.layout.cell) * resolution,
       Effects.numberScale(this.layout.cell) * resolution,
+      UnitViews.pixelsPerSheetPixel(this.layout.cell) * resolution,
     );
     this.redrawBackdrop();
+  }
+
+  /** Fetches the pictures of all figures both players can have in this match. */
+  private wantSheets(): void {
+    const { players, me } = this.session.getSnapshot();
+    this.atlas.want(matchSheets(players, me));
+  }
+
+  artReady(): Promise<void> {
+    return this.atlas.settled;
   }
 
   private resetField(): void {
@@ -296,6 +325,7 @@ class Scene implements BattleRenderer {
       this.me = me;
       this.resetField();
       this.relayout();
+      this.wantSheets();
     }
     const battle = this.session.battle;
     if (frame.fieldReset || battle !== this.battle) {
@@ -310,9 +340,10 @@ class Scene implements BattleRenderer {
       this.handleEvent(e, battle);
     }
 
+    this.views.drafting = this.phase === 'draft';
     this.views.update(battle, this.me, this.layout, frame.alpha, dt, this.now);
     this.effects.update(battle, this.views, frame.alpha, dt, this.now);
-    this.world.position.set(this.effects.shakeX, this.effects.shakeY);
+    if (!this.reducedMotion) this.world.position.set(this.effects.shakeX, this.effects.shakeY);
     this.list.flatten(this.scene);
 
     const ms = performance.now() - t0;
@@ -338,11 +369,12 @@ class Scene implements BattleRenderer {
           const p = projectiles[i];
           if (p === undefined || p.id !== e.id) continue;
           const target = this.views.get(e.target);
+          this.views.muzzle(e.unit, this.a);
           this.effects.shot(
             e.id,
             shooter.card,
-            shooter.sx,
-            shooter.sy - shooter.lift,
+            this.a.x,
+            this.a.y,
             e.target,
             p.launchTick,
             e.impactTick,
@@ -361,12 +393,8 @@ class Scene implements BattleRenderer {
         const healer = this.views.get(e.unit);
         const target = this.views.get(e.target);
         if (healer === undefined || target === undefined) break;
-        this.effects.healBeam(
-          healer.sx,
-          healer.sy - healer.lift - cell * 0.55,
-          target.sx,
-          target.sy - target.lift - cell * 0.5,
-        );
+        this.views.muzzle(e.unit, this.a);
+        this.effects.healBeam(this.a.x, this.a.y, target.sx, target.sy - target.lift - cell * 0.5);
         this.effects.number(target.sx, target.sy - target.topPx - target.lift, e.amount, 'heal');
         break;
       }
@@ -399,11 +427,12 @@ class Scene implements BattleRenderer {
         let sx = this.a.x;
         let sy = this.a.y;
         if (shooter !== undefined) {
-          sx = shooter.sx;
-          sy = shooter.sy - shooter.lift - cell * 0.55;
           const attack = CARDS[shooter.card].attack;
           if (attack.kind === 'artillery') radius = attack.radius;
           this.views.attackAt(e.unit, this.a.x, this.a.y);
+          this.views.muzzle(e.unit, this.b);
+          sx = this.b.x;
+          sy = this.b.y;
         }
         const flight = shooter !== undefined ? this.flightTicks(shooter.card) : 30;
         this.effects.lob(
@@ -429,9 +458,11 @@ class Scene implements BattleRenderer {
         this.views.attackAt(e.unit, this.b.x, this.b.y);
         const whelp = this.views.get(e.unit);
         const lift = whelp?.lift ?? 0;
+        this.a.y -= lift + cell * 0.45;
+        if (whelp?.sheet != null) this.views.muzzle(e.unit, this.a);
         this.effects.breath(
           this.a.x,
-          this.a.y - lift - cell * 0.45,
+          this.a.y,
           this.b.x,
           this.b.y - lift - cell * 0.45,
           e.range * cell,
@@ -484,5 +515,6 @@ class Scene implements BattleRenderer {
     this.app.destroy(DESTROY_RENDERER, { children: true });
     backdrop.destroy(true);
     this.atlas.destroy();
+    releaseSheets();
   }
 }
