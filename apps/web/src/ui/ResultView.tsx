@@ -100,6 +100,11 @@ function ReportInfo({
           <p className="result__note result__note--elo" data-testid="result-elo">
             {t('result.elo', { delta: formatDelta(r.eloDelta), elo: r.elo })}
           </p>
+          {r.noReward !== undefined && (
+            <p className="result__note" data-testid="result-no-reward" data-reason={r.noReward}>
+              {t(`result.noReward.${r.noReward}`)}
+            </p>
+          )}
           {r.gold > 0 && (
             <p className="result__note" data-testid="result-gold">
               {t('result.gold', { gold: r.gold })}

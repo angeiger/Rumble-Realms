@@ -55,9 +55,13 @@ function readSaved(storage: StateStorage): Saved | null {
   }
 }
 
-export function createLocalBackend(storage: StateStorage = safeStorage): Backend {
+/** `now`: clock of the store (`MemoryStoreOptions.now`); tests that play faster move their own. */
+export function createLocalBackend(
+  storage: StateStorage = safeStorage,
+  now: () => number = Date.now,
+): Backend {
   const saved = readSaved(storage);
-  const store = createMemoryStore(saved?.data ? { data: saved.data } : {});
+  const store = createMemoryStore({ data: saved?.data, now });
   let userId = saved?.userId ?? null;
   let signedIn = saved?.signedIn ?? false;
   const listeners = new Set<(user: AuthUser | null) => void>();

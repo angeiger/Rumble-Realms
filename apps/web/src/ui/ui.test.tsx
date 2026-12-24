@@ -391,6 +391,17 @@ describe('result: report to the server', () => {
     expect(html).not.toContain('result-arena');
   });
 
+  it('says in one line why a ranked match gave less than usual', () => {
+    const early = view(finished, booked({ packId: null, noReward: 'early_end' }));
+    expect(early).toMatch(/data-testid="result-no-reward" data-reason="early_end"/);
+    expect(early).toContain('vor dem Ende der ersten Runde');
+    const limit = view(finished, booked({ eloDelta: 0, packId: null, noReward: 'pair_limit' }));
+    expect(limit).toContain('Elo: \u00b10 (jetzt 1012)');
+    expect(limit).toContain('morgen wieder');
+    expect(limit).not.toContain('result-pack');
+    expect(view(finished, booked({}))).not.toContain('result-no-reward');
+  });
+
   it('failed without network: text and retry button', () => {
     const html = view(finished, { state: 'failed', result: null, error: 'unavailable' });
     expect(html).toMatch(/data-state="failed"/);

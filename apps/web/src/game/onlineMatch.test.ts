@@ -222,6 +222,20 @@ describe('online match', () => {
     expect(app.status.missed).toEqual({ mine: 0, theirs: 1 });
   });
 
+  it('a refused pick because of too many calls is sent again', async () => {
+    const match = create(true);
+    open(match);
+    await run(200);
+    server.errors.match_pick = 'rate_limited';
+    app.session.play(0);
+    await run(1000);
+    expect(match.picks).toEqual([]);
+    expect(app.session.picks).toEqual([0]);
+    server.errors = {};
+    await run(5000);
+    expect(match.picks[0]).toBe(0);
+  });
+
   it("gives way when the server has picked before the player's pick arrived", async () => {
     const match = create(true);
     open(match);
