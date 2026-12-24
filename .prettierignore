@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-server
+dist-account
 dev-dist
 coverage
 pnpm-lock.yaml

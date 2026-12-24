@@ -57,6 +57,7 @@ function stub(opts: {
         },
         error: null,
       }),
+      refreshSession: async () => ({ data: { user: { id: 'u1' }, session: {} }, error: null }),
     },
     from(table: string) {
       const call: Call = { table, ops: [] };

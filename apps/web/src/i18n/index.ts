@@ -9,17 +9,25 @@ const catalogs: Record<Locale, Record<MessageKey, string>> = { de, en };
 
 const STORAGE_KEY = 'rr.locale';
 
-/** The language the player chose earlier in this browser, else German (the default). */
-function storedLocale(): Locale {
-  try {
-    const value = globalThis.localStorage?.getItem(STORAGE_KEY);
-    return value === 'en' || value === 'de' ? value : 'de';
-  } catch {
-    return 'de';
-  }
+/** German for a browser whose preferred language is German, else English. */
+function browserLocale(): Locale {
+  const nav = globalThis.navigator as Navigator | undefined;
+  const preferred = nav?.languages?.[0] ?? nav?.language ?? '';
+  return /^de\b/i.test(preferred) ? 'de' : 'en';
 }
 
-let locale: Locale = storedLocale();
+/** The language the player chose earlier in this browser, else the one of the browser. */
+function initialLocale(): Locale {
+  try {
+    const value = globalThis.localStorage?.getItem(STORAGE_KEY);
+    if (value === 'en' || value === 'de') return value;
+  } catch {
+    // Blocked storage: nothing was chosen.
+  }
+  return browserLocale();
+}
+
+let locale: Locale = initialLocale();
 const listeners = new Set<() => void>();
 
 function applyDocumentLanguage(): void {

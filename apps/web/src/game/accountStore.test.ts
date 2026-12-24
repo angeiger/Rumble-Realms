@@ -1,9 +1,11 @@
 import type { ApiResponse } from '@rumble-realms/shared';
 import { ENGINE_VERSION } from '@rumble-realms/engine';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setBackendForTests } from '../backend/index.ts';
 import {
   BackendUnavailableError,
+  RequestRefusedError,
+  SignedOutError,
   type AuthUser,
   type Backend,
   type PlayerState,
@@ -16,6 +18,7 @@ import {
   resetAccountStoreForTests,
   useAccountStore,
 } from './accountStore.ts';
+import { START_PATIENCE_MS } from './config.ts';
 
 const GUEST: AuthUser = { id: 'u1', isGuest: true, email: null };
 
@@ -39,6 +42,9 @@ function player(over: Partial<PlayerState> = {}): PlayerState {
 
 interface Fake extends Backend {
   state: { user: AuthUser | null; player: PlayerState; down: boolean };
+  /** The server does not know the account of the stored session any more. */
+  dead: boolean;
+  signUps: number;
   calls: unknown[];
   loads: number;
   emit(user: AuthUser | null): void;
@@ -54,6 +60,8 @@ function fake(initialUser: AuthUser | null): Fake {
     online: null,
     authMethods: { guest: true, google: false, email: false },
     state: { user: initialUser, player: player(), down: false },
+    dead: false,
+    signUps: 0,
     calls: [],
     loads: 0,
     gate: null,
@@ -63,6 +71,11 @@ function fake(initialUser: AuthUser | null): Fake {
       if (f.state.down) throw new BackendUnavailableError();
       return f.state.user;
     },
+    async checkSession() {
+      if (f.state.down) throw new BackendUnavailableError();
+      if (f.dead) f.state.user = null;
+      return f.state.user;
+    },
     onAuthChange(l) {
       listener = l;
       return () => {
@@ -70,6 +83,7 @@ function fake(initialUser: AuthUser | null): Fake {
       };
     },
     async signInAsGuest() {
+      f.signUps++;
       f.state.user = GUEST;
       return GUEST;
     },
@@ -83,6 +97,10 @@ function fake(initialUser: AuthUser | null): Fake {
     async loadPlayer() {
       f.loads++;
       if (f.state.down) throw new BackendUnavailableError();
+      if (f.dead) {
+        f.state.user = null;
+        throw new SignedOutError();
+      }
       return f.state.player;
     },
     async isUsernameFree() {
@@ -219,26 +237,178 @@ describe('actions', () => {
     expect(useAccountStore.getState().status).toBe('ready');
   });
 
-  it('init with a dead backend ends signedOut with an error and can be retried', async () => {
-    const f = fake(GUEST);
-    f.state.down = true;
-    setBackendForTests(f);
-    await useAccountStore.getState().init();
-    expect(useAccountStore.getState().status).toBe('signedOut');
-    expect(useAccountStore.getState().error).toEqual({ code: 'unavailable' });
-    f.state.down = false;
-    await useAccountStore.getState().init();
-    expect(useAccountStore.getState().status).toBe('onboarding');
-  });
-
-  it('an unauthorized answer signs the player out', async () => {
+  it('an unauthorized answer signs the player out only if the session is really gone', async () => {
     const f = fake(GUEST);
     f.state.player = player({ username: 'Anna' });
     setBackendForTests(f);
     await useAccountStore.getState().init();
     f.reply = { ok: false, error: { code: 'unauthorized' } };
     await useAccountStore.getState().levelUp('musketeer');
+    expect(useAccountStore.getState().status).toBe('ready');
+    f.dead = true;
+    await useAccountStore.getState().levelUp('musketeer');
     expect(useAccountStore.getState().status).toBe('signedOut');
+  });
+
+  it('a failed sign-out keeps the session and says why', async () => {
+    const f = fake(GUEST);
+    f.state.player = player({ username: 'Anna' });
+    f.signOut = async () => {
+      throw new BackendUnavailableError();
+    };
+    setBackendForTests(f);
+    await useAccountStore.getState().init();
+    expect(await useAccountStore.getState().signOut()).toBe(false);
+    expect(useAccountStore.getState()).toMatchObject({
+      status: 'ready',
+      busy: false,
+      error: { code: 'unavailable' },
+    });
+  });
+
+  it('tells a refused link from a missing connection', async () => {
+    const f = fake(GUEST);
+    f.linkEmail = async () => {
+      throw new RequestRefusedError();
+    };
+    setBackendForTests(f);
+    await useAccountStore.getState().init();
+    expect(await useAccountStore.getState().linkEmail('a@b.de')).toBe(false);
+    expect(useAccountStore.getState().error).toEqual({ code: 'internal' });
+  });
+});
+
+describe('start without a connection', () => {
+  const store = () => useAccountStore.getState();
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['getUser', 'loadPlayer'] as const)(
+    'a failing %s gives "offline", never the welcome screen; retry loads the old account',
+    async (method) => {
+      const f = fake(GUEST);
+      f.state.player = player({ username: 'Anna' });
+      const works = f[method];
+      f[method] = async () => {
+        throw new BackendUnavailableError();
+      };
+      setBackendForTests(f);
+      await store().init();
+      expect(store()).toMatchObject({ status: 'offline', error: { code: 'unavailable' } });
+      await store().retry();
+      expect(store().status).toBe('offline');
+      Object.assign(f, { [method]: works });
+      await store().retry();
+      expect(store()).toMatchObject({ status: 'ready', user: GUEST, error: null });
+      expect(f.signUps).toBe(0);
+    },
+  );
+
+  it('retry does nothing in any other status', async () => {
+    const f = fake(null);
+    setBackendForTests(f);
+    await store().init();
+    await store().retry();
+    expect(store().status).toBe('signedOut');
+    expect(f.loads).toBe(0);
+  });
+
+  it('a session that is not valid any more leads to the sign-in, not into a loop', async () => {
+    const f = fake(GUEST);
+    f.dead = true;
+    setBackendForTests(f);
+    await store().init();
+    expect(store()).toMatchObject({ status: 'signedOut', error: null });
+  });
+
+  it('that also holds if it only turns out after the network is back', async () => {
+    const f = fake(GUEST);
+    f.state.down = true;
+    setBackendForTests(f);
+    await store().init();
+    expect(store().status).toBe('offline');
+    f.state.down = false;
+    f.dead = true;
+    await store().retry();
+    expect(store().status).toBe('signedOut');
+  });
+
+  it('loads by itself when the network comes back, also during a running attempt', async () => {
+    const page = new EventTarget();
+    vi.stubGlobal('window', page);
+    const f = fake(GUEST);
+    f.state.player = player({ username: 'Anna' });
+    f.state.down = true;
+    setBackendForTests(f);
+    await store().init();
+    f.state.down = false;
+    page.dispatchEvent(new Event('online'));
+    await settle();
+    expect(store().status).toBe('ready');
+
+    resetAccountStoreForTests();
+    let fail!: () => void;
+    const getUser = f.getUser;
+    f.getUser = () => new Promise((_, reject) => (fail = () => reject(new Error('lost'))));
+    const started = store().init();
+    page.dispatchEvent(new Event('online'));
+    f.getUser = getUser;
+    fail();
+    await started;
+    expect(store().status).toBe('ready');
+  });
+
+  it('a renewed token while offline loads the player', async () => {
+    const f = fake(GUEST);
+    f.state.down = true;
+    setBackendForTests(f);
+    await store().init();
+    f.state.down = false;
+    f.emit(GUEST);
+    await settle();
+    expect(store().status).toBe('onboarding');
+  });
+
+  it('a server that does not answer: "offline" after a while, and a late answer still counts', async () => {
+    vi.useFakeTimers();
+    const f = fake(GUEST);
+    let answer!: (user: AuthUser) => void;
+    f.getUser = () => new Promise((resolve) => (answer = resolve));
+    setBackendForTests(f);
+    const started = store().init();
+    await vi.advanceTimersByTimeAsync(START_PATIENCE_MS - 1);
+    expect(store().status).toBe('loading');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store().status).toBe('offline');
+    answer(GUEST);
+    await started;
+    expect(store()).toMatchObject({ status: 'onboarding', error: null });
+  });
+
+  it('a lost connection later on keeps the player in the game', async () => {
+    const f = fake(GUEST);
+    f.state.player = player({ username: 'Anna' });
+    setBackendForTests(f);
+    await store().init();
+    f.state.down = true;
+    await store().refresh();
+    expect(store()).toMatchObject({ status: 'ready', error: { code: 'unavailable' } });
+    expect(store().player?.username).toBe('Anna');
+  });
+
+  it('guest sign-in without the player data afterwards is "offline", too', async () => {
+    const f = fake(null);
+    setBackendForTests(f);
+    await store().init();
+    f.loadPlayer = async () => {
+      throw new BackendUnavailableError();
+    };
+    expect(await store().signInAsGuest()).toBe(false);
+    expect(store().status).toBe('offline');
   });
 });
 

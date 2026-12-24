@@ -91,6 +91,10 @@ export function createLocalBackend(storage: StateStorage = safeStorage): Backend
       return currentUser();
     },
 
+    async checkSession() {
+      return currentUser();
+    },
+
     onAuthChange(listener) {
       listeners.add(listener);
       return () => {

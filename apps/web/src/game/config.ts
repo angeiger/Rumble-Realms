@@ -18,6 +18,9 @@ export const BOT_WORKER_TIMEOUT_MS = 8000;
 /** Start deck of every new player (SPEC 7.1). */
 export const START_DECK: CardId[] = [...STARTER_DECK];
 
+/** The loading screen of the start gives way to "no connection" after this time. */
+export const START_PATIENCE_MS = 8000;
+
 // --- Matches against humans (D-099) ---
 
 /** A pick from the server is played at the earliest this long after the one before it. */

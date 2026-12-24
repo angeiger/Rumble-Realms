@@ -392,8 +392,12 @@ export const useOnlineStore = create<OnlineStore>()((set, get) => {
     const old = before.user?.id ?? null;
     const next = state.user?.id ?? null;
     if (old === next) return;
-    if (old !== null) reset();
-    else if (lobbies.size > 0) {
+    if (old !== null) {
+      // An invited player who goes back from the choice of a name to the sign-in stays invited.
+      const code = before.player?.username === null ? get().joinCode : null;
+      reset();
+      if (code !== null) get().setJoinCode(code);
+    } else if (lobbies.size > 0) {
       follow();
       void readLobby();
     }

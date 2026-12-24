@@ -20,6 +20,12 @@ describe('AppView by account status', () => {
     expect(html).not.toContain('data-testid="tab-bar"');
   });
 
+  it('never offers to play while the server cannot be reached', () => {
+    const html = renderToString(<AppView {...viewProps({ status: 'offline', player: null })} />);
+    expect(html).toContain('data-testid="offline-screen"');
+    expect(html).not.toContain('data-testid="welcome-play"');
+  });
+
   it('asks for a username during onboarding', () => {
     const html = renderToString(
       <AppView {...viewProps({ status: 'onboarding', player: fakePlayer({ username: null }) })} />,

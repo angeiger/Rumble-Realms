@@ -77,6 +77,7 @@ export default tseslint.config(
     ignores: [
       '**/dist/**',
       '**/dist-server/**',
+      '**/dist-account/**',
       '**/node_modules/**',
       '**/coverage/**',
       '**/dev-dist/**',
