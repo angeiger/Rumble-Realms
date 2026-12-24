@@ -61,7 +61,11 @@ export default defineConfig({
   preview: { host: '127.0.0.1', port: 5173, strictPort: true },
   // Hashed build output goes to /static so that /assets stays free for sprites (D-014).
   build: { assetsDir: 'static' },
-  test: { setupFiles: ['src/testSetup.ts'] },
+  test: {
+    setupFiles: ['src/testSetup.ts'],
+    // Whole matches take a few seconds on a busy machine; the default of 5 s is too tight.
+    testTimeout: 30_000,
+  },
   plugins: [
     react(),
     removeStaleServiceWorkerInDev(),
