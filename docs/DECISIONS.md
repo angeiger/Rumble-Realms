@@ -1240,3 +1240,17 @@ App und Server müssen dieselbe Version haben, also beides zusammen ausliefern (
 - Die Datei (58,5 kB, gepackt 20 kB) wird mit der App gespeichert, Bot-Matches laufen auch offline.
 - **Messung (vorläufig, VM unter Last, 4-fach gebremste CPU):** längster blockierter Abschnitt je Bot-Zug im Mittel 402 → 172 ms
   („Schwer“) und 559 → 182 bzw. 635 → 227 ms („Meister“).
+
+### D-110 Konto, Start und Sprache (ergänzt D-088)
+
+- **Kein Netz beim Start:** Die App zeigt „Keine Verbindung“ mit nur einem Knopf „Erneut versuchen“ und lädt von selbst, sobald
+  das Netz zurück ist. Bisher erschien „Spielen“, und ein Tipp ersetzte das alte Gastkonto durch ein neues.
+- **Doppelt gesichert:** Solange auf dem Gerät eine Anmeldung gespeichert ist, legt die App kein neues Gastkonto an.
+- **Wann eine Anmeldung endet:** nur wenn der Anmeldeserver sie ausdrücklich ablehnt (z. B. Konto gelöscht). Störungen,
+  Überlastung oder ein falscher App-Schlüssel zählen nicht.
+- **Abmelden braucht Netz.** Klappt es nicht, bleibt man angemeldet und sieht den Grund.
+- **Sprache:** Beim ersten Start gilt die Sprache des Browsers (Deutsch, sonst Englisch). Umschalten geht auf dem
+  Willkommensbildschirm und im Profil; die eigene Wahl geht vor.
+- **Namenswahl:** „Zurück zur Anmeldung“ verwirft das noch namenlose Konto ohne Nachfrage.
+- **Vor dem Einschalten von Google oder E-Mail (D-088) nachholen:** eigener Text, wenn die E-Mail schon vergeben ist, und eine
+  Meldung, wenn Google die Verknüpfung nach der Weiterleitung ablehnt.

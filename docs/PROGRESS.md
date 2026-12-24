@@ -105,7 +105,7 @@ Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen,
 | SPEC gegen den Code prüfen: Engine (4, 5, 6, 12)                                                             | fertig, Befunde behoben (D-108, Engine-Version 7)                    |
 | Balance mit Engine-Version 7 neu messen (`docs/BALANCE.md`)                                                  | fertig, keine Karte auffällig                                        |
 | SPEC gegen den Code prüfen: App und Server (7 bis 11, 14, 15)                                                | fertig, Befunde in den nächsten zwei Paketen                         |
-| Konto, Start ohne Netz, Sprache (Branch `abschluss-paket-konto`, Ordner `abschluss-konto`)                   | in Arbeit                                                            |
+| Konto, Start ohne Netz, Sprache                                                                              | fertig und zusammengeführt (D-110)                                   |
 | Anzeige, Texte, Kampfgeschwindigkeit, Kulisse (Branch `abschluss-paket-anzeige`, Ordner `abschluss-anzeige`) | in Arbeit                                                            |
 | Sicherheitsprüfung von Datenbank und Function                                                                | fertig, keine kritische Lücke                                        |
 | Server-Härtung nach der Sicherheitsprüfung (Branch `abschluss-paket-server`, Ordner `abschluss-server`)      | in Arbeit                                                            |
@@ -113,9 +113,6 @@ Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen,
 | Pakete zusammenführen, danach `pnpm sync:functions`                                                          | offen                                                                |
 | Selbsttest (auch mit lokalem Stack), Robustheitslauf mit 10 000 Matches                                      | offen                                                                |
 | Pull Request auf `m6-feinschliff`, Gate-Bericht                                                              | offen                                                                |
-
-**Konto, Auftrag:** Nach einem Verbindungsfehler beim Start zeigt die App „Spielen“; ein Tipp legt ein neues Gastkonto an und
-überschreibt das alte. Dazu Fehlermeldungen im Profil, Browsersprache als Startwert, Rückweg aus der Namenswahl.
 
 **Anzeige, Auftrag:** Kartentexte ohne Upgrade-Wirkungen, Ergebnisbildschirm auf kleinen Handys, reduzierte Bewegung,
 Tippflächen, Kampfgeschwindigkeit im Profil, Arena-Kulisse im Menü, Einzahl, Joker auf einmal einsetzen, neue Arena mit Namen
