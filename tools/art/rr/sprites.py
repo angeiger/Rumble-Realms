@@ -68,6 +68,17 @@ def finish(path, ss, outer=OUTER, floor=0.0):
     return shrink(img, ss)
 
 
+def portrait(path, size=512, margin=0.045):
+    """Card picture: cut out so that every figure fills the square in the same way."""
+    img = to_image(contour(grade(load(path)), 5.5))
+    x0, y0, x1, y1 = img.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+    if y0 == 0 or x0 == 0 or x1 == img.width:
+        raise SystemExit(f"{path}: the figure is cut off, enlarge the frame of PORTRAIT")
+    side = round(max(x1 - x0, y1 - y0) * (1 + 2 * margin))
+    x, y = round((x0 + x1 - side) / 2), round((y0 + y1 - side) / 2)
+    return img.convert("RGBa").crop((x, y, x + side, y + side)).resize((size, size), Image.LANCZOS).convert("RGBA")
+
+
 def to_image(img):
     """Straight-alpha Pillow picture."""
     a = np.maximum(img[..., 3:], 1e-4)

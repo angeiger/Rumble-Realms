@@ -107,7 +107,7 @@ def publish(name):
             im, ox, oy = data[t][k]
             sheet.paste(im, (round(x + ox - b[0]), round(y + oy - b[1])))
         raw = sprites.webp(sheet, getattr(unit, "QUALITY", 84))
-        portrait = sprites.to_image(sprites.finish(CACHE / name / t / "portrait.png", 2, outer=2.5))
+        portrait = sprites.portrait(CACHE / name / t / "portrait.png")
         praw = sprites.webp(portrait, 82)
         files[t] = f"{t}.{sprites.digest(raw)}.webp"
         files[f"{t}Card"] = f"card-{t}.{sprites.digest(praw)}.webp"

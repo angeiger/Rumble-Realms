@@ -32,7 +32,7 @@ class Unit(Robed):
         d.part("body", geo.box(0.14, 0.06, 0.13, 0.03, (0, -0.30, 0.06)), "gold", 0.014)
         d.part("body", geo.ball(0.07, 0.06, 0.09, (0.23, -0.24, 0.0)), "#ff5a3c:gem:0.4", 0.014)  # flask on the belt
         d.part("body", geo.ball(0.032, pos=(0.23, -0.24, 0.10)), "wood", 0.010)
-        d.part("body", geo.torus(0.20, 0.07, (0, 0, 0.50), (6, 0, 0)), "#5a2b4d")
+        d.part("body", geo.torus(0.215, 0.085, (0, -0.02, 0.49), (6, 0, 0)), "#ffe3a6")
         for s, k in (("L", 1), ("R", -1)):
             d.limb("body", f"hand{s}", [0.085, 0.10, 0.14], "team", (k * 0.26, 0, 0.43), (k * 0.01, 0.06, 0.02), bend=(k * 0.09, 0.05, -0.02), space="body")
             d.part(f"hand{s}", geo.torus(0.125, 0.03, (k * 0.01, 0.05, 0.02), (62, 0, k * 24)), "gold", 0.012)
@@ -40,11 +40,11 @@ class Unit(Robed):
         self.face(d)
         self.hair(d)
         self.make_hat(d)
-        # Fireball: glowing core with flame tongues around it.
-        d.part("fire", geo.ball(0.17), "#fff0a0:glow:2.4", False)
-        tongues = [geo.lathe([(0.10, 0.06), (0.075, 0.19), (0, 0.36)], 10, 2, rot=(a, b, c)) for a, b, c in
-                   ((0, 0, 0), (55, 0, 0), (-55, 0, 0), (0, 60, 0), (0, -60, 0), (110, 0, 20), (-110, 0, 20), (0, 120, 0), (0, -120, 0))]
-        d.part("fire", geo.merge([geo.ball(0.2)] + tongues, 0.03, 3), "#ff8a1c:glow:1.5", 0.02)
+        # Fireball: a round glowing core with flame tongues that lick upwards.
+        d.part("fire", geo.ball(0.155, pos=(0, -0.10, 0.01)), "#ffe68a:glow:1.25", False)
+        tongues = [geo.tube([(x, y, 0.05), (x * 1.5, y * 1.3, 0.20), (x * 1.15, y, h)], [0.12, 0.085, 0.01], smooth=3)
+                   for x, y, h in ((0, 0, 0.50), (0.13, 0.02, 0.38), (-0.13, 0.02, 0.40), (0.05, 0.12, 0.34), (-0.06, 0.12, 0.36))]
+        d.part("fire", geo.merge([geo.ball(0.23)] + tongues, 0.03, 4), "#ff8412:glow:1.5", 0.02)
 
     def face(self, d):
         d.part("head", geo.merge([geo.ball(0.42, 0.40, 0.39, (0, 0, 0.38)), geo.ball(0.26, 0.24, 0.16, (0, -0.07, 0.16))], 0.035, 6), "skin")
@@ -112,7 +112,7 @@ class Unit(Robed):
             s.update(wind=math.tau * t, sx=0.05 * wave(t, 0.4), sy=0.07 + 0.03 * wave(2 * t), hat=0.05 + 0.05 * wave(2 * t, 0.3), fly=0.08, flick=2 * t)
         elif clip == "attack":
             if view == "back":
-                d.root.turn(0, 0, -34 * bump(t, 0.02, 0.98))
+                d.root.turn(0, 0, K(t, (0, 0), (0.22, -52), (0.7, -48), (1, 0)))
             load = K(t, (0, 0), (0.36, 1), (0.5, 0, "in"))
             throw = K(t, (0.38, 0), (0.5, 1, "in"), (0.70, 0.85), (1, 0))
             d.body.turn(-14 * load + 22 * throw, 0, 12 * load - 16 * throw).move(0, 0.08 * load - 0.14 * throw, 0)
@@ -120,11 +120,11 @@ class Unit(Robed):
             d.footL.move(0, -0.18 * throw)
             d.footR.move(0, 0.10 * throw).turn(14 * throw)
             r0, l0 = (-0.50, -0.26, 0.20), (0.50, -0.26, 0.20)
-            d.handR.put(*K(t, (0, r0), (0.18, (-0.24, -0.42, 0.34)), (0.36, (-0.36, -0.06, 0.92)), (0.5, (-0.12, -0.66, 0.52), "in"), (0.7, (-0.12, -0.62, 0.38)), (1, r0)))
-            d.handL.put(*K(t, (0, l0), (0.18, (0.24, -0.42, 0.34)), (0.36, (0.18, -0.10, 0.92)), (0.5, (0.22, -0.58, 0.44), "in"), (0.7, (0.24, -0.54, 0.32)), (1, l0)))
+            # Both hands shape the growing ball in front of the chest, then push it away.
+            d.handR.put(*K(t, (0, r0), (0.16, (-0.24, -0.46, 0.24)), (0.38, (-0.36, -0.44, 0.24)), (0.5, (-0.16, -0.72, 0.42), "in"), (0.7, (-0.16, -0.68, 0.36)), (1, r0)))
+            d.handL.put(*K(t, (0, l0), (0.16, (0.24, -0.46, 0.24)), (0.38, (0.36, -0.44, 0.24)), (0.5, (0.18, -0.70, 0.40), "in"), (0.7, (0.18, -0.66, 0.34)), (1, l0)))
             if 0.05 < t < 0.49:
-                at = K(t, (0, (0, -0.52, 0.40)), (0.18, (0, -0.54, 0.44)), (0.36, (-0.09, -0.10, 1.16)), (0.5, (0.02, -0.75, 0.70), "in"))
-                d.fire.put(*at).size(K(t, (0.02, 0.2), (0.36, 1.15))).turn(300 * t, 200 * t, 0)
+                d.fire.put(0, -0.56 - 0.06 * load, 0.24).size(K(t, (0.05, 0.3), (0.3, 1.15), (0.4, 1.3))).turn(0, 14 * wave(3 * t), 0)
             s.update(flick=2 * t, fly=0.10 * throw - 0.06 * load, hat=-0.04 * load + 0.16 * throw, sy=0.08 * throw, wind=2 * throw)
         elif clip == "death":
             self.fall(d, t, height=0.34)
@@ -138,7 +138,7 @@ class Unit(Robed):
         else:
             d.body.turn(0, 0, -6)
             d.head.turn(-6, 5, 10)
-            d.handR.put(-0.44, -0.44, 0.48)
+            d.handR.put(-0.60, -0.38, 0.36)
             d.handL.put(0.44, -0.18, 0.06)
-            d.fire.put(-0.44, -0.50, 0.76).size(0.72).turn(20, 30, 0)
+            d.fire.put(-0.60, -0.40, 0.66).size(0.85)
             s.update(flick=0.15)

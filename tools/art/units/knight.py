@@ -7,6 +7,7 @@ from rr.body import Biped, K, bump, wave
 
 
 class Unit(Biped):
+    PORTRAIT = dict(frame=3.3, ground=(0.5, 0.92))
     hip = 0.50
     stride, lift, bob, lean = 0.66, 0.24, 0.065, 6
     hand = (0.53, -0.20, 0.10)

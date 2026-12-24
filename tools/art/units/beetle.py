@@ -101,10 +101,10 @@ class Unit:
                 d.root.turn(0, 0, -24 * bump(t, 0.02, 0.98))
             brace = K(t, (0, 0), (0.36, 1), (0.8, 0.8), (1, 0))
             kick = K(t, (0.47, 0), (0.52, 1, "lin"), (0.74, 0.12, "out"), (1, 0))
-            d.body.move(0, 0.05 * brace + 0.12 * kick, -0.11 * brace - 0.05 * kick).turn(6 * brace - 9 * kick)
-            d.head.move(0, 0.04 * brace, 0.03 * brace).turn(-6 * brace + 10 * kick)
-            d.gun.turn(-12 * brace).move(0, -0.02 * kick, -0.10 * kick)
-            d.gun.size(1 + 0.10 * bump(t, 0.25, 0.5) + 0.06 * kick, None, 1 - 0.10 * bump(t, 0.25, 0.5) - 0.16 * kick)
+            d.body.move(0, 0.04 * brace + 0.30 * kick, -0.15 * brace + 0.10 * kick).turn(9 * brace - 27 * kick)
+            d.head.move(0, 0.04 * brace, 0.03 * brace).turn(-9 * brace + 20 * kick)
+            d.gun.turn(-12 * brace).move(0, 0.10 * kick, -0.13 * kick)
+            d.gun.size(1 + 0.10 * bump(t, 0.25, 0.5) + 0.16 * kick, None, 1 - 0.14 * bump(t, 0.25, 0.5) - 0.26 * kick)
             d.eyes.size(1, 1, 0.55 if 0.2 < t < 0.7 else 1)
             for i in range(3):
                 for s, k in (("L", 1), ("R", -1)):
