@@ -24,14 +24,19 @@ import {
 import {
   createClient,
   FunctionsHttpError,
+  isAuthRefreshDiscardedError,
+  isAuthRetryableFetchError,
   type SupabaseClient,
   type User,
 } from '@supabase/supabase-js';
 import { buildFriends, toPublicPlayer } from './friendsMapping.ts';
 import { toInvite, toOnlineMatch, toOnlineState } from './onlineMapping.ts';
 import { createListener } from './realtime.ts';
+import { createSessionFetch } from './sessionFetch.ts';
 import {
   BackendUnavailableError,
+  RequestRefusedError,
+  SignedOutError,
   type AuthUser,
   type Backend,
   type OnlineBackend,
@@ -57,6 +62,18 @@ function isCard(value: unknown): value is CardId {
 function toAuthUser(user: User | null | undefined): AuthUser | null {
   if (!user) return null;
   return { id: user.id, isGuest: user.is_anonymous === true, email: user.email || null };
+}
+
+/** The auth server has given no verdict on the session: no connection, or another tab was faster. */
+function isUndecided(error: unknown): boolean {
+  return isAuthRetryableFetchError(error) || isAuthRefreshDiscardedError(error);
+}
+
+/** For sign-in and linking: tells "not reached" from "refused". */
+function checkAuth(error: unknown, what: string): void {
+  if (!error) return;
+  if (isUndecided(error)) throw new BackendUnavailableError(`${what} failed`, { cause: error });
+  throw new RequestRefusedError(`${what} was refused`, { cause: error });
 }
 
 function redirectTo(): string {
@@ -155,11 +172,12 @@ export function createSupabaseBackend(
     client ??
     createClient(config.url, config.key, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      global: { fetch: createSessionFetch() },
     });
 
   async function requireUser(): Promise<AuthUser> {
     const user = await backend.getUser();
-    if (!user) throw new BackendUnavailableError('not signed in');
+    if (!user) throw new SignedOutError('not signed in');
     return user;
   }
 
@@ -292,20 +310,86 @@ export function createSupabaseBackend(
     },
   };
 
+  /**
+   * After a failed renewal the auth client gives the same answer for a minute without asking the
+   * server. Somebody who asks again after the network is back must not get that answer.
+   */
+  function forgetFailedRenewal(): void {
+    supabase.auth['lastRefreshFailure'] = null;
+  }
+
+  /** null: the server refuses the token or does not know the account. */
+  async function readPlayer(userId: string): Promise<PlayerState | null> {
+    const [profiles, cards, decks, packs, matches] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('id, username, username_changes, elo, highest_arena, gold, jokers, games_played')
+        .eq('id', userId),
+      supabase
+        .from('player_cards')
+        .select('card_id, level, copies, unlocked_upgrades')
+        .eq('user_id', userId),
+      supabase.from('decks').select('cards').eq('user_id', userId),
+      supabase
+        .from('packs')
+        .select('id, kind')
+        .eq('user_id', userId)
+        .eq('opened', false)
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('matches')
+        .select('id, seed, engine_version, bot_level, bot_profile, setup')
+        .eq('player_a', userId)
+        // Bot matches only. Not `kind`: Vercel ships the app at the merge, the migration that
+        // adds that column follows by hand (D-091), and the profile must load in between.
+        .not('bot_level', 'is', null)
+        .eq('result', 'pending'),
+    ]);
+    if ([profiles, cards, decks, packs, matches].some((r) => r.status === 401)) return null;
+    const profile = rows<ProfileRow>(profiles, 'profile')[0];
+    if (!profile) return null;
+    return mapPlayer({
+      profile,
+      cards: rows<PlayerCardRow>(cards, 'cards'),
+      deck: rows<DeckRow>(decks, 'deck')[0] ?? null,
+      packs: rows<Pick<PackRow, 'id' | 'kind'>>(packs, 'packs'),
+      pending: rows<PendingMatchRow>(matches, 'matches')[0] ?? null,
+    });
+  }
+
   const backend: Backend = {
     mode: 'supabase',
     social,
     online,
     authMethods: { guest: true, google: config.google, email: config.email },
 
-    async getUser() {
+    async getUser(again = false) {
+      if (again) forgetFailedRenewal();
       const { data, error } = await supabase.auth.getSession();
-      check(error, 'restoring the session');
+      // Any other error is the server's no to an expired session, which is deleted by now.
+      if (isUndecided(error)) check(error, 'restoring the session');
       return toAuthUser(data.session?.user);
     },
 
+    async checkSession() {
+      forgetFailedRenewal();
+      const before = (await supabase.auth.getSession()).data.session?.refresh_token;
+      const { data, error } = await supabase.auth.refreshSession();
+      if (!error) return toAuthUser(data.user);
+      if (isUndecided(error)) check(error, 'checking the session');
+      const now = (await supabase.auth.getSession()).data.session;
+      // Another tab has renewed it in the meantime, so only the old token was refused.
+      if (now && now.refresh_token !== before) return toAuthUser(now.user);
+      // The client keeps a refused session until its access token expires.
+      await supabase.auth.signOut({ scope: 'local' });
+      return null;
+    },
+
     onAuthChange(listener) {
-      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        // Also comes without a session if a stored one could not be renewed for lack of a
+        // connection. Whether there is one at the start is for `getUser` to say.
+        if (event === 'INITIAL_SESSION' && !session) return;
         // Deferred: awaiting supabase calls inside this callback would deadlock the auth lock.
         const user = toAuthUser(session?.user);
         setTimeout(() => listener(user), 0);
@@ -314,8 +398,11 @@ export function createSupabaseBackend(
     },
 
     async signInAsGuest() {
+      // A new account would replace the stored session, and a guest has no other way back.
+      const existing = await backend.getUser(true);
+      if (existing) return existing;
       const { data, error } = await supabase.auth.signInAnonymously();
-      check(error, 'guest sign-in');
+      checkAuth(error, 'guest sign-in');
       const user = toAuthUser(data.user);
       if (!user) throw new BackendUnavailableError('guest sign-in returned no user');
       return user;
@@ -326,7 +413,7 @@ export function createSupabaseBackend(
         provider: 'google',
         options: { redirectTo: redirectTo() },
       });
-      check(error, 'Google sign-in');
+      checkAuth(error, 'Google sign-in');
     },
 
     async signInWithEmail(email) {
@@ -334,7 +421,7 @@ export function createSupabaseBackend(
         email,
         options: { emailRedirectTo: redirectTo() },
       });
-      check(error, 'e-mail sign-in');
+      checkAuth(error, 'e-mail sign-in');
     },
 
     async linkGoogle() {
@@ -342,7 +429,7 @@ export function createSupabaseBackend(
         provider: 'google',
         options: { redirectTo: redirectTo() },
       });
-      check(error, 'linking Google');
+      checkAuth(error, 'linking Google');
     },
 
     async linkEmail(email) {
@@ -350,50 +437,25 @@ export function createSupabaseBackend(
         { email },
         { emailRedirectTo: redirectTo() },
       );
-      check(error, 'linking e-mail');
+      checkAuth(error, 'linking e-mail');
     },
 
     async signOut() {
       const { error } = await supabase.auth.signOut();
-      check(error, 'sign-out');
+      // A session the server has just refused is gone, too: that is what was asked for.
+      if (error && (await backend.getUser()) !== null) checkAuth(error, 'sign-out');
     },
 
     async loadPlayer() {
       const user = await requireUser();
-      const [profiles, cards, decks, packs, matches] = await Promise.all([
-        supabase
-          .from('profiles')
-          .select('id, username, username_changes, elo, highest_arena, gold, jokers, games_played')
-          .eq('id', user.id),
-        supabase
-          .from('player_cards')
-          .select('card_id, level, copies, unlocked_upgrades')
-          .eq('user_id', user.id),
-        supabase.from('decks').select('cards').eq('user_id', user.id),
-        supabase
-          .from('packs')
-          .select('id, kind')
-          .eq('user_id', user.id)
-          .eq('opened', false)
-          .order('created_at', { ascending: true }),
-        supabase
-          .from('matches')
-          .select('id, seed, engine_version, bot_level, bot_profile, setup')
-          .eq('player_a', user.id)
-          // Bot matches only. Not `kind`: Vercel ships the app at the merge, the migration that
-          // adds that column follows by hand (D-091), and the profile must load in between.
-          .not('bot_level', 'is', null)
-          .eq('result', 'pending'),
-      ]);
-      const profile = rows<ProfileRow>(profiles, 'profile')[0];
-      if (!profile) throw new BackendUnavailableError('profile not found');
-      return mapPlayer({
-        profile,
-        cards: rows<PlayerCardRow>(cards, 'cards'),
-        deck: rows<DeckRow>(decks, 'deck')[0] ?? null,
-        packs: rows<Pick<PackRow, 'id' | 'kind'>>(packs, 'packs'),
-        pending: rows<PendingMatchRow>(matches, 'matches')[0] ?? null,
-      });
+      const player = await readPlayer(user.id);
+      if (player) return player;
+      // Deleted account, or just a token the server does not take: the renewal tells.
+      const checked = await backend.checkSession();
+      if (!checked) throw new SignedOutError('the session is not valid any more');
+      const second = await readPlayer(checked.id);
+      if (!second) throw new BackendUnavailableError('profile not found');
+      return second;
     },
 
     async isUsernameFree(name) {

@@ -99,9 +99,20 @@ export interface OnlineBackend {
 export interface Backend {
   readonly mode: 'supabase' | 'local';
   readonly authMethods: { guest: boolean; google: boolean; email: boolean };
-  /** Current session (restored from browser storage) or null. */
-  getUser(): Promise<AuthUser | null>;
+  /**
+   * Current session (restored from browser storage) or null. A session that is stored but cannot
+   * be renewed right now is not "none": that throws BackendUnavailableError. `again`: the player
+   * or the network asks for a new attempt, so a failure of a moment ago does not count.
+   */
+  getUser(again?: boolean): Promise<AuthUser | null>;
+  /**
+   * Asks the server whether the stored session still counts. If not (account deleted, signed out
+   * elsewhere), it is removed and the answer is null. Throws if the server cannot be reached.
+   */
+  checkSession(): Promise<AuthUser | null>;
+  /** null: signed out for certain, never just "no connection". */
   onAuthChange(listener: (user: AuthUser | null) => void): () => void;
+  /** Creates a guest account, but never over a stored session: then that one is returned. */
   signInAsGuest(): Promise<AuthUser>;
   /** Redirects to Google. */
   signInWithGoogle(): Promise<void>;
@@ -111,6 +122,7 @@ export interface Backend {
   linkGoogle(): Promise<void>;
   linkEmail(email: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Throws SignedOutError if the session turns out to be worthless (it is removed then). */
   loadPlayer(): Promise<PlayerState>;
   isUsernameFree(name: string): Promise<boolean>;
   /** Friends and leaderboards; null in local mode (no server, D-085). */
@@ -129,4 +141,14 @@ export class BackendUnavailableError extends Error {
   constructor(message = 'backend unavailable', options?: { cause?: unknown }) {
     super(message, options);
   }
+}
+
+/** There is no session (any more): the player has to sign in again; trying again does not help. */
+export class SignedOutError extends BackendUnavailableError {
+  override name = 'SignedOutError';
+}
+
+/** The server was reached and said no, e.g. to linking an e-mail address that is in use. */
+export class RequestRefusedError extends Error {
+  override name = 'RequestRefusedError';
 }

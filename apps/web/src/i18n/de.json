@@ -276,6 +276,7 @@
   "welcome.retry": "Erneut versuchen",
   "welcome.unavailable": "Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.",
   "welcome.failed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
+  "offline.text": "Keine Verbindung zum Spiel. Dein Konto bleibt gespeichert. Prüfe dein Internet und versuche es noch einmal.",
   "username.title": "Wähle deinen Namen",
   "username.intro": "So sehen dich andere Spieler.",
   "username.label": "Benutzername",

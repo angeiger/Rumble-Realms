@@ -45,6 +45,7 @@ function flaky(net: Net): Backend {
     mode: inner.mode,
     authMethods: inner.authMethods,
     getUser: () => inner.getUser(),
+    checkSession: () => inner.checkSession(),
     onAuthChange: (l) => inner.onAuthChange(l),
     signInAsGuest: () => inner.signInAsGuest(),
     loadPlayer: () => inner.loadPlayer(),

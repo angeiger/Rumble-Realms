@@ -19,7 +19,13 @@ import {
   localUsernameState,
   type UsernameState,
 } from './usernameCheck.ts';
-import { LoadingScreen, WelcomeScreen, offersChoice, playAction } from './WelcomeScreen.tsx';
+import {
+  LoadingScreen,
+  OfflineScreen,
+  WelcomeScreen,
+  offersChoice,
+  playAction,
+} from './WelcomeScreen.tsx';
 
 const noop = (): void => undefined;
 const yes = async (): Promise<boolean> => true;
@@ -31,7 +37,6 @@ describe('welcome screen', () => {
     methods: { guest: true, google: false, email: false },
     busy: false,
     error: null,
-    onRetryInit: noop,
     onGuest: yes,
     onGoogle: yes,
     onEmail: yes,
@@ -99,6 +104,14 @@ describe('welcome screen', () => {
       'Das hat nicht geklappt',
     );
     expect(renderToString(<WelcomeScreen {...props} />)).not.toContain('welcome-error');
+  });
+
+  it('offers nothing but a new attempt while the server cannot be reached', () => {
+    const html = renderToString(<OfflineScreen onRetry={noop} />);
+    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html).toContain('data-testid="offline-retry"');
+    expect(html).toContain('Dein Konto bleibt gespeichert');
+    expect(html).not.toContain('welcome-play');
   });
 
   it('has a small language switch that marks the current language', () => {

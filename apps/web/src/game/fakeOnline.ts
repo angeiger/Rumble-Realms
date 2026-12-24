@@ -339,6 +339,7 @@ export class FakeServer {
       authMethods: { guest: true, google: false, email: false },
       social: null,
       getUser: async () => this.user,
+      checkSession: async () => this.user,
       onAuthChange: (listener) => {
         this.authListeners.add(listener);
         return () => void this.authListeners.delete(listener);

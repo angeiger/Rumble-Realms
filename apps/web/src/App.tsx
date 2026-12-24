@@ -30,7 +30,12 @@ import { TitleScreen, type TitleScreenProps } from './ui/TitleScreen.tsx';
 import { TutorialScreen } from './ui/TutorialScreen.tsx';
 import { UsernameScreen } from './ui/UsernameScreen.tsx';
 import type { UsernameFormProps } from './ui/UsernameForm.tsx';
-import { LoadingScreen, WelcomeScreen, type WelcomeScreenProps } from './ui/WelcomeScreen.tsx';
+import {
+  LoadingScreen,
+  OfflineScreen,
+  WelcomeScreen,
+  type WelcomeScreenProps,
+} from './ui/WelcomeScreen.tsx';
 
 export interface AppViewProps {
   status: AccountStatus;
@@ -40,6 +45,8 @@ export interface AppViewProps {
   /** Set once the player is loaded (status "onboarding" and "ready"). */
   player: PlayerState | null;
   welcome: WelcomeScreenProps;
+  /** Status "offline": tries to load again. */
+  onRetry: () => void;
   username: Pick<UsernameFormProps, 'checkFree' | 'onSubmit'>;
   title: Omit<TitleScreenProps, 'player'>;
   profile: Omit<ProfileScreenProps, 'player'>;
@@ -122,6 +129,7 @@ export function AppView({
   onTab,
   player,
   welcome,
+  onRetry,
   username,
   title,
   profile,
@@ -131,6 +139,7 @@ export function AppView({
 }: AppViewProps): ReactElement {
   let content: ReactElement;
   if (status === 'loading') content = <LoadingScreen />;
+  else if (status === 'offline') content = <OfflineScreen onRetry={onRetry} />;
   else if (status === 'signedOut') content = <WelcomeScreen {...welcome} />;
   else if (status === 'onboarding') content = <UsernameScreen {...username} />;
   else if (screen === 'battle') {
@@ -251,11 +260,11 @@ export function App(): ReactElement {
         methods: backend.authMethods,
         busy: account.busy,
         error: account.error?.code ?? null,
-        onRetryInit: () => void account.init(),
         onGuest: account.signInAsGuest,
         onGoogle: account.signInWithGoogle,
         onEmail: account.signInWithEmail,
       }}
+      onRetry={() => void account.retry()}
       username={{ checkFree, onSubmit: setName }}
       title={{
         botLevel,

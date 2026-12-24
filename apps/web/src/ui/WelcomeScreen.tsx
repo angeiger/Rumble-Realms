@@ -27,8 +27,6 @@ export interface WelcomeScreenProps {
   busy: boolean;
   /** Last failure of the account store. */
   error: UiErrorCode | null;
-  /** Retries restoring the session (used when no action was tried yet). */
-  onRetryInit: () => void;
   onGuest: () => Promise<boolean>;
   onGoogle: () => Promise<boolean>;
   onEmail: (email: string) => Promise<boolean>;
@@ -41,7 +39,6 @@ export function WelcomeScreen({
   methods,
   busy,
   error,
-  onRetryInit,
   onGuest,
   onGoogle,
   onEmail,
@@ -132,7 +129,7 @@ export function WelcomeScreen({
               className="btn btn--small"
               data-testid="welcome-retry"
               disabled={busy}
-              onClick={() => (retry ?? onRetryInit)()}
+              onClick={() => (retry ?? play)()}
             >
               {t('welcome.retry')}
             </button>
@@ -140,6 +137,26 @@ export function WelcomeScreen({
         )}
       </div>
       <LanguageSwitch />
+    </main>
+  );
+}
+
+/**
+ * The start failed for lack of a connection or a server. Only a new attempt is offered: signing in
+ * from here could replace the account that is stored on this device.
+ */
+export function OfflineScreen({ onRetry }: { onRetry: () => void }): ReactElement {
+  return (
+    <main className="onboard-screen onboard-screen--welcome" data-testid="offline-screen">
+      <h1 className="logo">{t('app.title')}</h1>
+      <div className="welcome__actions">
+        <div className="welcome__error" role="alert">
+          <p>{t('offline.text')}</p>
+        </div>
+        <button type="button" className="btn" data-testid="offline-retry" onClick={onRetry}>
+          {t('welcome.retry')}
+        </button>
+      </div>
     </main>
   );
 }
