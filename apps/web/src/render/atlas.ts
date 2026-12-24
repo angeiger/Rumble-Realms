@@ -47,6 +47,13 @@ const PAD = 3;
 /** Free pixels between two pictures, so that they never bleed into each other. */
 const GAP = 4;
 const TEAMS: readonly Team[] = ['own', 'enemy'];
+
+/** All drawings of the atlas that belong to units, by key; the origin is the anchor. */
+const DRAWINGS = new Map<string, (g: Graphics) => void>();
+for (const team of TEAMS) {
+  DRAWINGS.set(`ring:${team}`, (g) => drawTeamRing(g, team));
+  for (const id of FIGURE_IDS) DRAWINGS.set(`${id}:${team}`, (g) => drawFigure(g, id, team));
+}
 const MAX_SIZE = 4096;
 
 /** One picture of the atlas while it is being built. */
@@ -131,11 +138,8 @@ export class SpriteAtlas {
     const fx: Partial<Record<keyof EffectTextures, AtlasTexture>> = {};
     for (const key of Object.keys(this.rawFx) as (keyof EffectTextures)[]) fx[key] = emptyTexture();
     this.fx = fx as EffectTextures<AtlasTexture>;
-    for (const team of TEAMS) {
-      this.figures.set(`ring:${team}`, { texture: emptyTexture(), anchorX: 0, anchorY: 0 });
-      for (const id of FIGURE_IDS) {
-        this.figures.set(`${id}:${team}`, { texture: emptyTexture(), anchorX: 0, anchorY: 0 });
-      }
+    for (const key of DRAWINGS.keys()) {
+      this.figures.set(key, { texture: emptyTexture(), anchorX: 0, anchorY: 0 });
     }
     for (const char of NUMBER_CHARS) {
       this.glyphs.set(char, { texture: emptyTexture(), anchorX: 0, anchorY: 0 });
@@ -173,10 +177,8 @@ export class SpriteAtlas {
     const parts: Part[] = [];
     const garbage: Texture[] = [];
     for (const [key, entry] of this.figures) {
-      const [id, team] = key.split(':') as [FigureId | 'ring', Team];
       const g = new Graphics();
-      if (id === 'ring') drawTeamRing(g, team);
-      else drawFigure(g, id, team);
+      DRAWINGS.get(key)?.(g);
       parts.push(this.figurePart(g, entry));
     }
     for (const [char, entry] of this.glyphs) {
