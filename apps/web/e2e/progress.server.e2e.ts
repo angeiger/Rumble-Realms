@@ -4,7 +4,7 @@
  * docs/M4-BACKEND.md). Without the settings of the stack every test is skipped.
  *
  * The outcome of a bot match cannot be steered (the server draws the seed, and there is no test
- * switch in the server), so the match test plays up to three matches until one is won.
+ * switch in the server), so the match test plays well and has up to three matches to win one.
  * Preparing a saved state (gold, copies, jokers) is done directly in the database with the
  * secret key; the actions themselves then run through the UI and the real Edge Function.
  */

@@ -4,6 +4,8 @@
  * bot match through the UI. The keys come from the environment (see serverEnv.ts).
  */
 import { expect, type Page } from '@playwright/test';
+import { botPickRng, chooseBotPick, createMatch, currentPlayer } from '@rumble-realms/engine';
+import { BOT, matchConfigOf, playOnlinePick, type MatchTicket } from '@rumble-realms/shared';
 import { ADMIN_KEY, API_URL } from './serverEnv.ts';
 import { lives, parseEloLine, stat } from './helpers.ts';
 
@@ -161,7 +163,25 @@ export async function grant(
   }
 }
 
-/** Picks the first offered card whenever it is the human's turn, until the result shows. */
+/**
+ * The slot the bot "hard" would play in the place of the human, from the saved match; null if it
+ * is not the human's turn there. The server draws the seed, so a match cannot be steered, but
+ * against the easy bot this way of playing practically always wins (the first card on offer
+ * wins only about three of four matches).
+ */
+async function strongPick(page: Page): Promise<number | null> {
+  const saved = await page.evaluate(() => localStorage.getItem('rr.match.v1'));
+  if (saved === null) return null;
+  const { ticket, picks } = JSON.parse(saved) as { ticket: MatchTicket; picks: number[] };
+  const config = matchConfigOf(ticket);
+  if (config === null) throw new Error('bad ticket');
+  const match = createMatch(config);
+  for (const slot of picks) playOnlinePick(match, slot);
+  if (match.phase !== 'draft' || currentPlayer(match) === BOT) return null;
+  return chooseBotPick(match, 'hard', botPickRng(ticket.seed, picks.length));
+}
+
+/** Plays well (`strongPick`) whenever it is the human's turn, until the result shows. */
 export async function playMatchToResult(page: Page): Promise<void> {
   const speed = page.getByTestId('speed-toggle');
   if ((await speed.getAttribute('data-speed')) !== '2') await speed.click();
@@ -170,8 +190,9 @@ export async function playMatchToResult(page: Page): Promise<void> {
   const bar = page.getByTestId('draft-bar');
   while (!(await result.isVisible())) {
     const myTurn = await bar.evaluateAll((els) => els[0]?.getAttribute('data-my-turn') === 'true');
-    if (myTurn) {
-      const card = page.getByTestId('offer-card-0');
+    const slot = myTurn ? await strongPick(page) : null;
+    if (slot !== null) {
+      const card = page.getByTestId(`offer-card-${slot}`);
       if (await card.isVisible()) await card.click({ timeout: 2_000 }).catch(() => undefined);
     }
     await page.waitForTimeout(150);
