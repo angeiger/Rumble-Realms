@@ -4,7 +4,7 @@ import { AppView } from '../App.tsx';
 import type { SessionSnapshot } from '../game/types.ts';
 import { createTutorialSession } from '../game/tutorialSession.ts';
 import { fakePlayer, viewProps } from './fakes.ts';
-import { hintStep, MenuHints, spareCard } from './MenuHints.tsx';
+import { hintStep, MenuHints, newCard } from './MenuHints.tsx';
 import { ProfileScreen } from './ProfileScreen.tsx';
 import { click, find } from './testTree.ts';
 import { TutorialCard } from './TutorialCard.tsx';
@@ -13,7 +13,7 @@ import { CoachBubble, TutorialEnd, TutorialView } from './TutorialScreen.tsx';
 const noop = (): void => undefined;
 
 function view(over: Partial<SessionSnapshot> = {}, replay = false): string {
-  const session = createTutorialSession({ playerName: 'Anna', opponentName: 'Graf Tollpatsch' });
+  const session = createTutorialSession({ playerName: 'Anna', opponentName: 'Graf Tapsig' });
   return renderToString(
     <TutorialView
       snapshot={{ ...session.getSnapshot(), ...over }}
@@ -41,7 +41,7 @@ describe('practice fight on the screen', () => {
     expect(html).not.toContain('data-testid="leave-button"');
     expect(html).toContain('data-line="pick"');
     expect(html).toContain('Wähle eine Karte');
-    expect(html).toContain('Graf Tollpatsch');
+    expect(html).toContain('Graf Tapsig');
   });
 
   it('names lives and extra card as they are at that moment', () => {
@@ -53,7 +53,7 @@ describe('practice fight on the screen', () => {
       lives: [3, 2],
       roundResult: roundResult(1, [3, 2]),
     });
-    expect(lost).toContain('Diesmal bist du das!');
+    expect(lost).toContain('eine Karte extra: du!');
     const won = view({
       phase: 'roundEnd',
       turn: null,
@@ -61,7 +61,7 @@ describe('practice fight on the screen', () => {
       lives: [4, 1],
       roundResult: roundResult(0, [4, 1]),
     });
-    expect(won).toContain('Diesmal ist das Graf Tollpatsch.');
+    expect(won).toContain('eine Karte extra: Graf Tapsig.');
   });
 
   it('ends with its own screen: no result, no report, no "play again"', () => {
@@ -99,8 +99,8 @@ describe('hints in the menu', () => {
 
   it('name the new card, if there is one outside the deck', () => {
     const starter = fakePlayer({ deck: ['archer', 'knight', 'skeleton', 'healer'] });
-    expect(spareCard(starter)).toBe('musketeer');
-    expect(spareCard(fakePlayer())).toBeNull();
+    expect(newCard(starter)).toBe('musketeer');
+    expect(newCard(fakePlayer())).toBeNull();
     const html = (player = starter): string =>
       renderToString(<MenuHints player={player} tab="deck" onTab={noop} onDone={noop} />);
     expect(html()).toContain('Musketier');

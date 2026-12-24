@@ -12,12 +12,12 @@ export type LineId =
 export const LINE_MS: Readonly<Record<LineId, number | null>> = {
   pick: null,
   turns: 5000,
-  auto: 5500,
+  auto: 7000,
   lives: 6500,
   bonusFoe: 8000,
   bonusMe: 8000,
   bonusNone: 8000,
-  army: 6000,
+  army: 7500,
 };
 
 export interface Coach {
@@ -31,20 +31,19 @@ export const NEW_COACH: Coach = { seen: [], queue: [] };
 
 /** The lines that this moment of the match calls for. */
 function triggered(s: SessionSnapshot): LineId[] {
-  const inBattle = s.phase === 'intro' || s.phase === 'battle';
   if (s.round === 1 && s.phase === 'draft') {
     const picked = s.lastPick !== null && s.lastPick.player === s.me;
     if (s.turn === s.me && s.lastPick === null) return ['pick'];
     return picked ? ['turns'] : [];
   }
-  if (s.round === 1 && inBattle) return ['auto', 'lives'];
+  if (s.round === 1 && s.phase === 'battle') return ['auto', 'lives'];
   if (s.phase === 'roundEnd' && s.roundResult !== null) {
     const { lives, result } = s.roundResult;
     if (lives[0] === 0 || lives[1] === 0) return []; // no next round
     if (result.winner === 'draw') return ['bonusNone'];
     return [result.winner === s.me ? 'bonusFoe' : 'bonusMe'];
   }
-  if (s.round === 2 && inBattle) return ['army'];
+  if (s.round === 2 && s.phase === 'battle') return ['army'];
   return [];
 }
 
@@ -56,15 +55,14 @@ function fits(line: LineId, s: SessionSnapshot): boolean {
     case 'turns':
       return s.phase === 'draft';
     case 'auto':
-      return s.phase === 'intro' || s.phase === 'battle';
+    case 'army':
+      return s.phase === 'battle';
     case 'lives':
       return s.phase !== 'finished';
     case 'bonusFoe':
     case 'bonusMe':
     case 'bonusNone':
       return s.phase === 'roundEnd' || s.phase === 'draft';
-    case 'army':
-      return s.phase === 'intro' || s.phase === 'battle';
   }
 }
 

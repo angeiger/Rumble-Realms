@@ -32,7 +32,7 @@ export function CoachBubble({
   onDone: () => void;
 }): ReactElement {
   return (
-    <div className="coach" data-place={inDraft ? 'draft' : 'battle'}>
+    <div className="coach" data-place={inDraft ? 'draft' : 'battle'} data-line={line}>
       <Mascot size={64} />
       <button
         type="button"

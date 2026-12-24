@@ -3,6 +3,7 @@ import { getBackend } from './backend/index.ts';
 import type { PlayerState } from './backend/types.ts';
 import { type AccountStatus, useAccountStore } from './game/accountStore.ts';
 import { useBotStore } from './game/botStore.ts';
+import { START_DECK } from './game/config.ts';
 import { useFriendsStore } from './game/friendsStore.ts';
 import { useOnlineStore } from './game/onlineStore.ts';
 import { usePackUi } from './game/packUi.ts';
@@ -10,6 +11,7 @@ import { type Screen, type Tab, useGameStore } from './game/store.ts';
 import { tutorialDue, useTutorialStore } from './game/tutorialStore.ts';
 import { useLocale } from './i18n/useLocale.ts';
 import { t } from './i18n/index.ts';
+import { preloadFigures } from './render/figureImages.ts';
 import { uiErrorOf } from './ui/accountText.ts';
 import { PackButton } from './ui/PackButton.tsx';
 import { PackModal, type OpenOutcome } from './ui/PackModal.tsx';
@@ -210,6 +212,11 @@ export function App(): ReactElement {
   useLayoutEffect(() => {
     if (due && player !== null) useTutorialStore.getState().start(player);
   }, [due, player]);
+  // Its first offer comes at once: draw the cards while the player still chooses a name.
+  const soonTutorial = account.status === 'onboarding' || due;
+  useEffect(() => {
+    if (soonTutorial) preloadFigures(START_DECK);
+  }, [soonTutorial]);
   // Whoever goes into a real match does not need the tutorial any more.
   const userId = player?.userId ?? null;
   const inRealMatch = screen === 'battle' && !inTutorial;

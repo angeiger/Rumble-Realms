@@ -68,7 +68,7 @@ describe('lines of the mascot', () => {
   });
 
   it('explains fighting and lives one after the other in the first battle', () => {
-    let coach = run(NEW_COACH, snap(), snap({ phase: 'intro', turn: null, lastPick: pickBy(1) }));
+    let coach = run(NEW_COACH, snap(), snap({ phase: 'battle', turn: null, lastPick: pickBy(1) }));
     expect(coach.queue).toEqual(['auto', 'lives']);
     coach = coachDone(coach, 'auto');
     expect(coach.queue).toEqual(['lives']);

@@ -3,7 +3,7 @@
  * to swap one, and back to the fight. Nothing is blocked: the player may do what the hint says,
  * tap "next", or skip all of them. A target that is not there only costs the arrow.
  */
-import { CARD_IDS, type CardId } from '@rumble-realms/engine';
+import { WELCOME_PACK, type CardId } from '@rumble-realms/engine';
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import type { PlayerState } from '../backend/types.ts';
 import type { Tab } from '../game/store.ts';
@@ -20,15 +20,14 @@ export function hintStep(step: HintStep, tab: Tab, deckChanged: boolean): HintSt
   return step === 'swap' && deckChanged ? 'fight' : step;
 }
 
-/** A card the player owns but does not play yet (after the first pack: the musketeer). */
-export function spareCard(player: PlayerState): CardId | null {
-  return (
-    CARD_IDS.find((card) => player.cards[card] !== undefined && !player.deck.includes(card)) ?? null
-  );
+/** The card of the first pack, as long as the player owns it but does not play it; else null. */
+export function newCard(player: PlayerState): CardId | null {
+  const { card } = WELCOME_PACK;
+  return player.cards[card] !== undefined && !player.deck.includes(card) ? card : null;
 }
 
 /** What the arrow points at. */
-function targetOf(step: HintStep, spare: CardId | null): Element | null {
+function targetOf(step: HintStep, fresh: CardId | null): Element | null {
   const byId = (id: string): Element | null => document.querySelector(`[data-testid="${id}"]`);
   if (step === 'deck') return byId('tab-deck');
   if (step === 'fight') return byId('tab-battle');
@@ -36,7 +35,7 @@ function targetOf(step: HintStep, spare: CardId | null): Element | null {
   if (slotChosen === undefined || slotChosen === null || slotChosen === '') {
     return document.querySelector('.deck-slots');
   }
-  return spare === null ? byId('deck-grid') : byId(`deck-card-${spare}`);
+  return fresh === null ? byId('deck-grid') : byId(`deck-card-${fresh}`);
 }
 
 interface Spot {
@@ -61,28 +60,41 @@ function spotOf(root: Element, target: Element | null): Spot | null {
   };
 }
 
+/** Scrolls the collection so that `target` is its first row: the bubble covers the rows below. */
+function bringUp(target: Element | null): void {
+  const list = target?.closest('.deck-grid-scroll');
+  if (target === null || list === null || list === undefined) return;
+  list.scrollTop += target.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
+}
+
 /** Follows the target frame by frame: the pages slide, and the next target depends on taps. */
-function useSpot(root: RefObject<Element | null>, step: HintStep, spare: CardId | null) {
+function useSpot(root: RefObject<Element | null>, step: HintStep, fresh: CardId | null) {
   const [spot, setSpot] = useState<Spot | null>(null);
   useEffect(() => {
     let id = 0;
+    let last: Element | null = null;
     const follow = (): void => {
-      const next = root.current === null ? null : spotOf(root.current, targetOf(step, spare));
+      const target = targetOf(step, fresh);
+      if (target !== last) {
+        last = target;
+        bringUp(target);
+      }
+      const next = root.current === null ? null : spotOf(root.current, target);
       setSpot((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
       id = window.requestAnimationFrame(follow);
     };
     id = window.requestAnimationFrame(follow);
     return () => window.cancelAnimationFrame(id);
-  }, [root, step, spare]);
+  }, [root, step, fresh]);
   return spot;
 }
 
-function hintText(step: HintStep, spare: CardId | null): string {
+function hintText(step: HintStep, fresh: CardId | null): string {
   if (step === 'deck') return t('tutorial.hint.deck');
   if (step === 'fight') return t('tutorial.hint.fight');
-  return spare === null
+  return fresh === null
     ? t('tutorial.hint.swap')
-    : t('tutorial.hint.swapNew', { card: cardName(spare) });
+    : t('tutorial.hint.swapNew', { card: cardName(fresh) });
 }
 
 export interface MenuHintsProps {
@@ -99,8 +111,8 @@ export function MenuHints({ player, tab, onTab, onDone }: MenuHintsProps): React
   const [firstDeck] = useState(() => player.deck.join());
   const current = hintStep(step, tab, player.deck.join() !== firstDeck);
   if (current !== step) setStep(current);
-  const spare = spareCard(player);
-  const spot = useSpot(root, current, spare);
+  const fresh = newCard(player);
+  const spot = useSpot(root, current, fresh);
 
   useEffect(() => {
     if (current === 'over') onDone();
@@ -118,8 +130,8 @@ export function MenuHints({ player, tab, onTab, onDone }: MenuHintsProps): React
         <div className="hints__ring" data-testid="hint-ring" style={spot} aria-hidden="true">
           <svg
             className={`hints__arrow${spot.top < 90 ? ' hints__arrow--below' : ''}`}
-            width="44"
-            height="52"
+            width="36"
+            height="42"
             viewBox="0 0 44 52"
           >
             <path
@@ -136,7 +148,7 @@ export function MenuHints({ player, tab, onTab, onDone }: MenuHintsProps): React
         <Mascot size={64} />
         <div className="bubble bubble--hint">
           <span role="status" data-testid="hint-text">
-            {hintText(current, spare)}
+            {hintText(current, fresh)}
           </span>
           <div className="hints__buttons">
             <button type="button" className="hints__skip" data-testid="hints-skip" onClick={onDone}>

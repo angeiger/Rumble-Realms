@@ -98,12 +98,18 @@ button.bubble:focus-visible {
 
 /* Draft: on the free meadow between the offer (centred on 50%) and the own units. */
 .coach[data-place='draft'] {
-  top: calc(50% + var(--offer-half-height, 112px) + 6px);
+  top: calc(50% + var(--offer-half-height, min(112px, 29vw)) + 6px);
 }
 
 /* Battle: just above the line with the own lives. */
 .coach[data-place='battle'] {
   bottom: calc(50px + env(safe-area-inset-bottom));
+}
+
+/* The first line of a battle waits until the units in the back row have marched off. */
+.coach[data-place='battle'][data-line='auto'],
+.coach[data-place='battle'][data-line='army'] {
+  animation-delay: 1.8s;
 }
 
 /* What the line is about glows. */
@@ -146,8 +152,8 @@ button.bubble:focus-visible {
 
 .hints__arrow {
   position: absolute;
-  left: calc(50% - 22px);
-  bottom: calc(100% + 6px);
+  left: calc(50% - 18px);
+  bottom: calc(100% + 3px);
   animation: arrow-hop 0.6s ease-in-out infinite alternate;
 }
 
