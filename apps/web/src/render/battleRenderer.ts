@@ -441,7 +441,13 @@ class Scene implements BattleRenderer {
       case 'summon': {
         fieldToScreen(this.layout, this.me, e.x, e.y, this.a);
         const unit = unitById(battle, e.unit);
-        const style = summonStyle(e.card, unit?.variant ?? 'normal', unit?.ghost ?? false);
+        // Healers only "summon" by reviving; a revived mini golem is still drawn as one.
+        const revived = unitById(battle, e.summoner)?.card === 'healer';
+        const style = summonStyle(
+          e.card,
+          revived ? 'revived' : (unit?.variant ?? 'normal'),
+          unit?.ghost ?? false,
+        );
         this.effects.summon(style, this.a.x, this.a.y);
         break;
       }

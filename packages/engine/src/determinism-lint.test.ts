@@ -25,6 +25,13 @@ describe('engine determinism lint rule (SPEC 6.1)', () => {
     'export const x = setTimeout(() => 0, 1);',
     'export const x = setInterval(() => 0, 1);',
     'export const x = globalThis.Math.random();',
+    'export const x = 2 ** 0.5;',
+    'export const x = crypto.randomUUID();',
+    'export const x = (1234).toLocaleString();',
+    "export const x = 'a'.localeCompare('b');",
+    'export const x = new Intl.NumberFormat();',
+    'export const x = setImmediate(() => 0);',
+    "import { randomInt } from 'node:crypto'; export const x = randomInt(5);",
   ])('rejects %s', async (code) => {
     expect(await errorCount(code, engineFile)).toBeGreaterThan(0);
   });

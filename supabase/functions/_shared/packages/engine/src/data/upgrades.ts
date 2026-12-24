@@ -115,9 +115,9 @@ export const UPGRADES: Readonly<Record<CardId, readonly [UpgradeDef, UpgradeDef,
     {
       id: 'shroomling.contagious',
       implemented: true,
-      params: { radius: 1000, damagePerSecond: 15, durationTicks: 60 },
+      params: { radius: 1000, damagePerSecond: 25, durationTicks: 60 },
     },
-    // Myzel: neighbouring shroomlings heal each other by 5 HP/s (neighbours: r 1.5)
+    // Myzel: neighbouring shroomlings heal each other by 5 HP/s (level 1; neighbours: r 1.5)
     { id: 'shroomling.mycelium', implemented: true, params: { healPerSecond: 5, radius: 1500 } },
   ],
   pyromancer: [
@@ -141,7 +141,7 @@ export const UPGRADES: Readonly<Record<CardId, readonly [UpgradeDef, UpgradeDef,
     { id: 'necromancer.lich_form', implemented: true, params: { hpBps: 5000 } },
   ],
   beetle: [
-    // Säurepfütze: the impact leaves acid for 3 s (25 damage/s); radius = shell radius r 1.5
+    // Säurepfütze: the impact leaves acid for 3 s (25 damage/s, r 1.5: wider than the shell)
     {
       id: 'beetle.acid_pool',
       implemented: true,

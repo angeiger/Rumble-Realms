@@ -272,10 +272,6 @@ export function simulateToEnd(b: BattleState): BattleResult {
 }
 
 /**
- * First tick of the battle. Assassins fix their jump target (D-049): the cell of the ground
- * enemy farthest from them right now; ties: smaller id. Without a ground enemy no jump.
- */
-/**
  * Fixes the jump cell of assassin `u`: the cell of the living ground enemy farthest from it;
  * ties: smaller id. False (and no cell) if there is none.
  */
@@ -300,30 +296,16 @@ function aimJump(b: BattleState, u: UnitState): boolean {
   return true;
 }
 
+/**
+ * First tick of the battle: the assassins fix their jump target (D-049), the ground enemy
+ * farthest from them right now. Without a ground enemy no jump.
+ */
 function beginBattle(b: BattleState): void {
   b.started = true;
   for (const u of b.units) {
     const jump = CARDS[u.card].shadowJump;
     if (jump === undefined) continue;
-    let far: UnitState | undefined;
-    let farDist = -1;
-    for (const o of b.units) {
-      if (o.owner === u.owner || o.hp <= 0 || o.layer !== GROUND) continue;
-      const d = distSq(u.x, u.y, o.x, o.y);
-      if (d > farDist) {
-        far = o;
-        farDist = d;
-      }
-    }
-    if (far === undefined) {
-      u.jumpTick = -1;
-      u.jumpX = -1;
-      u.jumpY = -1;
-    } else {
-      u.jumpTick = b.tick + jump.chargeTicks;
-      u.jumpX = far.x;
-      u.jumpY = far.y;
-    }
+    u.jumpTick = aimJump(b, u) ? b.tick + jump.chargeTicks : -1;
   }
 }
 
@@ -428,17 +410,19 @@ function tickStatus(b: BattleState, events: Events): void {
 
 /**
  * Myzel: every shroomling with the upgrade heals each other living shroomling of its owner
- * within r 1.5 by 5 HP per second, spread over the ticks without rounding loss (D-025).
+ * within r 1.5 by 5 HP per second, scaled with the healing one's level like all healing (SPEC
+ * 6.3) and spread over the ticks without rounding loss (D-025).
  */
 function tickMycelium(b: BattleState): void {
   const tick = b.tick;
-  const amount =
-    idiv(MYCELIUM_HPS * (tick + 1), TICKS_PER_SECOND) - idiv(MYCELIUM_HPS * tick, TICKS_PER_SECOND);
-  if (amount <= 0) return;
   const units = b.units;
   for (let i = 0; i < units.length; i++) {
     const h = units[i] as UnitState;
     if (h.hp <= 0 || !unitHas(h, MYCELIUM)) continue;
+    const perSecond = scaleByLevel(MYCELIUM_HPS, h.level);
+    const amount =
+      idiv(perSecond * (tick + 1), TICKS_PER_SECOND) - idiv(perSecond * tick, TICKS_PER_SECOND);
+    if (amount <= 0) continue;
     for (let j = 0; j < units.length; j++) {
       const o = units[j] as UnitState;
       if (o === h || o.owner !== h.owner || o.card !== MYCELIUM.card) continue;
@@ -767,8 +751,11 @@ function chooseHealerTarget(b: BattleState, u: UnitState, def: CardDef): void {
       weakestDist = d;
     }
   }
-  if (!fighterLeft) setTarget(b, u, nearestEnemy(u, def, b.tick, 0), 'attack');
-  else if (weakest !== undefined) setTarget(b, u, weakest, 'heal');
+  if (!fighterLeft) {
+    // Spott binds a healer as soon as it attacks at all.
+    const t = tauntActive ? taunter(u, def, b.tick, 0) : undefined;
+    setTarget(b, u, t ?? nearestEnemy(u, def, b.tick, 0), 'attack');
+  } else if (weakest !== undefined) setTarget(b, u, weakest, 'heal');
   else if (nearestInjured !== undefined) setTarget(b, u, nearestInjured, 'heal');
   else setTarget(b, u, nearestAlly, 'follow');
 }
@@ -989,12 +976,17 @@ function ability(b: BattleState, u: UnitState, def: CardDef, events: Events): vo
     // Wachstum: +15 % damage per stack (additive), at most 3 stacks; for a champion 15 % of
     // its doubled damage.
     u.stacks++;
-    u.powerBps += u.champion ? applyBps(GROWTH_BPS, CHAMPION_POWER_BPS) : GROWTH_BPS;
+    u.powerBps += growthStep(u);
     if (u.stacks < GROWTH_MAX) u.abilityTick = b.tick + GROWTH_INTERVAL;
   } else if (unitHas(u, METEOR)) {
     u.abilityTick = b.tick + METEOR_INTERVAL;
     meteor(b, u, def, events);
   }
+}
+
+/** Wachstum: what one stack adds to `powerBps`. */
+function growthStep(u: UnitState): number {
+  return u.champion ? applyBps(GROWTH_BPS, CHAMPION_POWER_BPS) : GROWTH_BPS;
 }
 
 /**
@@ -1503,9 +1495,11 @@ function scaleSpawn(unit: UnitState, bps: number): void {
 
 /**
  * Wiederbelebung: the living ally healer with the upgrade and a charge left, lowest id first,
- * whose heal range covers the dead unit brings it back on its cell with 50 % HP (a new unit
- * of the same card, battle only; a champion stays one). Assumptions: the charge belongs to each healer; a revived
- * unit is new (fresh cooldowns and statuses) but gets no revive charge of its own.
+ * whose heal range covers the dead unit brings it back on its cell with 50 % HP (battle only).
+ * It is what it was: a champion or giant stays one, and a zombie, daughter TNT, mini golem or
+ * summoned skeleton keeps its smaller hit points and damage and the upgrade it has lost
+ * (D-108). Assumptions: the charge belongs to each healer; a revived unit has fresh cooldowns
+ * and statuses (also no growth) but gets no revive charge of its own.
  */
 function revive(b: BattleState, dead: UnitState, events: Events): void {
   // Assumption: a necromancer with Lich-Form (and its ghost) is never revived, so that it
@@ -1521,8 +1515,13 @@ function revive(b: BattleState, dead: UnitState, events: Events): void {
     if (r === undefined) return;
     h.reviveLeft--;
     r.reviveLeft = 0;
-    r.variant = 'revived';
-    if (dead.champion) makeChampion(r);
+    r.up = dead.up;
+    // Army units show that they were revived; all others keep the look of what they are.
+    r.variant = dead.summonerId === 0 ? 'revived' : dead.variant;
+    r.giant = dead.giant;
+    r.champion = dead.champion;
+    r.powerBps = dead.powerBps - dead.stacks * growthStep(dead);
+    r.maxHp = dead.maxHp;
     r.hp = Math.max(1, applyBps(r.maxHp, REVIVE_HP_BPS));
     return;
   }
@@ -1590,11 +1589,13 @@ function deathEffects(b: BattleState, u: UnitState, events: Events): void {
       scaleSpawn(g, RUBBLE_BPS);
     }
   }
+  let risen = false;
   if (unitHas(u, UNDEAD)) {
     // Untot (assumption): the zombie spawns at once on the skeleton's cell but lies there
     // for 2 s (stunned, untargetable, invulnerable), then rises. It rises only once.
     const z = spawnNear(b, u.owner, u.card, u.level, u.tx, u.ty, u.id, events);
     if (z !== undefined) {
+      risen = true;
       z.up &= ~UNDEAD.bit;
       z.variant = 'zombie';
       // 40 % of the hit points the skeleton had, with its damage (a summoned one is weaker).
@@ -1607,7 +1608,8 @@ function deathEffects(b: BattleState, u: UnitState, events: Events): void {
       setInvulnerable(z, UNDEAD_DELAY, b.tick);
     }
   }
-  revive(b, u, events);
+  // A skeleton that rises as a zombie is not revived as well; its zombie can be (D-108).
+  if (!risen) revive(b, u, events);
   soulHarvest(b, u, events);
   const cloud = def.deathCloud;
   if (cloud !== undefined) {

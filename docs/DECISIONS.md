@@ -1211,3 +1211,21 @@ gespeichert im Browser. Gefällt der Klang nicht, lassen sich einzelne Effekte s
 
 Die SPEC nennt beides nur als freiwillig (Abschnitt 13, M6). Andreas hat am 24.12.2026 entschieden, beides wegzulassen. Die
 App bleibt eine installierbare Web-App.
+
+### D-108 Engine-Version 7: Korrekturen aus der Schlussprüfung (ergänzt D-064)
+
+Ein Abgleich aller Einheiten und Upgrades mit der SPEC hat wenige Abweichungen gefunden. Sie sind gemeinsam behoben:
+
+- **Wiederbelebung (Fehler):** Wer zurückkehrt, ist wieder das, was er war, mit 50 % LP. Bisher kam ein Mini-Golem als voller
+  Golem zurück, ein beschworenes Skelett als normales, eine Tochter-TNT als volles TNT und ein Riesenpilz als kleiner Pilzling.
+  Wachstum und Abklingzeiten beginnen neu. Ein Skelett mit **Untot** steht nur als Zombie auf und wird nicht zusätzlich
+  wiederbelebt (wie bei der Lich-Form); sein Zombie kann wiederbelebt werden.
+- **Myzel** heilt auf höherem Kartenlevel mehr (5 LP/s auf Level 1, 7 auf Level 5), wie SPEC 6.3 es für jede Heilung verlangt.
+- **Ansteckend:** Die Folgewolke ist so stark wie die Wolke des Pilzlings (25 statt 15 Schaden/s). Der alte Wert war beim
+  Umstellen der Kartenwerte (D-078) stehen geblieben.
+- **Spott** bindet auch einen Heiler, der angreift, weil er keine Verbündeten mehr hat.
+- **Sicherheitsnetz:** 24 festgehaltene Kämpfe mit allen 16 Karten und allen Upgrades (`golden/battles.json`) zusätzlich zum
+  Golden Replay, das nur 8 Karten enthält. Ein Versuch mit 217 einzeln veränderten Werten zeigt: Fast jede Änderung fällt auf.
+- **Prüfregel für die Engine** strenger: auch `**`, `crypto`, `Intl`, Sprachfunktionen und Node-Module sind gesperrt.
+
+App und Server müssen dieselbe Version haben, also beides zusammen ausliefern (`docs/DEPLOY.md`).

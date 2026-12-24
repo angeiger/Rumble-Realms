@@ -17,6 +17,7 @@ import {
   TIME_LIMIT_TICKS,
   UPGRADES,
   applyPick,
+  createGoldenBattles,
   createGoldenReplay,
   createMatch,
   endRound,
@@ -126,6 +127,7 @@ Commands:
             --seed N        start seed (default ${DEFAULT_SEED})
             --chooser L     bot whose choice is counted (default medium; hard is slow)
   golden  Print the JSON for packages/engine/src/golden/replay.json (use: pnpm --silent sim golden > file)
+  golden-battles  The same for packages/engine/src/golden/battles.json
 
 Default decks: ${START_DECK.join(', ')}
 Cards: ${CARD_IDS.join(', ')}
@@ -805,6 +807,10 @@ function main(argv: string[]): number {
       case 'golden':
         parseOptions(rest, [], []);
         console.log(JSON.stringify(createGoldenReplay(), null, 2));
+        return 0;
+      case 'golden-battles':
+        parseOptions(rest, [], []);
+        console.log(JSON.stringify(createGoldenBattles(), null, 2));
         return 0;
       default:
         throw new UsageError(`Unknown command "${command}". Try --help.`);

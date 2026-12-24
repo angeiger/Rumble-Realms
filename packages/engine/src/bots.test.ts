@@ -341,8 +341,8 @@ describe('botPickRng (one stream per bot decision)', () => {
    * picks of a client against its own. If this test fails, a bot strategy, its data or its
    * stream changed: raise ENGINE_VERSION (D-006) and update the expected picks here.
    */
-  it('keeps the bot decisions of engine version 6 (medium against easy)', () => {
-    expect(ENGINE_VERSION).toBe(6);
+  it('keeps the bot decisions of engine version 7 (medium against easy)', () => {
+    expect(ENGINE_VERSION).toBe(7);
     const deck: CardId[] = ['knight', 'bat', 'archer', 'pyromancer'];
     const who: BotLevelId[] = ['medium', 'easy'];
     const end = playMatch(
@@ -359,7 +359,7 @@ describe('botPickRng (one stream per bot decision)', () => {
     expect(end.winner).toBe(PINNED_WINNER);
   });
 
-  it('keeps the bot decisions of engine version 6 (hard)', () => {
+  it('keeps the bot decisions of engine version 7 (hard)', () => {
     const picks = [21, 22, 23].map((seed) => {
       const state = lateState(seed);
       return chooseBotPick(state, 'hard', botPickRng(state.config.seed, state.picks.length));
@@ -367,7 +367,7 @@ describe('botPickRng (one stream per bot decision)', () => {
     expect(picks).toEqual(PINNED_HARD);
   });
 
-  it('keeps the bot decisions of engine version 6 (master)', () => {
+  it('keeps the bot decisions of engine version 7 (master)', () => {
     const states = [21, 22, 23].flatMap((seed) => [
       lateState(seed),
       matchFor(BOT_PROFILES[0]!.deck, seed),
