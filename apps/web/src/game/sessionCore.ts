@@ -22,6 +22,7 @@ import {
   type RoundOutcome,
   type Winner,
 } from '@rumble-realms/engine';
+import { useBattleSpeed } from './battleSpeed.ts';
 import { INTRO_MS, MAX_FRAME_MS, ROUND_END_MS, TICK_MS } from './config.ts';
 import type {
   BattleSpeed,
@@ -45,6 +46,12 @@ export interface SessionCoreOptions {
     slot(match: MatchState): number;
     /** Time since the pick before (or the start of the draft) until it is played. */
     delayMs: number;
+    /**
+     * Whether `slot` can be called; without it, always. Asked in every `advance` while the pick
+     * is due, also before `delayMs` is over, so that a calculation can start early. `waitedMs`
+     * is the time counted towards `delayMs`. The pick is played once both are fulfilled.
+     */
+    ready?(match: MatchState, waitedMs: number): boolean;
   };
   /** Called after every pick with all picks of the match so far. `own`: made by `play`. */
   onPick?: (picks: readonly number[], own: boolean) => void;
@@ -141,7 +148,8 @@ export function createSessionCore(options: SessionCoreOptions): SessionCore {
   const events: BattleEvent[] = [];
 
   let phase: SessionPhase = phaseOf(match);
-  let speed: BattleSpeed = 1;
+  // Every match starts at the speed the player chose in the settings (SPEC 10).
+  let speed: BattleSpeed = useBattleSpeed.getState().speed;
   let roundResult: RoundOutcome | null = lastRound(match);
   /** Set by `finish`: the match ended without being played to its end. */
   let forced: { winner: Winner; lives: [number, number] } | null = null;
@@ -249,6 +257,8 @@ export function createSessionCore(options: SessionCoreOptions): SessionCore {
     setSpeed(next) {
       if ((next !== 1 && next !== 2) || next === speed) return;
       speed = next;
+      // The button in the battle changes the saved choice as well.
+      useBattleSpeed.getState().setSpeed(next);
       publish();
     },
 
@@ -261,7 +271,9 @@ export function createSessionCore(options: SessionCoreOptions): SessionCore {
       switch (phase) {
         case 'draft': {
           timerMs += dt;
-          if (timerMs >= auto.delayMs && auto.due(match)) {
+          if (!auto.due(match)) break;
+          const ready = auto.ready?.(match, timerMs) ?? true;
+          if (ready && timerMs >= auto.delayMs) {
             playSlot(auto.slot(match));
             options.onPick?.([...match.picks], false);
             changed = true;

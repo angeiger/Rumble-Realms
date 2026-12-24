@@ -24,6 +24,7 @@ import type { BotLevelId, MatchState, PlayerConfig } from '../../engine/src/inde
 import { HARD_CHECK_MAX, MAX_REPORTED_PICKS, VERIFY_BUDGET_MS } from './data/server.ts';
 import {
   BOT,
+  botMatchMinMs,
   botPlayerConfig,
   botProfileOf,
   HUMAN,
@@ -233,6 +234,14 @@ describe('nextBotPick', () => {
   );
 });
 
+describe('botMatchMinMs', () => {
+  it('adds the waits of the app: bot picks, intro, battle at full speed, round end', () => {
+    expect(botMatchMinMs({ rounds: 0, battleTicks: 0, botPicks: 0 })).toBe(0);
+    // 4 * 1000 + 2 * (900 + 2500) + 300 ticks of 50 ms at speed 2
+    expect(botMatchMinMs({ rounds: 2, battleTicks: 300, botPicks: 4 })).toBe(18_300);
+  });
+});
+
 describe('verifyBotMatch: honest matches', () => {
   it.each(['easy', 'medium'] as BotLevelId[])(
     'accepts honest %s matches with the winner of the direct simulation',
@@ -246,6 +255,7 @@ describe('verifyBotMatch: honest matches', () => {
           winner: state.winner,
           outcome: outcomeOf(state.winner!),
           rounds: state.rounds.length,
+          battleTicks: state.rounds.reduce((sum, r) => sum + r.result.ticks, 0),
           botPicks: botIndexes.length,
           botPicksChecked: botIndexes.length,
         });

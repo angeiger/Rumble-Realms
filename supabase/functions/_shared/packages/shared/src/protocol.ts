@@ -33,6 +33,8 @@ export const API_ERROR_CODES = [
   'bad_request',
   /** Unexpected server failure; nothing was changed. */
   'internal',
+  /** Too many calls of this account in this minute; nothing was done. Try again later. */
+  'rate_limited',
 
   /** Not 3-16 characters of a-z A-Z 0-9 _ (SPEC 9). */
   'username_invalid',
@@ -72,9 +74,15 @@ export const API_ERROR_CODES = [
    * 'abandoned' answers a repeated report of a match that was dropped without booking.
    */
   'match_rejected',
+  /**
+   * The match was reported sooner than the app can have shown it. It stays open; the same
+   * report is accepted later.
+   */
+  'report_too_early',
 
   /** No such pack of this player. */
   'pack_not_found',
+  /** Only if the content is unknown; else `open_pack` answers with it again. */
   'pack_already_opened',
 
   /** No player with this username (friend_request), or no such friendship row (respond/remove). */
@@ -86,8 +94,8 @@ export const API_ERROR_CODES = [
   /** The caller has already sent a request to this player that is still open. */
   'request_pending',
   /**
-   * The caller or the other player has reached MAX_FRIENDSHIPS rows (friends plus open
-   * requests both ways), so no new request between them is possible.
+   * The caller or the other player has reached MAX_FRIENDSHIPS friends plus sent requests, or
+   * the other player has as many unanswered requests, so no new request is possible.
    */
   'friend_limit',
 
@@ -184,7 +192,16 @@ export interface OnlineBooking {
   gold: number;
   arenaUnlocked: boolean;
   packId: string | null;
+  /** The two have played PAIR_DAILY_MATCHES ranked matches today: no Elo change, no pack. */
+  pairLimit: boolean;
 }
+
+/**
+ * Why a ranked match gave less than usual:
+ * - `early_end`: it ended before PACK_MIN_ROUNDS rounds, so the winner gets no pack.
+ * - `pair_limit`: see `OnlineBooking.pairLimit`.
+ */
+export type NoRewardReason = 'early_end' | 'pair_limit';
 
 /** An open invitation as its host and the challenged friend see it. */
 export interface InviteInfo {
@@ -271,6 +288,7 @@ export interface ApiActions {
    * `MatchState.picks`). The server replays the match, checks the bot's picks and books Elo
    * and reward. Reporting a match again returns the booked result (`repeated: true`). A
    * report that can never become valid is answered with `match_rejected` and counts as a loss.
+   * A report that comes sooner than the app can show the match gives `report_too_early`.
    *
    * For an online match the server knows the result already: the report only asks for the
    * booking from the caller's side (`repeated: true`, picks ignored; `match_rejected` with
@@ -291,9 +309,14 @@ export interface ApiActions {
       /** The unopened reward pack after a win, else null. */
       packId: string | null;
       repeated: boolean;
+      /** Only if there is a reason to show (ranked matches; missing from older servers). */
+      noReward?: NoRewardReason;
     };
   };
-  /** Rolls and books the content of an unopened pack (SPEC 7.4). */
+  /**
+   * Rolls and books the content of an unopened pack (SPEC 7.4). For an opened pack it gives the
+   * same answer again and books nothing, because the first answer may have been lost.
+   */
   open_pack: {
     request: { packId: string };
     response: { reward: PackReward; cardUnlocked: boolean };
@@ -454,6 +477,8 @@ export interface PackRow {
   match_id: string | null;
   opened: boolean;
   contents: PackReward | null;
+  /** Whether opening it unlocked the card; null while unopened and for packs opened long ago. */
+  card_unlocked: boolean | null;
 }
 
 /** A row of `friendships` (readable by both sides). `user_id` sent the request. */

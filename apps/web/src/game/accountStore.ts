@@ -20,9 +20,20 @@ import {
 } from '@rumble-realms/shared';
 import { create } from 'zustand';
 import { getBackend } from '../backend/index.ts';
-import type { AuthUser, PlayerState } from '../backend/types.ts';
+import {
+  RequestRefusedError,
+  SignedOutError,
+  type AuthUser,
+  type PlayerState,
+} from '../backend/types.ts';
+import { START_PATIENCE_MS } from './config.ts';
+import { onPageReturn } from './pageEvents.ts';
 
-export type AccountStatus = 'loading' | 'signedOut' | 'onboarding' | 'ready';
+/**
+ * `signedOut`: there is certainly no session, a new account may be created. `offline`: the player
+ * could not be loaded, a session may well be stored; the only way on is to try again.
+ */
+export type AccountStatus = 'loading' | 'offline' | 'signedOut' | 'onboarding' | 'ready';
 
 export interface AccountError {
   code: ApiErrorCode | 'unavailable';
@@ -41,13 +52,16 @@ export interface AccountStore {
 
   /** Restores the session and loads the player. Harmless to call more than once. */
   init: () => Promise<void>;
+  /** Tries to load again (status `offline`); never signs in or out by itself. */
+  retry: () => Promise<void>;
   /** The sign-in and link actions resolve to true if the backend accepted them. */
   signInAsGuest: () => Promise<boolean>;
   signInWithGoogle: () => Promise<boolean>;
   signInWithEmail: (email: string) => Promise<boolean>;
   linkGoogle: () => Promise<boolean>;
   linkEmail: (email: string) => Promise<boolean>;
-  signOut: () => Promise<void>;
+  /** True if the session has ended; else it goes on as before and `error` says why. */
+  signOut: () => Promise<boolean>;
   /** Reloads the player; never blocked by `busy`. */
   refresh: () => Promise<void>;
 
@@ -75,24 +89,74 @@ let started = false;
 let unsubscribe: (() => void) | null = null;
 /** Bumped by every load, so that a slow older load cannot overwrite a newer state. */
 let epoch = 0;
+/** Counts the attempts to restore the session; only the newest one decides. */
+let attempt = 0;
+/** The network came back while an attempt was still running: if it fails, try once more. */
+let onceMore = false;
 
 export const useAccountStore = create<AccountStore>()((set, get) => {
-  /** Loads the player of `user` into the store. Throws if the backend is unavailable. */
-  async function load(user: AuthUser): Promise<void> {
+  /**
+   * Loads the player of `user` into the store; user and player change together. False if that
+   * failed: the store then already says so.
+   */
+  async function load(user: AuthUser): Promise<boolean> {
     const mine = ++epoch;
-    set({ user });
-    const player = await getBackend().loadPlayer();
-    if (mine !== epoch) return;
-    set({ user, player, status: statusFor(player) });
+    try {
+      const player = await getBackend().loadPlayer();
+      if (mine === epoch) set({ user, player, status: statusFor(player), error: null });
+      return true;
+    } catch (cause) {
+      if (mine === epoch) loadFailed(cause, user);
+      return false;
+    }
+  }
+
+  function loadFailed(cause: unknown, user: AuthUser | null): void {
+    if (cause instanceof SignedOutError) {
+      signedOut();
+      return;
+    }
+    const s = get();
+    // Whoever is in the game stays there with the data of a moment ago.
+    if (s.player !== null && (user === null || s.user?.id === user.id)) fail(cause);
+    else set({ user: null, player: null, status: 'offline', error: { code: 'unavailable' } });
   }
 
   function signedOut(): void {
     epoch++;
-    set({ user: null, player: null, status: 'signedOut' });
+    set({ user: null, player: null, status: 'signedOut', error: null });
   }
 
-  function fail(): void {
-    set({ error: { code: 'unavailable' } });
+  function fail(cause?: unknown): void {
+    set({ error: { code: cause instanceof RequestRefusedError ? 'internal' : 'unavailable' } });
+  }
+
+  /** Restores the session and loads the player. */
+  async function restore(again: boolean): Promise<void> {
+    const mine = ++attempt;
+    onceMore = false;
+    set({ status: 'loading', error: null });
+    // The auth client alone tries for almost half a minute. The attempt goes on in the background.
+    const patience = setTimeout(() => {
+      if (mine === attempt && get().status === 'loading') loadFailed(null, null);
+    }, START_PATIENCE_MS);
+    try {
+      const user = await getBackend().getUser(again);
+      if (mine !== attempt) return;
+      if (user) await load(user);
+      else signedOut();
+    } catch (cause) {
+      if (mine === attempt) loadFailed(cause, null);
+    } finally {
+      clearTimeout(patience);
+    }
+    if (mine === attempt && onceMore && get().status === 'offline') await restore(true);
+  }
+
+  function onReturn(): void {
+    const { status } = get();
+    if (status === 'offline') void restore(true);
+    else if (status === 'loading') onceMore = true;
   }
 
   function onAuth(user: AuthUser | null): void {
@@ -106,17 +170,17 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
       set({ user });
       return;
     }
-    load(user).catch(fail);
+    void load(user);
   }
 
-  /** Runs one exclusive action; BackendUnavailableError and any other throw become `unavailable`. */
+  /** Runs one exclusive action; a throw becomes `error` (see `fail`). */
   async function exclusive<T>(run: () => Promise<T>, onFail: T): Promise<T> {
     if (get().busy) return onFail;
     set({ busy: true, error: null });
     try {
       return await run();
-    } catch {
-      fail();
+    } catch (cause) {
+      fail(cause);
       return onFail;
     } finally {
       set({ busy: false });
@@ -132,17 +196,12 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
       const res = await getBackend().call(action, request);
       if (!res.ok) {
         set({ error: { code: res.error.code } });
-        if (res.error.code === 'unauthorized') signedOut();
+        // Perhaps only the token was too old: the session ends only if the server says so.
+        if (res.error.code === 'unauthorized' && !(await getBackend().checkSession())) signedOut();
         return res;
       }
       const user = get().user;
-      if (user) {
-        try {
-          await load(user);
-        } catch {
-          fail();
-        }
-      }
+      if (user) await load(user);
       return res;
     }, UNAVAILABLE);
   }
@@ -165,29 +224,22 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
     async init() {
       if (started) return;
       started = true;
-      const backend = getBackend();
-      try {
-        unsubscribe = backend.onAuthChange(onAuth);
-        const user = await backend.getUser();
-        if (!user) {
-          signedOut();
-          return;
-        }
-        await load(user);
-      } catch {
-        // Allow a later init() to retry once the network is back.
-        started = false;
-        unsubscribe?.();
-        unsubscribe = null;
-        set({ status: 'signedOut', error: { code: 'unavailable' } });
-      }
+      const stopAuth = getBackend().onAuthChange(onAuth);
+      const stopReturn = onPageReturn(onReturn);
+      unsubscribe = () => {
+        stopAuth();
+        stopReturn();
+      };
+      await restore(false);
+    },
+
+    async retry() {
+      if (get().status === 'offline') await restore(true);
     },
 
     signInAsGuest() {
       return exclusive(async () => {
-        const user = await getBackend().signInAsGuest();
-        await load(user);
-        return true;
+        return load(await getBackend().signInAsGuest());
       }, false);
     },
     signInWithGoogle: () => simple(() => getBackend().signInWithGoogle()),
@@ -195,21 +247,17 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
     linkGoogle: () => simple(() => getBackend().linkGoogle()),
     linkEmail: (email) => simple(() => getBackend().linkEmail(email)),
 
-    async signOut() {
-      await exclusive(async () => {
+    signOut() {
+      return exclusive(async () => {
         await getBackend().signOut();
         signedOut();
-      }, undefined);
+        return true;
+      }, false);
     },
 
     async refresh() {
       const user = get().user;
-      if (!user) return;
-      try {
-        await load(user);
-      } catch {
-        fail();
-      }
+      if (user) await load(user);
     },
 
     setUsername: (username) => api('set_username', { username }),
@@ -217,7 +265,13 @@ export const useAccountStore = create<AccountStore>()((set, get) => {
     levelUp: (card) => api('level_up_card', { card }),
     unlockUpgrade: (card, upgrade) => api('unlock_upgrade', { card, upgrade }),
     spendJokers: (card, copies) => api('spend_jokers', { card, copies }),
-    openPack: (packId) => api('open_pack', { packId }),
+    async openPack(packId) {
+      const res = await api('open_pack', { packId });
+      // The pack may be open although the answer got lost: show what the server has. Trying
+      // again gives the same content.
+      if (!res.ok && res !== BUSY) void get().refresh();
+      return res;
+    },
     createMatch: (botLevel, pending) =>
       api('create_match', {
         botLevel,
@@ -234,6 +288,8 @@ export function resetAccountStoreForTests(): void {
   unsubscribe = null;
   started = false;
   epoch++;
+  attempt++;
+  onceMore = false;
   useAccountStore.setState(
     { status: 'loading', user: null, player: null, busy: false, error: null },
     false,

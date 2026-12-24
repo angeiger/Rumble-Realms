@@ -12,6 +12,13 @@ export const TICK_MS = 50;
 export const INTRO_MS = 900;
 /** How long the round result stays on screen before the next draft starts. */
 export const ROUND_END_MS = 2500;
+/**
+ * A bot's pick is played this long after the pick before it, for the feel of a real opponent
+ * (SPEC 4.3). The app cannot leave this time out.
+ */
+export const BOT_THINK_MS = 1000;
+/** Highest speed at which the app shows a battle. A battle cannot be skipped. */
+export const MAX_BATTLE_SPEED = 2;
 
 // --- Turn clock ---
 

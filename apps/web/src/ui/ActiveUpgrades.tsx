@@ -2,6 +2,7 @@ import type { CardId } from '@rumble-realms/engine';
 import { useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n/index.ts';
+import { tn } from '../i18n/plural.ts';
 import type { Team } from '../render/figures.ts';
 import { cardName } from './CardView.tsx';
 import { FigureImage } from './FigureImage.tsx';
@@ -97,19 +98,21 @@ export function ActiveUpgrades({
         className="upg-strip"
         data-testid={testId}
         data-count={list.length}
-        aria-label={t('battle.upgradesCount', { name, count: list.length })}
+        aria-label={tn('battle.upgradesCount', list.length, { name })}
         onClick={(e) => setHost(e.currentTarget.closest('.battle') ?? document.body)}
       >
-        {cards.map((card) => (
-          <span className="upg-chip" key={card} data-card={card}>
-            <FigureImage card={card} team={team} />
-            <span className="upg-chip__dots" aria-hidden="true">
-              {maskIndices(masks[card] ?? 0).map((i) => (
-                <span className="upg-chip__dot" key={i} />
-              ))}
+        <span className="upg-strip__bar">
+          {cards.map((card) => (
+            <span className="upg-chip" key={card} data-card={card}>
+              <FigureImage card={card} team={team} />
+              <span className="upg-chip__dots" aria-hidden="true">
+                {maskIndices(masks[card] ?? 0).map((i) => (
+                  <span className="upg-chip__dot" key={i} />
+                ))}
+              </span>
             </span>
-          </span>
-        ))}
+          ))}
+        </span>
       </button>
       {host !== null &&
         createPortal(

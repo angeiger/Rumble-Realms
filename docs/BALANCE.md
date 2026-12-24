@@ -6,7 +6,7 @@
 
 | Parameter                                                                      | Wert                      |
 | ------------------------------------------------------------------------------ | ------------------------- |
-| ENGINE_VERSION                                                                 | 6                         |
+| ENGINE_VERSION                                                                 | 7                         |
 | Start-Seed (`--seed`)                                                          | 20260101                  |
 | Picks pro Karte im Kartenduell (`--picks`)                                     | 3 (Zusatzspalten 1 und 6) |
 | Level im Kartenduell, Deckduell, Karte im Deck und Spiegel-Matches (`--level`) | 1 (max. 5)                |
@@ -14,7 +14,7 @@
 | Matches für die Siegquote je Karte im Deck (`--card-matches`)                  | 4000                      |
 | Zufallsmatches (`--matches`)                                                   | 1000                      |
 | Spiegel-Matches (`--mirror-matches`)                                           | 1000                      |
-| Matches pro Deckpaar (`--deck-matches`)                                        | 40                        |
+| Matches pro Deckpaar (`--deck-matches`)                                        | 20                        |
 | Teil (`--only`)                                                                | all                       |
 
 ## 1. Karte gegen Karte
@@ -46,7 +46,7 @@ Ein Unentschieden zählt halb. Der Mittelwert ist der Schnitt über die 15 Gegne
 
 ### Rangliste
 
-Ziel der SPEC: keine Karte über 60 % im Schnitt; unter 40 % gilt als zu schwach. Die Bewertung bezieht sich auf 3 Picks. Die letzten Spalten zeigen die mittlere Siegquote derselben Duelle mit 1 bzw. 6 Picks pro Seite (Skalierung mit der Armeegröße, ohne eigene Matrix).
+Nur zur Einordnung, kein Ziel (D-081): „ZU STARK“ heißt über 60 % im Schnitt, „ZU SCHWACH“ unter 40 %. Die Bewertung bezieht sich auf 3 Picks. Die letzten Spalten zeigen die mittlere Siegquote derselben Duelle mit 1 bzw. 6 Picks pro Seite (Skalierung mit der Armeegröße, ohne eigene Matrix).
 
 | Rang | Karte        | Mittlere Siegquote, 3 Picks (%) | Bewertung      | 1 Pick (%) | 6 Picks (%) |
 | ---- | ------------ | ------------------------------- | -------------- | ---------- | ----------- |
@@ -75,22 +75,22 @@ Ziel 45–55 %; unter 42 % bzw. über 58 % gilt eine Karte als auffällig.
 
 | Rang | Karte        | Deck-Einsätze | Siegquote (%) | 95-%-Intervall (±) | Bewertung    |
 | ---- | ------------ | ------------- | ------------- | ------------------ | ------------ |
-| 1    | pyromancer   | 2003          | 55,3          | 2,2                | eher stark   |
-| 2    | whelp        | 2051          | 55,1          | 2,2                | eher stark   |
+| 1    | whelp        | 2051          | 55,1          | 2,2                | eher stark   |
+| 2    | pyromancer   | 2003          | 54,9          | 2,2                | ok           |
 | 3    | archer       | 2072          | 54,0          | 2,1                | ok           |
-| 4    | beetle       | 2019          | 53,3          | 2,2                | ok           |
-| 5    | musketeer    | 1936          | 52,9          | 2,2                | ok           |
+| 4    | beetle       | 2019          | 53,4          | 2,2                | ok           |
+| 5    | musketeer    | 1936          | 53,0          | 2,2                | ok           |
 | 6    | golem        | 1969          | 52,5          | 2,2                | ok           |
-| 7    | necromancer  | 1952          | 51,4          | 2,2                | ok           |
-| 8    | berserker    | 1987          | 50,7          | 2,2                | ok           |
+| 7    | necromancer  | 1952          | 51,0          | 2,2                | ok           |
+| 8    | berserker    | 1987          | 50,8          | 2,2                | ok           |
 | 9    | knight       | 1996          | 49,9          | 2,2                | ok           |
-| 10   | healer       | 2038          | 48,4          | 2,2                | ok           |
-| 11   | assassin     | 2044          | 46,9          | 2,2                | ok           |
-| 12   | frost_shaman | 1967          | 46,8          | 2,2                | ok           |
-| 13   | bat          | 2023          | 46,7          | 2,2                | ok           |
-| 14   | tnt          | 2019          | 46,5          | 2,2                | ok           |
-| 15   | shroomling   | 1968          | 44,8          | 2,2                | eher schwach |
-| 16   | skeleton     | 1956          | 44,4          | 2,2                | eher schwach |
+| 10   | healer       | 2038          | 48,1          | 2,2                | ok           |
+| 11   | frost_shaman | 1967          | 46,9          | 2,2                | ok           |
+| 12   | bat          | 2023          | 46,9          | 2,2                | ok           |
+| 13   | assassin     | 2044          | 46,7          | 2,2                | ok           |
+| 14   | tnt          | 2019          | 46,3          | 2,2                | ok           |
+| 15   | shroomling   | 1968          | 45,6          | 2,2                | ok           |
+| 16   | skeleton     | 1956          | 44,5          | 2,2                | eher schwach |
 
 ## 3. Match-Kennzahlen
 
@@ -101,17 +101,17 @@ Weil in Zufallsmatches meist das stärkere Deck die erste Runde gewinnt, misst d
 | Kennzahl                                         | Wert                                                                            |
 | ------------------------------------------------ | ------------------------------------------------------------------------------- |
 | Matches                                          | 1000                                                                            |
-| Siegquote des Siegers von Runde 1 (%)            | 59,0 (von 996 Matches mit Rundensieger)                                         |
-| Dasselbe in Spiegel-Matches (%)                  | 59,8 ± 3,1 (von 988 Matches mit Rundensieger)                                   |
+| Siegquote des Siegers von Runde 1 (%)            | 58,8 (von 996 Matches mit Rundensieger)                                         |
+| Dasselbe in Spiegel-Matches (%)                  | 59,2 ± 3,1 (von 988 Matches mit Rundensieger)                                   |
 | Rechnerisch bei unabhängigen 50:50-Runden (%)    | 65,6 (42/64)                                                                    |
-| Verlierer von Runde 1 dreht das Match (%)        | 41,0                                                                            |
+| Verlierer von Runde 1 dreht das Match (%)        | 41,2                                                                            |
 | Matches mit Unentschieden (%)                    | 0,0                                                                             |
 | Runden pro Match, Mittel                         | 5,5                                                                             |
 | Runden pro Match, Maximum                        | 7                                                                               |
 | Kampfdauer, Mittel (s)                           | 37,2                                                                            |
-| Kämpfe im Zeitlimit (90 s) (%)                   | 1,5                                                                             |
-| Unentschiedene Kämpfe (%)                        | 0,1                                                                             |
-| Sonderkarten an allen Picks (%)                  | 26,1 (Doppelpack 7,7, Upgrade 9,7, Elite 4,0, Kriegstrommel 2,4, Nachschub 2,4) |
+| Kämpfe im Zeitlimit (90 s) (%)                   | 1,6                                                                             |
+| Unentschiedene Kämpfe (%)                        | 0,2                                                                             |
+| Sonderkarten an allen Picks (%)                  | 26,1 (Doppelpack 7,7, Upgrade 9,7, Elite 3,9, Kriegstrommel 2,4, Nachschub 2,4) |
 | Aktive Upgrades pro Spieler am Matchende, Mittel | 1,81                                                                            |
 
 ### Feldgröße je Rundennummer
@@ -123,10 +123,10 @@ Größte Einheitenzahl einer Seite zu Kampfbeginn, Einheiten, die wegen voller H
 | 1     | 1000   | 21                       | 0                    | 2                              | 27                               | 21                                   | 12,5                          | 29                 | 1,8                   |
 | 2     | 1000   | 35                       | 0                    | 4                              | 56                               | 35                                   | 27,1                          | 53                 | 5,1                   |
 | 3     | 1000   | 50                       | 0                    | 6                              | 77                               | 52                                   | 42,1                          | 137                | 9,4                   |
-| 4     | 1000   | 66                       | 0                    | 7                              | 102                              | 72                                   | 57,1                          | 226                | 15,0                  |
-| 5     | 786    | 80                       | 0                    | 8                              | 120                              | 80                                   | 72,1                          | 250                | 20,2                  |
-| 6     | 492    | 90                       | 0                    | 9                              | 148                              | 90                                   | 86,8                          | 235                | 27,3                  |
-| 7     | 217    | 103                      | 0                    | 10                             | 166                              | 104                                  | 102,5                         | 295                | 30,6                  |
+| 4     | 1000   | 66                       | 0                    | 7                              | 102                              | 72                                   | 57,1                          | 226                | 15,1                  |
+| 5     | 786    | 80                       | 0                    | 8                              | 120                              | 80                                   | 72,1                          | 250                | 20,0                  |
+| 6     | 488    | 90                       | 0                    | 9                              | 148                              | 90                                   | 86,8                          | 235                | 26,7                  |
+| 7     | 211    | 103                      | 0                    | 10                             | 166                              | 104                                  | 102,4                         | 224                | 30,4                  |
 
 ## 4. Deck gegen Deck
 
@@ -149,14 +149,14 @@ Ein unentschiedenes Match zählt halb.
 
 | Zeile \ Spalte | Startdeck | Schwarm | Bollwerk | Fernkampf | Luftwaffe | Sprengtrupp | Magier | Ausgewogen | Mittel   |
 | -------------- | --------- | ------- | -------- | --------- | --------- | ----------- | ------ | ---------- | -------- |
-| Startdeck      | -         | 85      | 13       | 25        | 25        | 83          | 13     | 10         | **36,1** |
-| Schwarm        | 15        | -       | 95       | 20        | 5         | 95          | 5      | 3          | **33,9** |
-| Bollwerk       | 88        | 5       | -        | 90        | 3         | 68          | 57     | 30         | **48,6** |
-| Fernkampf      | 75        | 80      | 10       | -         | 100       | 3           | 33     | 73         | **53,2** |
-| Luftwaffe      | 75        | 95      | 98       | 0         | -         | 100         | 0      | 10         | **53,9** |
-| Sprengtrupp    | 18        | 5       | 32       | 98        | 0         | -           | 45     | 3          | **28,6** |
-| Magier         | 88        | 95      | 43       | 68        | 100       | 55          | -      | 90         | **76,8** |
-| Ausgewogen     | 90        | 98      | 70       | 28        | 90        | 98          | 10     | -          | **68,9** |
+| Startdeck      | -         | 95      | 5        | 30        | 30        | 75          | 10     | 10         | **36,4** |
+| Schwarm        | 5         | -       | 95       | 15        | 5         | 95          | 5      | 0          | **31,4** |
+| Bollwerk       | 95        | 5       | -        | 90        | 5         | 65          | 50     | 20         | **47,1** |
+| Fernkampf      | 70        | 85      | 10       | -         | 100       | 0           | 35     | 80         | **54,3** |
+| Luftwaffe      | 70        | 95      | 95       | 0         | -         | 100         | 0      | 15         | **53,6** |
+| Sprengtrupp    | 25        | 5       | 35       | 100       | 0         | -           | 35     | 0          | **28,6** |
+| Magier         | 90        | 95      | 50       | 65        | 100       | 65          | -      | 100        | **80,7** |
+| Ausgewogen     | 90        | 100     | 80       | 20        | 85        | 100         | 0      | -          | **67,9** |
 
 <!-- bots:start -->
 

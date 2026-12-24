@@ -71,7 +71,7 @@ do $$
 begin
   perform tests.eq(
     (select count(*) from public.packs
-      where user_id = '00000000-0000-0000-0000-0000000000a1' and not opened and contents is null),
+      where user_id = '00000000-0000-0000-0000-0000000000a1' and not opened and contents is null and card_unlocked is null),
     5::bigint, 'all packs of P are still unopened after the failed calls');
   perform tests.ok(
     (select not opened and contents is null from public.packs where id = '30000000-0000-0000-0000-0000000000b2'),
@@ -96,6 +96,8 @@ begin
   select * into r from public.rr_open_pack(p, '30000000-0000-0000-0000-0000000000a1',
                                            '{"copies": 4.0, "card": "knight", "kind": "cards"}');
   perform tests.eq(r.card_unlocked, false, 'copies of an owned card do not unlock it');
+  perform tests.eq((select x.card_unlocked from public.packs as x where x.id = '30000000-0000-0000-0000-0000000000a1'),
+                   false, 'and the pack remembers that');
   perform tests.eq((select copies from public.player_cards where user_id = p and card_id = 'knight'), 5,
                    'knight gets 4 copies (1 + 4)');
   select * into k from public.packs where id = '30000000-0000-0000-0000-0000000000a1';
@@ -117,6 +119,8 @@ begin
   perform tests.eq((select gold from public.profiles where id = p), 0, 'the second call books no gold');
   perform tests.eq((select contents ->> 'card' from public.packs where id = '30000000-0000-0000-0000-0000000000a1'),
                    'knight', 'the second call does not overwrite the contents');
+  perform tests.eq((select x.card_unlocked from public.packs as x where x.id = '30000000-0000-0000-0000-0000000000a1'),
+                   false, 'nor what it unlocked');
 end;
 $$;
 
@@ -129,6 +133,8 @@ begin
   select * into r from public.rr_open_pack(p, '30000000-0000-0000-0000-0000000000a2',
                                            '{"kind": "cards", "card": "dragon", "copies": 2}');
   perform tests.eq(r.card_unlocked, true, 'copies of a new card unlock it');
+  perform tests.eq((select x.card_unlocked from public.packs as x where x.id = '30000000-0000-0000-0000-0000000000a2'),
+                   true, 'the pack remembers it for a repeated answer');
   perform tests.ok(
     (select level = 1 and copies = 2 and unlocked_upgrades = 0 from public.player_cards
       where user_id = p and card_id = 'dragon'),

@@ -3,6 +3,7 @@
  * purpose instead of imported. Bit i of a mask is upgrade i of the card (data/upgrades.ts).
  */
 import { describe, expect, it } from 'vitest';
+import { SUDDEN_DEATH_TICK } from '../data/balance.ts';
 import { CARDS } from '../data/cards.ts';
 import { createMatch } from '../match.ts';
 import { rebuildField } from '../placement.ts';
@@ -10,7 +11,8 @@ import type { BattleState, CardId, MatchState, PlayerIndex, UnitState } from '..
 import { AIR } from '../types.ts';
 import { unitCount } from '../upgrades.ts';
 import { makeGiant } from './state.ts';
-import { applyStun } from './status.ts';
+import { stepTick } from './sim.ts';
+import { applyBurn, applyPoison, applyStun } from './status.ts';
 import {
   busyCorner,
   dummy,
@@ -619,6 +621,102 @@ describe('Untot, Wiederbelebung, Myzel', () => {
     expect(eventsOf(run(b, 1), 'summon')).toEqual([]);
   });
 
+  describe('Wiederbelebung brings a unit back as what it was (D-108)', () => {
+    /** A field with a healer on (5, 5) that can revive once, and enemies out of reach. */
+    function ward(): { b: BattleState; healer: UnitState } {
+      const b = field();
+      busyCorner(b);
+      const healer = up(b, 0, 'healer', 2, 5, 5);
+      applyStun(healer, 100_000, 0);
+      post(b, 1, 'bat', 9, 20);
+      return { b, healer };
+    }
+
+    /** Kills `unit` and returns everything that appears in the same tick. */
+    function kill(b: BattleState, unit: UnitState): UnitState[] {
+      unit.hp = 0;
+      const ids = eventsOf(run(b, 1), 'summon').map((e) => e.unit);
+      return b.units.filter((u) => ids.includes(u.id));
+    }
+
+    it('mini golem', () => {
+      const { b, healer } = ward();
+      healer.reviveLeft = 0;
+      const minis = kill(b, up(b, 0, 'golem', 4, 5, 7));
+      expect(minis).toHaveLength(3);
+      healer.reviveLeft = 1;
+      const mini = minis[0]!;
+      expect(mini).toMatchObject({ maxHp: pct(CARDS.golem.hp, 20), powerBps: 2000 });
+      expect(kill(b, mini)).toMatchObject([
+        { variant: 'mini', maxHp: mini.maxHp, hp: mini.maxHp / 2, powerBps: 2000, up: 0 },
+      ]);
+    });
+
+    it('daughter TNT: without a daughter of its own', () => {
+      const { b, healer } = ward();
+      healer.reviveLeft = 0;
+      const [daughter] = kill(b, up(b, 0, 'tnt', 1, 5, 7));
+      healer.reviveLeft = 1;
+      expect(daughter).toMatchObject({ variant: 'daughter', maxHp: pct(CARDS.tnt.hp, 50), up: 0 });
+      const back = kill(b, daughter!);
+      expect(back).toMatchObject([
+        {
+          variant: 'daughter',
+          maxHp: daughter!.maxHp,
+          hp: daughter!.maxHp / 2,
+          powerBps: daughter!.powerBps,
+          up: 0,
+        },
+      ]);
+      expect(kill(b, back[0]!)).toEqual([]);
+    });
+
+    it('a skeleton that rises as a zombie is not revived as well, but its zombie is', () => {
+      const { b, healer } = ward();
+      const risen = kill(b, up(b, 0, 'skeleton', 1, 5, 7));
+      expect(risen).toMatchObject([{ variant: 'zombie', maxHp: pct(CARDS.skeleton.hp, 40) }]);
+      expect(healer.reviveLeft).toBe(1);
+      const back = kill(b, risen[0]!);
+      expect(back).toMatchObject([
+        { variant: 'zombie', maxHp: risen[0]!.maxHp, hp: risen[0]!.maxHp / 2, up: 0, stunUntil: 0 },
+      ]);
+      expect(healer.reviveLeft).toBe(0);
+      expect(kill(b, back[0]!)).toEqual([]); // rises only once
+    });
+
+    it('summoned skeleton', () => {
+      const { b, healer } = ward();
+      const necromancer = up(b, 0, 'necromancer', 0, 5, 7, { maxHp: 1_000_000 });
+      applyStun(healer, 100_000, 0);
+      run(b, 81);
+      const skeleton = b.units.find((u) => u.summonerId === necromancer.id)!;
+      expect(skeleton).toMatchObject({ maxHp: 63, powerBps: 7500 });
+      skeleton.x = skeleton.tx; // may be in mid-step
+      skeleton.y = skeleton.ty;
+      const back = kill(b, skeleton).filter((u) => u.summonerId === healer.id);
+      expect(back).toMatchObject([{ variant: 'normal', maxHp: 63, hp: 31, powerBps: 7500 }]);
+    });
+
+    it('giant mushroom', () => {
+      const { b } = ward();
+      const giant = up(b, 0, 'shroomling', 1, 5, 7);
+      makeGiant(giant, 30000, 30000);
+      expect(kill(b, giant)).toMatchObject([
+        { giant: true, maxHp: 3 * CARDS.shroomling.hp, powerBps: 30000, variant: 'revived' },
+      ]);
+    });
+
+    it('whelp: without the growth of the battle, like its other timers', () => {
+      const { b } = ward();
+      const whelp = up(b, 0, 'whelp', 4, 5, 7);
+      whelp.stacks = 3;
+      whelp.powerBps = 14500;
+      expect(kill(b, whelp)).toMatchObject([
+        { stacks: 0, powerBps: 10000, abilityTick: 200, maxHp: CARDS.whelp.hp },
+      ]);
+    });
+  });
+
   it('combines all three healer upgrades (mask 7)', () => {
     const b = field();
     busyCorner(b);
@@ -641,6 +739,50 @@ describe('Untot, Wiederbelebung, Myzel', () => {
     post(b, 1, 'bat', 9, 20);
     run(b, 40);
     expect([a.hp, c.hp, far.hp]).toEqual([20, 20, 10]);
+  });
+
+  it('Myzel: heals more on a higher level, like the healer (SPEC 6.3)', () => {
+    const b = field();
+    busyCorner(b);
+    const a = up(b, 0, 'shroomling', 4, 5, 5, { hp: 10, level: 5 });
+    const c = up(b, 0, 'shroomling', 4, 6, 6, { hp: 10, level: 5 });
+    for (const u of [a, c]) applyStun(u, 1000, 0);
+    post(b, 1, 'bat', 9, 20);
+    run(b, 40);
+    expect([a.hp, c.hp]).toEqual([24, 24]); // 7 HP per second for 2 s
+  });
+});
+
+describe('Sudden Death and rounds without units', () => {
+  it('burn and poison hit harder in the sudden death, like all damage', () => {
+    for (const [status, base] of [
+      ['burn', 20],
+      ['poison', 20],
+    ] as const) {
+      const lost = [0, SUDDEN_DEATH_TICK].map((start) => {
+        const b = field();
+        b.tick = start;
+        const target = post(b, 0, 'golem', 5, 5);
+        post(b, 1, 'golem', 5, 20);
+        target.stunUntil = start + 100;
+        if (status === 'burn') applyBurn(target, base, 20, start);
+        else applyPoison(target, base, 20, start);
+        run(b, 25);
+        return target.maxHp - target.hp;
+      });
+      expect(lost[0], status).toBe(base);
+      expect(lost[1], status).toBeGreaterThan(base);
+    }
+  });
+
+  it('a side without units loses after one tick; two empty sides draw', () => {
+    const one = field();
+    put(one, 1, 'knight', 5, 20);
+    stepTick(one);
+    expect(one.result).toMatchObject({ winner: 1 });
+    const none = field();
+    stepTick(none);
+    expect(none.result).toMatchObject({ winner: 'draw' });
   });
 });
 
@@ -798,6 +940,16 @@ describe('Ritter: Spott', () => {
     expect(bat.targetId).toBe(taunter.id);
   });
 
+  it('binds a healer that attacks because no other ally is left', () => {
+    const b = field();
+    const taunter = up(b, 0, 'knight', 4, 5, 8, { maxHp: 1_000_000 });
+    const bait = put(b, 0, 'archer', 5, 5, { maxHp: 1_000_000 });
+    for (const u of [taunter, bait]) applyStun(u, 1000, 0);
+    const healer = dummy(b, 1, 'healer', 5, 6);
+    run(b, 1);
+    expect(healer.targetId).toBe(taunter.id);
+  });
+
   it('combines all three knight upgrades (mask 7)', () => {
     const b = field();
     const knight = up(b, 0, 'knight', 7, 5, 5);
@@ -906,15 +1058,15 @@ describe('Pilzlinge: Ansteckend', () => {
     const victim = post(b, 1, 'knight', 5, 6);
     post(b, 1, 'bat', 9, 20);
     shroom.hp = 0;
-    run(b, 3); // cloud from tick 0; 18/s gives its first damage point in tick 2 (D-025)
-    expect(b.zones[0]).toMatchObject({ owner: 0, contagiousDps: 18 });
+    run(b, 3); // cloud from tick 0; 30/s gives its first damage point in tick 1 (D-025)
+    expect(b.zones[0]).toMatchObject({ owner: 0, contagiousDps: 30 });
     expect(victim.sporedUntil).toBe(2 + 20);
     victim.hp = 0;
     const log = run(b, 1);
     const zones = eventsOf(log, 'zone');
     expect(zones).toHaveLength(1);
     expect(zones[0]).toMatchObject({ x: 5, y: 6, radius: 1000, endTick: 3 + 60 });
-    expect(b.zones[1]).toMatchObject({ owner: 0, damagePerSecond: 18, contagiousDps: 18 });
+    expect(b.zones[1]).toMatchObject({ owner: 0, damagePerSecond: 30, contagiousDps: 30 });
   });
 
   it('chain reaction: the new cloud spores the next enemy', () => {
@@ -964,7 +1116,7 @@ describe('Pilzlinge: Ansteckend', () => {
     expect(a.hp).toBe(15); // mycelium
     a.hp = 0;
     run(b, 1);
-    expect(b.zones[0]!.contagiousDps).toBe(15);
+    expect(b.zones[0]!.contagiousDps).toBe(25);
   });
 });
 

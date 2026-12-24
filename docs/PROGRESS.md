@@ -2,16 +2,16 @@
 
 **Das ist die Zwischenstandsdatei.** In einem neuen Chat genügt: „Lies `docs/PROGRESS.md` und mach dort weiter.“
 Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
-in `docs/DECISIONS.md` (D-098 bis D-106).
+in `docs/DECISIONS.md` (D-098 bis D-112).
 
-Stand: 24.12.2026, 14:25 UTC. Alle drei Meilensteine sind fertig und warten auf Andreas.
+Stand: 24.12.2026, 19:50 UTC. Alle Meilensteine sind gebaut und selbst getestet. Jetzt ist Andreas dran: testen und mergen.
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
-- **Nach dem M6-Gate ist erst einmal Schluss** (neueste Vorgabe): laufende Pakete, Selbsttest und Pull Request von M6 noch
-  fertigstellen, danach nichts Neues anfangen.
-- Er testet am Abend **mehrere Gates auf einmal** (M5a, M5b, M6). Der Koordinator prüft jedes Gate vorher selbst (D-098).
-  Gemergt wird nichts.
+- **Weiterarbeiten bis zum 5-Stunden-Limit, danach automatisch dort weitermachen, wo es aufgehört hat, und das Projekt
+  vollständig zu Ende bringen** (neueste Vorgabe, ersetzt „nach dem M6-Gate ist Schluss“).
+- Er testet **mehrere Gates auf einmal** (M5a, M5b, M6). Der Koordinator prüft jedes Gate vorher selbst (D-098). Gemergt wird
+  nichts.
 - Bis zu 5 Subagenten, benannt mit Modell und Aufgabe („Opus high · M6 Ton“).
 
 ## Übersicht
@@ -21,8 +21,9 @@ Stand: 24.12.2026, 14:25 UTC. Alle drei Meilensteine sind fertig und warten auf 
 | M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8 → `main`      | Selbsttest grün, wartet auf Andreas |
 | M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | 9 → M5a-Branch  | Selbsttest grün, wartet auf Andreas |
 | M6 Feinschliff                  | `m6-feinschliff` (auf M5b)     | 10 → M5b-Branch | Selbsttest grün, wartet auf Andreas |
+| Abschluss (M7)                  | `m7-abschluss` (auf M6)        | 11 → M6-Branch  | Selbsttest grün, wartet auf Andreas |
 
-Die Branches bauen aufeinander auf: erst M5a mergen, dann M5b, dann M6. Nach dem Mergen sind Migration und Function
+Die Branches bauen aufeinander auf: erst M5a mergen, dann M5b, dann M6, dann den Abschluss. Nach dem Mergen sind Migration und Function
 von Hand einzuspielen: `docs/DEPLOY.md`.
 
 ## M5a: Selbsttest
@@ -88,17 +89,46 @@ Punkte, Nachschub +4,0 ± 4,8, Trommel −7,1 ± 3,1. Die Trommel ist früh schw
 
 Nach Änderungen an Regeln oder Kartenwerten kann `tutorialSession.test.ts` einen neuen Seed für den Übungskampf verlangen.
 
-Push-Nachrichten und Capacitor sind freiwillig und brauchen vorher eine Entscheidung von Andreas.
+Push-Nachrichten und Capacitor lässt Andreas weg (D-107).
 
 ## Arbeitsordner
 
 Alle unter `.claude/worktrees/`, nur in dieser VM: `m6` (`m6-feinschliff`), `m6-…` und `m5b-…` (fertig und gemergt), `gate`
 (frühere Gate-Läufe).
 
+## Abschluss: Stand
+
+Arbeitsordner `.claude/worktrees/abschluss`, Branch `m7-abschluss` (auf M6). **Den Ordner `m6` nicht anfassen**, dort testet
+Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen, ob Port 5173 belegt ist.
+
+| Schritt                                                                 | Stand                                                            |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| SPEC gegen den Code prüfen: Engine (4, 5, 6, 12)                        | fertig, Befunde behoben (D-108, Engine-Version 7)                |
+| Balance mit Engine-Version 7 neu messen (`docs/BALANCE.md`)             | fertig, keine Karte auffällig                                    |
+| SPEC gegen den Code prüfen: App und Server (7 bis 11, 14, 15)           | fertig, Befunde in den nächsten zwei Paketen                     |
+| Konto, Start ohne Netz, Sprache                                         | fertig und zusammengeführt (D-110)                               |
+| Anzeige, Texte, Kampfgeschwindigkeit, Kulisse                           | fertig und zusammengeführt (D-112)                               |
+| Sicherheitsprüfung von Datenbank und Function                           | fertig, keine kritische Lücke                                    |
+| Server-Härtung nach der Sicherheitsprüfung                              | fertig und zusammengeführt (D-111), Tests mit lokalem Stack grün |
+| Bots im Web Worker                                                      | fertig, zusammengeführt und nachgemessen (D-109)                 |
+| Pakete zusammenführen, danach `pnpm sync:functions`                     | fertig                                                           |
+| Selbsttest (auch mit lokalem Stack), Robustheitslauf mit 10 000 Matches | fertig, Zahlen unten                                             |
+| Pull Request auf `m6-feinschliff`, Gate-Bericht                         | offen als #11, der Stand der GitHub-Prüfungen steht dort         |
+
+Push-Nachrichten und Capacitor (App-Verpackung) lässt Andreas weg (D-107). Gehen Agenten durch eine neue Sitzung verloren:
+die genannten Branches ansehen und die Aufgabe mit deren Stand neu vergeben. Schwere Läufe immer über
+`flock /tmp/rr-heavy.lock`.
+
+**Selbsttest vom 24.12.2026:** Lint, Typecheck, 1740 Unit-Tests (App 804, Engine 597, Server-Logik 303, Werkzeuge 36), Build,
+10 000 Matches im Robustheitslauf, 1305 SQL-Prüfungen, Deno-Prüfung (39), 61 Backend-Tests, 30 Browser-Tests ohne Server und 12
+mit Server. Die Functions von `main` und M6 bestehen ihre Backend-Tests auch mit der neuen Datenbank.
+
+Vier Browser-Tests waren unterwegs rot, jedes Mal wegen des Tests: Sonderkarten im Angebot, neuer Umschalter im
+Freunde-Tab, zweizeiliger Hinweis, und ein Match, das der Test nur mit Glück gewann. Sie sind berichtigt.
+
 ## Nächster Schritt
 
-1. **Andreas:** testen und mergen, Testliste im Pull Request von M6. Reihenfolge: M5a (8), dann M5b (9), dann M6. Vor dem
-   Mergen von M5b und M6 jeweils **das Ziel umstellen:** oben neben dem Titel **Edit**, bei **base** `main` wählen. Ohne das
-   landet der Stand nur im Branch darunter und nicht in `main`. Zum Schluss einmal die Schritte in `docs/DEPLOY.md`.
-2. **Danach ist erst einmal Schluss.** Nichts Neues anfangen, bis Andreas es sagt. Rückmeldungen aus seinem Test beheben,
-   wenn er darum bittet.
+1. **Andreas:** testen und mergen. Reihenfolge: M5a (8), M5b (9), M6 (10), Abschluss (11). Testlisten stehen in den Pull
+   Requests 10 und 11. Vor dem Mergen von 9, 10 und 11 jeweils **das Ziel umstellen:** oben neben dem Titel **Edit**, bei
+   **base** `main` wählen. Zum Schluss einmal die Schritte in `docs/DEPLOY.md` (drei neue Migrationen, dann die Function).
+2. **Agent:** nur noch Rückmeldungen aus Andreas' Test beheben.

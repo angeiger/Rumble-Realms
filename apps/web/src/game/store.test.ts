@@ -1,4 +1,4 @@
-import { START_DECK } from './config.ts';
+import { REPORT_RETRIES, REPORT_RETRY_MS, START_DECK } from './config.ts';
 import { BackendUnavailableError, type Backend } from '../backend/types.ts';
 import { createLocalBackend } from '../backend/local.ts';
 import { setBackendForTests } from '../backend/index.ts';
@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StateStorage } from 'zustand/middleware';
 import { resetAccountStoreForTests, useAccountStore } from './accountStore.ts';
+import { useBattleSpeed } from './battleSpeed.ts';
 import { useBotStore } from './botStore.ts';
 import { loadPendingMatch } from './pendingMatch.ts';
 import { useGameStore } from './store.ts';
@@ -35,16 +36,22 @@ interface Net {
   /** Changes the picks of report_match on the way (a manipulated client). */
   tamper?: (picks: number[]) => number[];
   calls: ApiAction[];
+  /** Clock of the server. The tests play in no time, so it is set forward before a report. */
+  clock: { ms: number };
 }
+
+/** Longer than playing any match takes. */
+const PLAY_MS = 10 * 60_000;
 
 /** A local backend (the real server code) behind a switchable network. */
 function flaky(net: Net): Backend {
-  const inner = createLocalBackend(memoryStorage());
+  const inner = createLocalBackend(memoryStorage(), () => net.clock.ms);
   return {
     ...inner,
     mode: inner.mode,
     authMethods: inner.authMethods,
     getUser: () => inner.getUser(),
+    checkSession: () => inner.checkSession(),
     onAuthChange: (l) => inner.onAuthChange(l),
     signInAsGuest: () => inner.signInAsGuest(),
     loadPlayer: () => inner.loadPlayer(),
@@ -66,7 +73,8 @@ function flaky(net: Net): Backend {
 }
 
 /** Plays the session to its end (slot 0 for the human, 250 ms frames). */
-function playOut(session: GameSession): void {
+function playOut(session: GameSession, playMs = PLAY_MS): void {
+  net.clock.ms += playMs;
   for (let i = 0; i < 200_000 && session.getSnapshot().phase !== 'finished'; i++) {
     const snap = session.getSnapshot();
     if (snap.phase === 'draft' && snap.turn === 0) session.play(0);
@@ -92,13 +100,14 @@ let net: Net;
 let memory: Map<string, string>;
 
 beforeEach(async () => {
+  useBattleSpeed.setState({ speed: 1 });
   memory = new Map();
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => memory.get(k) ?? null,
     setItem: (k: string, v: string) => void memory.set(k, v),
     removeItem: (k: string) => void memory.delete(k),
   });
-  net = { down: false, reply: {}, calls: [] };
+  net = { down: false, reply: {}, calls: [], clock: { ms: Date.UTC(2026, 11, 24) } };
   const backend = flaky(net);
   setBackendForTests(backend);
   resetAccountStoreForTests();
@@ -247,6 +256,58 @@ describe('game store', () => {
     expect(loadPendingMatch(matchId)).toBeNull();
   });
 
+  it('repeats a report by itself that the server wants later', async () => {
+    await useGameStore.getState().startMatch();
+    vi.useFakeTimers();
+    try {
+      playOut(useGameStore.getState().session as GameSession, 0);
+      await vi.advanceTimersByTimeAsync(0);
+      const reports = () => net.calls.filter((c) => c === 'report_match').length;
+      // The real server code answers report_too_early; the player only sees "saving".
+      expect(reports()).toBe(1);
+      expect(useGameStore.getState().report.state).toBe('sending');
+      net.reply.report_match = { ok: false, error: { code: 'rate_limited' } };
+      await vi.advanceTimersByTimeAsync(REPORT_RETRY_MS);
+      expect(reports()).toBe(2);
+      expect(useGameStore.getState().report.state).toBe('sending');
+      net.reply = {};
+      net.clock.ms += PLAY_MS;
+      await vi.advanceTimersByTimeAsync(REPORT_RETRY_MS);
+      expect(reports()).toBe(3);
+      expect(useGameStore.getState().report.state).toBe('done');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops repeating after a while, or at once when the match is left', async () => {
+    await useGameStore.getState().startMatch();
+    const matchId = useAccountStore.getState().player?.pendingMatch?.matchId ?? '';
+    vi.useFakeTimers();
+    try {
+      playOut(useGameStore.getState().session as GameSession, 0);
+      await vi.advanceTimersByTimeAsync(REPORT_RETRY_MS * (REPORT_RETRIES + 3));
+      const reports = () => net.calls.filter((c) => c === 'report_match').length;
+      expect(reports()).toBe(1 + REPORT_RETRIES);
+      expect(useGameStore.getState().report).toMatchObject({
+        state: 'failed',
+        error: 'report_too_early',
+      });
+      expect(loadPendingMatch(matchId)).not.toBeNull();
+
+      void useGameStore.getState().retryReport();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(reports()).toBe(2 + REPORT_RETRIES);
+      useGameStore.getState().backToMenu();
+      await vi.advanceTimersByTimeAsync(REPORT_RETRY_MS * 3);
+      expect(reports()).toBe(2 + REPORT_RETRIES);
+      expect(useGameStore.getState().report.state).toBe('idle');
+      expect(loadPendingMatch(matchId)).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a rejected report is final: failed with the code, saved match deleted', async () => {
     await useGameStore.getState().startMatch();
     const matchId = useAccountStore.getState().player?.pendingMatch?.matchId ?? '';
@@ -357,6 +418,31 @@ describe('game store', () => {
     expect(second).not.toBe(first);
     first?.setSpeed(2);
     expect(useGameStore.getState().snapshot?.speed).toBe(1);
+  });
+
+  it('one worker per match against a slow bot, ended when the match leaves the screen', async () => {
+    const workers: { terminate: ReturnType<typeof vi.fn> }[] = [];
+    vi.stubGlobal(
+      'Worker',
+      class {
+        terminate = vi.fn();
+        postMessage = vi.fn();
+        constructor() {
+          workers.push(this);
+        }
+      },
+    );
+    const ended = (): number[] => workers.map((w) => w.terminate.mock.calls.length);
+    await useGameStore.getState().startMatch();
+    expect(workers).toHaveLength(0); // easy
+    useBotStore.setState({ level: 'hard' });
+    await useGameStore.getState().startMatch('forfeit');
+    expect(ended()).toEqual([0]);
+    // Replaced by the next match, then left for the menu.
+    await useGameStore.getState().startMatch('forfeit');
+    expect(ended()).toEqual([1, 0]);
+    useGameStore.getState().backToMenu();
+    expect(ended()).toEqual([1, 1]);
   });
 
   it('startMatch uses a bot of the chosen level', async () => {

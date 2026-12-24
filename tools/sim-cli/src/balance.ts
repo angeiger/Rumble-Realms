@@ -502,7 +502,7 @@ export function cardsSection(
     '',
     '### Rangliste',
     '',
-    `Ziel der SPEC: keine Karte über ${HIGH_PERCENT} % im Schnitt; unter ${LOW_PERCENT} % gilt als zu schwach. Die Bewertung bezieht sich auf ${picksText(picks)}.${extraText}`,
+    `Nur zur Einordnung, kein Ziel (D-081): „ZU STARK“ heißt über ${HIGH_PERCENT} % im Schnitt, „ZU SCHWACH“ unter ${LOW_PERCENT} %. Die Bewertung bezieht sich auf ${picksText(picks)}.${extraText}`,
     '',
     ranking,
     '',

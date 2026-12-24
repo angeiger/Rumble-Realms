@@ -1202,5 +1202,93 @@ gespeichert im Browser. Gefällt der Klang nicht, lassen sich einzelne Effekte s
 - **Automatischer Sparmodus ohne Einstellung:** Bleibt ein Gerät etwa 2,5 s lang unter 48 Bildern pro Sekunde, fallen
   schrittweise Partikel, Zahlen, Schatten, Wackeln und Auflösung weg. Später versucht die App wieder die volle Qualität.
   Die Schwellen sind geschätzt, nicht an einem Handy gemessen.
-- **Nicht geändert:** Die Bots rechnen weiter im selben Prozess wie die Darstellung. Auf langsamen Handys kann das Bild
-  stocken, während „Schwer“ oder „Meister“ überlegt. Abhilfe wäre ein eigener Rechenprozess (Web Worker), falls es stört.
+- Die Bots rechneten hier noch im selben Prozess wie die Darstellung; geändert mit D-109.
+
+## Abschluss (24.12.2026)
+
+### D-107 Keine Push-Nachrichten, keine Verpackung mit Capacitor
+
+Die SPEC nennt beides nur als freiwillig (Abschnitt 13, M6). Andreas hat am 24.12.2026 entschieden, beides wegzulassen. Die
+App bleibt eine installierbare Web-App.
+
+### D-108 Engine-Version 7: Korrekturen aus der Schlussprüfung (ergänzt D-064)
+
+Ein Abgleich aller Einheiten und Upgrades mit der SPEC hat wenige Abweichungen gefunden. Sie sind gemeinsam behoben:
+
+- **Wiederbelebung (Fehler):** Wer zurückkehrt, ist wieder das, was er war, mit 50 % LP. Bisher kam ein Mini-Golem als voller
+  Golem zurück, ein beschworenes Skelett als normales, eine Tochter-TNT als volles TNT und ein Riesenpilz als kleiner Pilzling.
+  Wachstum und Abklingzeiten beginnen neu. Ein Skelett mit **Untot** steht nur als Zombie auf und wird nicht zusätzlich
+  wiederbelebt (wie bei der Lich-Form); sein Zombie kann wiederbelebt werden.
+- **Myzel** heilt auf höherem Kartenlevel mehr (5 LP/s auf Level 1, 7 auf Level 5), wie SPEC 6.3 es für jede Heilung verlangt.
+- **Ansteckend:** Die Folgewolke ist so stark wie die Wolke des Pilzlings (25 statt 15 Schaden/s). Der alte Wert war beim
+  Umstellen der Kartenwerte (D-078) stehen geblieben.
+- **Spott** bindet auch einen Heiler, der angreift, weil er keine Verbündeten mehr hat.
+- **Sicherheitsnetz:** 24 festgehaltene Kämpfe mit allen 16 Karten und allen Upgrades (`golden/battles.json`) zusätzlich zum
+  Golden Replay, das nur 8 Karten enthält. Ein Versuch mit 217 einzeln veränderten Werten zeigt: Fast jede Änderung fällt auf.
+- **Prüfregel für die Engine** strenger: auch `**`, `crypto`, `Intl`, Sprachfunktionen und Node-Module sind gesperrt.
+
+App und Server müssen dieselbe Version haben, also beides zusammen ausliefern (`docs/DEPLOY.md`).
+
+### D-109 Bots „Schwer“ und „Meister“ rechnen in einem eigenen Prozess (ändert D-106)
+
+- Ihre Simulationen laufen in einem Web Worker statt im Prozess der Darstellung, damit das Bild nicht stockt. „Leicht“ und
+  „Mittel“ brauchen kaum Rechenzeit und bleiben, wo sie waren.
+- **Gleiche Entscheidung:** Der Worker spielt das Match aus Ticket und Picks nach und benutzt dieselbe Funktion wie der Server
+  (D-084). Der Bot wählt nach der gewohnten Denkzeit, frühestens aber, wenn das Ergebnis da ist.
+- **Rückfall:** Fehlt der Worker, scheitert er oder antwortet er 8 s lang nicht (geschätzt), rechnet die App für den Rest des
+  Matches wie früher. Das nächste Match versucht es neu.
+- Die Datei (58,5 kB, gepackt 20 kB) wird mit der App gespeichert, Bot-Matches laufen auch offline.
+- **Messung** (VM ohne andere Läufe, 4-fach gebremste CPU, je drei Runden mit demselben Startwert und denselben Karten): Der
+  längste blockierte Abschnitt je Bot-Zug sank ab Runde 2 im Mittel von 283 auf 55 ms („Schwer“) und von 525 auf 117 ms
+  („Meister“), der Höchstwert von 433 auf 59 und von 769 auf 265 ms.
+- In Runde 1 ist er mit und ohne Worker gleich (0,2 bis 0,7 s). Das liegt also nicht am Bot, sondern vermutlich am Start des
+  Kampfbildschirms.
+- Der Bot traf mit und ohne Worker dieselben Entscheidungen.
+
+### D-110 Konto, Start und Sprache (ergänzt D-088)
+
+- **Kein Netz beim Start:** Die App zeigt „Keine Verbindung“ mit nur einem Knopf „Erneut versuchen“ und lädt von selbst, sobald
+  das Netz zurück ist. Bisher erschien „Spielen“, und ein Tipp ersetzte das alte Gastkonto durch ein neues.
+- **Doppelt gesichert:** Solange auf dem Gerät eine Anmeldung gespeichert ist, legt die App kein neues Gastkonto an.
+- **Wann eine Anmeldung endet:** nur wenn der Anmeldeserver sie ausdrücklich ablehnt (z. B. Konto gelöscht). Störungen,
+  Überlastung oder ein falscher App-Schlüssel zählen nicht.
+- **Abmelden braucht Netz.** Klappt es nicht, bleibt man angemeldet und sieht den Grund.
+- **Sprache:** Beim ersten Start gilt die Sprache des Browsers (Deutsch, sonst Englisch). Umschalten geht auf dem
+  Willkommensbildschirm und im Profil; die eigene Wahl geht vor.
+- **Namenswahl:** „Zurück zur Anmeldung“ verwirft das noch namenlose Konto ohne Nachfrage.
+- **Vor dem Einschalten von Google oder E-Mail (D-088) nachholen:** eigener Text, wenn die E-Mail schon vergeben ist, und eine
+  Meldung, wenn Google die Verknüpfung nach der Weiterleitung ablehnt.
+
+### D-111 Schutzgrenzen des Servers und wiederholbares Pack-Öffnen (ergänzt D-083, D-094, D-099)
+
+Eine Sicherheitsprüfung hat keine kritische Lücke gefunden: Niemand kann fremde Daten lesen oder Gold, Karten, Elo und Packs
+direkt ändern. Gegen Skripte und Zweitkonten gelten jetzt einfache Grenzen:
+
+- **Kein Pack ohne Kampf:** Ein gewerteter Online-Sieg gibt erst nach einer ganzen Runde ein Pack; Elo zählt immer.
+- **Dieselben zwei Spieler** bekommen für höchstens 10 gewertete Matches am Tag (UTC) Elo und Packs. Danach zählen nur
+  Spielezahl und Trost-Gold. In beiden Fällen nennt der Ergebnisbildschirm den Grund.
+- **Zu schnelle Bot-Siege:** Ein Bot-Match wird erst angenommen, wenn mindestens die Hälfte der Zeit vergangen ist, die die App
+  zum Zeigen braucht. Eine zu frühe Meldung schließt das Match nicht; die App versucht es selbst noch einmal.
+- **Aufrufe:** höchstens 240 pro Minute und Konto; die App braucht höchstens etwa 40.
+- **Freundschaftsanfragen** an einen Spieler zählen getrennt (höchstens 100) und verbrauchen sein eigenes Limit nicht.
+- **Pack öffnen ist wiederholbar:** Geht die Antwort verloren, zeigt ein neuer Versuch denselben Inhalt; gutgeschrieben wird nur
+  einmal.
+- **Bewusst nicht geändert:** Verspätete Züge bleiben erlaubt, solange niemand die abgelaufene Zeit gemeldet hat; eine Schonfrist
+  träfe vor allem Spieler, die nach einer Unterbrechung zurückkommen. Keine Lock-Datei für Deno, weil nicht sicher ist, dass die
+  Supabase-CLI ihr Format liest. Wer laufend neue Gastkonten anlegt und je Match eine Runde spielt, bekommt weiter Packs; das
+  ist unter Freunden hinnehmbar.
+- Braucht die Migration `20261224180000_limits.sql`. Reihenfolge: erst Migration, dann Function (`docs/DEPLOY.md`).
+
+### D-112 Nachschliff an Anzeige und Texten
+
+- **Kartentexte** beschreiben nur die Grundfähigkeit (SPEC 5.3); was ein Upgrade kann, steht nur beim Upgrade. Zwölf Upgrades
+  tragen den Hinweis „wächst mit dem Kartenlevel“.
+- **Kampfgeschwindigkeit** steht jetzt auch im Profil (1× oder 2×), wird im Browser gespeichert und gilt als Startwert für jedes
+  Match. Der Knopf im Kampf ändert dieselbe Einstellung.
+- **Startbildschirm:** Statt des Farbverlaufs liegt dort die gezeichnete Kulisse der eigenen Arena, einmal nach dem ersten Bild
+  gezeichnet. Der Farbverlauf bleibt als Rückfall.
+- **Kartenwerte:** Lauf-TNT zeigt die Zündreichweite 2 (D-050), der Berserker die Spanne 1,4 → 0,6 s.
+- **Joker:** Ein zweiter Knopf füllt auf einmal alle fehlenden Kopien, die die Joker bezahlen.
+- **Freunde-Tab:** Umschalter zwischen Freunden und Rangliste, damit die Rangliste auch bei vielen Freunden sofort da ist.
+- **Kleine Handys (360 × 640):** Der Ergebnisbildschirm passt ganz auf den Schirm, Tippflächen sind mindestens 44 px hoch, und
+  bei reduzierter Bewegung fehlt kein Hinweis mehr.

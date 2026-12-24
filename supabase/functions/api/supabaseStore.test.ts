@@ -110,7 +110,14 @@ Deno.test('every read filters on the account id', async () => {
     ok([{ card_id: 'archer', level: 2, copies: 3, unlocked_upgrades: 1 }]),
     ok(MATCH_ROW),
     ok({ ...MATCH_ROW, result: 'a_won', elo_delta_a: 12 }),
-    ok({ id: PACK, kind: 'match', match_id: MATCH, opened: false, contents: null }),
+    ok({
+      id: PACK,
+      kind: 'match',
+      match_id: MATCH,
+      opened: false,
+      contents: null,
+      card_unlocked: null,
+    }),
     ok(null),
   ]);
   const store = new SupabaseStore(db);
@@ -130,6 +137,7 @@ Deno.test('every read filters on the account id', async () => {
     match_id: MATCH,
     opened: false,
     contents: null,
+    card_unlocked: null,
   });
   assert.equal(await store.getPackOfMatch(USER, MATCH), null);
 
@@ -186,7 +194,14 @@ Deno.test('reads throw on database errors and on rows of the wrong shape', async
     [ok({ ...MATCH_ROW, setup: [] }), (s) => s.getMatch(USER, MATCH)],
     [ok({ ...MATCH_ROW, seed: 1.5 }), (s) => s.getMatch(USER, MATCH)],
     [
-      ok({ id: PACK, kind: 'gift', match_id: null, opened: false, contents: null }),
+      ok({
+        id: PACK,
+        kind: 'gift',
+        match_id: null,
+        opened: false,
+        contents: null,
+        card_unlocked: null,
+      }),
       (s) => s.getPack(USER, PACK),
     ],
   ];
@@ -257,6 +272,7 @@ Deno.test('each write calls exactly one rr_* function with named parameters', as
     arena: 1,
     gold: 0,
     withPack: true,
+    minAgeMs: 30_000,
   };
   assert.deepEqual(await store.finishMatch(USER, MATCH, input), {
     ok: true,
@@ -304,6 +320,7 @@ Deno.test('each write calls exactly one rr_* function with named parameters', as
         p_arena: 1,
         p_gold: 0,
         p_with_pack: true,
+        p_min_age_ms: 30_000,
       },
     },
     { fn: 'rr_open_pack', args: { p_user: USER, p_pack: PACK, p_contents: reward } },
@@ -442,8 +459,8 @@ const BOOKED_ROW = {
   result: 'a_won',
   deadline_ms: null,
   bookings: [
-    { eloDelta: 16, gold: 0, arenaUnlocked: true, packId: PACK },
-    { eloDelta: -16, gold: 10, arenaUnlocked: false, packId: null },
+    { eloDelta: 16, gold: 0, arenaUnlocked: true, packId: PACK, pairLimit: false },
+    { eloDelta: -16, gold: 10, arenaUnlocked: false, packId: null, pairLimit: true },
   ],
 };
 
@@ -485,6 +502,31 @@ Deno.test('the online reads throw on every error and on rows of the wrong shape'
   }
 });
 
+Deno.test('a booking from before the limit of the pair has no pairLimit', async () => {
+  const bookings = BOOKED_ROW.bookings.map((b) => ({ ...b, pairLimit: undefined }));
+  const { db } = fakeDb([ok({ ...BOOKED_ROW, bookings })]);
+  const row = await new SupabaseStore(db).getOnlineMatch(USER, MATCH);
+  assert.deepEqual(
+    row?.bookings?.map((b) => b.pairLimit),
+    [false, false],
+  );
+});
+
+Deno.test('countCall gives the answer of the function and throws on every error', async () => {
+  const { db, rpcs } = fakeDb([
+    ok(true),
+    ok(false),
+    ok(null),
+    sqlError('permission denied', '42501'),
+  ]);
+  const store = new SupabaseStore(db);
+  assert.equal(await store.countCall(USER, 240), true);
+  assert.equal(await store.countCall(USER, 240), false);
+  await assert.rejects(store.countCall(USER, 240), /SupabaseStore/);
+  await assert.rejects(store.countCall(USER, 240), /SupabaseStore/);
+  assert.deepEqual(rpcs[0], { fn: 'rr_count_call', args: { p_user: USER, p_limit: 240 } });
+});
+
 Deno.test('each online write calls exactly one rr_* function with named parameters', async () => {
   const { db, rpcs } = fakeDb([
     ok(ONLINE_ROW),
@@ -519,6 +561,7 @@ Deno.test('each online write calls exactly one rr_* function with named paramete
     await store.finishOnline(USER, MATCH, {
       ...end,
       result: 'a_won',
+      pairLimit: 10,
       sides: [
         { eloDelta: 16, arena: 2, gold: 0, withPack: true },
         { eloDelta: -16, arena: 1, gold: 10, withPack: false },
@@ -527,7 +570,14 @@ Deno.test('each online write calls exactly one rr_* function with named paramete
     { ok: true, value: BOOKED_ROW },
   );
   assert.equal(
-    (await store.finishOnline(USER, MATCH, { ...end, result: 'abandoned', sides: null })).ok,
+    (
+      await store.finishOnline(USER, MATCH, {
+        ...end,
+        result: 'abandoned',
+        sides: null,
+        pairLimit: 10,
+      })
+    ).ok,
     true,
   );
   const invite = { to: FRIEND, code: 'ABCDEFGH', engineVersion: 5, ttlMs: 180_000 };
@@ -595,6 +645,7 @@ Deno.test('each online write calls exactly one rr_* function with named paramete
         p_arenas: [2, 1],
         p_golds: [0, 10],
         p_packs: [true, false],
+        p_pair_limit: 10,
       },
     },
     {
@@ -607,6 +658,7 @@ Deno.test('each online write calls exactly one rr_* function with named paramete
         p_arenas: null,
         p_golds: null,
         p_packs: null,
+        p_pair_limit: 10,
       },
     },
     {

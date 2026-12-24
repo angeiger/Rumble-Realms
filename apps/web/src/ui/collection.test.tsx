@@ -120,8 +120,8 @@ describe('collection logic', () => {
 
   it('joker offer: pool cards only, not at MAX, enough or not', () => {
     const p = player();
-    expect(jokerOffer(p, 'bat')).toEqual({ cost: 1, have: 7, enough: true });
-    expect(jokerOffer(p, 'healer')).toEqual({ cost: 2, have: 7, enough: true });
+    expect(jokerOffer(p, 'bat')).toMatchObject({ cost: 1, have: 7, enough: true });
+    expect(jokerOffer(p, 'healer')).toMatchObject({ cost: 2, have: 7, enough: true });
     expect(jokerOffer({ ...p, jokers: 1 }, 'healer')?.enough).toBe(false);
     expect(jokerOffer(p, 'berserker')).toBeNull();
     expect(jokerOffer(p, 'skeleton')).toBeNull();
@@ -288,7 +288,35 @@ describe('card detail as collection', () => {
     expect(ok).not.toContain('jokers-reason');
     const few = detailHtml('healer', player({ jokers: 1 }));
     expect(disabled(few, 'spend-jokers-button')).toBe(true);
-    expect(few).toContain('Dir fehlen noch 1 Joker.');
+    expect(few).toContain('Dir fehlt noch 1 Joker.');
+  });
+
+  it('jokers: one button fills all missing copies the jokers can pay, with the cost', () => {
+    // Archer 3/5: two copies missing, a copy costs 1 joker, 7 jokers.
+    expect(jokerOffer(player(), 'archer')).toMatchObject({
+      missing: 2,
+      fillCopies: 2,
+      fillCost: 2,
+    });
+    const html = detailHtml('archer', player());
+    expect(html).toMatch(/data-testid="spend-jokers-fill-button"[^>]*data-copies="2"/);
+    expect(html).toContain('2 Kopien holen für 2 Joker');
+    expect(disabled(html, 'spend-jokers-fill-button')).toBe(false);
+    // Only 1 joker: it covers just one copy, so the single button is enough.
+    expect(detailHtml('archer', player({ jokers: 1 }))).not.toContain('spend-jokers-fill-button');
+    // Enough copies already: nothing to fill.
+    expect(jokerOffer(player(), 'healer')).toMatchObject({ missing: 0, fillCopies: 0 });
+    expect(detailHtml('healer', player())).not.toContain('spend-jokers-fill-button');
+    // A card that is not owned yet: one copy.
+    expect(jokerOffer(player(), 'bat')).toMatchObject({ missing: 1, fillCopies: 1, fillCost: 1 });
+  });
+
+  it('jokers: fewer jokers than missing copies fill as many as they can pay', () => {
+    const p = player({ jokers: 3 });
+    p.cards.archer = { level: 3, copies: 0, unlockedUpgrades: 0 };
+    const offer = jokerOffer(p, 'archer');
+    expect(offer?.missing).toBeGreaterThan(3);
+    expect(offer).toMatchObject({ fillCopies: 3, fillCost: 3 });
   });
 
   it('card not found yet: level 1 values and only the joker section', () => {

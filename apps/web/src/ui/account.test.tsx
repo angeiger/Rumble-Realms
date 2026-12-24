@@ -19,7 +19,14 @@ import {
   localUsernameState,
   type UsernameState,
 } from './usernameCheck.ts';
-import { LoadingScreen, WelcomeScreen, offersChoice, playAction } from './WelcomeScreen.tsx';
+import { UsernameScreen } from './UsernameScreen.tsx';
+import {
+  LoadingScreen,
+  OfflineScreen,
+  WelcomeScreen,
+  offersChoice,
+  playAction,
+} from './WelcomeScreen.tsx';
 
 const noop = (): void => undefined;
 const yes = async (): Promise<boolean> => true;
@@ -31,7 +38,6 @@ describe('welcome screen', () => {
     methods: { guest: true, google: false, email: false },
     busy: false,
     error: null,
-    onRetryInit: noop,
     onGuest: yes,
     onGoogle: yes,
     onEmail: yes,
@@ -99,6 +105,32 @@ describe('welcome screen', () => {
       'Das hat nicht geklappt',
     );
     expect(renderToString(<WelcomeScreen {...props} />)).not.toContain('welcome-error');
+  });
+
+  it('offers nothing but a new attempt while the server cannot be reached', () => {
+    const html = renderToString(<OfflineScreen onRetry={noop} />);
+    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html).toContain('data-testid="offline-retry"');
+    expect(html).toContain('Dein Konto bleibt gespeichert');
+    expect(html).not.toContain('welcome-play');
+  });
+
+  it('has a small language switch that marks the current language', () => {
+    const html = renderToString(<WelcomeScreen {...props} />);
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-testid="welcome-lang-de"/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*data-testid="welcome-lang-en"/);
+    setLocale('en');
+    const english = renderToString(<WelcomeScreen {...props} />);
+    expect(english).toMatch(/aria-pressed="true"[^>]*data-testid="welcome-lang-en"/);
+    expect(english).toContain('>Play<');
+  });
+
+  it('has a way back from the choice of a name', () => {
+    const html = renderToString(
+      <UsernameScreen checkFree={yes} onSubmit={async () => null} onBack={async () => null} />,
+    );
+    expect(html).toContain('data-testid="username-back"');
+    expect(html).toContain('Zurück zur Anmeldung');
   });
 
   it('has a loading screen with the logo', () => {
@@ -399,9 +431,9 @@ describe('profile tab', () => {
     methods: { guest: true, google: false, email: false },
     checkFree: async () => true,
     onRename: async () => null,
-    onLinkGoogle: yes,
-    onLinkEmail: yes,
-    onSignOut: noop,
+    onLinkGoogle: async () => null,
+    onLinkEmail: async () => null,
+    onSignOut: async () => null,
   };
   const view = (over: Partial<ProfileScreenProps> = {}, extra = {}): string =>
     renderToString(<ProfileScreen {...base} {...over} {...extra} />);
@@ -481,6 +513,14 @@ describe('profile tab', () => {
     expect(html).toContain('kein Server');
     expect(html).not.toContain('data-testid="guest-note"');
     expect(html).not.toContain('data-testid="link-google"');
+  });
+
+  it('shows why linking or signing out has failed', () => {
+    expect(view()).not.toContain('data-testid="account-error"');
+    const offline = view({ initialAccountError: 'unavailable' });
+    expect(offline).toContain('data-testid="account-error"');
+    expect(offline).toContain('Keine Verbindung');
+    expect(view({ initialAccountError: 'internal' })).toContain('Das hat nicht geklappt');
   });
 
   it('asks before signing out, guests get a clear warning', () => {

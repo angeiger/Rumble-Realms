@@ -283,7 +283,12 @@ test('Verbindungsabbruch: Gegner verschwindet, nach zwei verpassten Zügen gewin
     await playUntil([a.page], () => result.isVisible());
     await expect(result).toHaveAttribute('data-outcome', 'win');
     await expect(a.page.getByTestId('result-report-state')).toHaveAttribute('data-state', 'done');
-    await expect(a.page.getByTestId('result-pack')).toBeVisible();
+    // Two missed picks end the match in round 1: the Elo counts, a pack needs a whole round.
+    await expect(a.page.getByTestId('result-pack')).toHaveCount(0);
+    await expect(a.page.getByTestId('result-no-reward')).toHaveAttribute(
+      'data-reason',
+      'early_end',
+    );
     const [pa, pb] = [await profileById(a.id), await profileById(b.id)];
     expect(pa.elo).toBeGreaterThan(3510);
     expect(pb.elo).toBeLessThan(3500);

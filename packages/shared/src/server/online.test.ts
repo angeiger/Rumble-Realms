@@ -24,6 +24,7 @@ import {
   QUEUE_WINDOW_STEP,
   STALE_MATCH_MS,
 } from '../data/online.ts';
+import { PAIR_DAILY_MATCHES } from '../data/server.ts';
 import { battleDisplayMs, onlineConfigOf, onlineResultOf, replayOnline } from '../online.ts';
 import { arenaForElo, eloChange } from '../progression.ts';
 import type {
@@ -698,6 +699,68 @@ describe('match_timeout', () => {
 });
 
 describe('match_forfeit', () => {
+  it('gives the winner a pack only after a whole round, the Elo always', async () => {
+    const picksPerRound = 6;
+    for (const count of [0, picksPerRound - 1, picksPerRound, picksPerRound + 1]) {
+      const w = await world();
+      const id = await startMatch(w);
+      await playUpTo(w, id, Array<number>(count).fill(0));
+      data(await call(w, B, 'match_forfeit', { matchId: id }));
+      const packs = await matchPacks(w, A);
+      const report = data(await call(w, A, 'report_match', { matchId: id, picks: [] }));
+      expect(report.outcome).toBe('win');
+      expect(report.eloDelta).toBeGreaterThan(0);
+      expect(report.packId).toBe(packs[0]?.id ?? null);
+      if (count < picksPerRound) {
+        expect(packs).toEqual([]);
+        expect(report.noReward).toBe('early_end');
+      } else {
+        expect(packs).toHaveLength(1);
+        expect(report).not.toHaveProperty('noReward');
+      }
+      // The one who gave up is not told about a pack he could not have got.
+      expect(data(await call(w, B, 'report_match', { matchId: id, picks: [] }))).not.toHaveProperty(
+        'noReward',
+      );
+    }
+  });
+
+  it('two accounts that take turns in giving up earn no packs, and soon no Elo', async () => {
+    const w = await world();
+    const elo: number[] = [];
+    for (let i = 0; i < PAIR_DAILY_MATCHES + 3; i++) {
+      const id = await startMatch(w);
+      data(await call(w, i % 2 === 0 ? A : B, 'match_forfeit', { matchId: id }));
+      elo.push((await profile(w, A)).elo);
+    }
+    expect([...(await matchPacks(w, A)), ...(await matchPacks(w, B))]).toEqual([]);
+    expect(new Set(elo.slice(PAIR_DAILY_MATCHES - 1)).size).toBe(1);
+    expect(elo[PAIR_DAILY_MATCHES - 2]).not.toBe(elo[PAIR_DAILY_MATCHES - 1]);
+    expect((await profile(w, A)).games_played).toBe(PAIR_DAILY_MATCHES + 3);
+  });
+
+  it('both are told about the limit of the pair', async () => {
+    const w = await world();
+    const rematch = () => {
+      // Many wins in a row would take the two out of each other's reach in the queue.
+      for (const user of [A, B]) w.store.patchProfile(user, { elo: 1000 });
+      return startMatch(w);
+    };
+    for (let i = 0; i < PAIR_DAILY_MATCHES; i++) {
+      data(await call(w, B, 'match_forfeit', { matchId: await rematch() }));
+    }
+    const id = await rematch();
+    await playUpTo(w, id, [0, 0, 0, 0, 0, 0]);
+    data(await call(w, B, 'match_forfeit', { matchId: id }));
+    for (const user of [A, B]) {
+      expect(data(await call(w, user, 'report_match', { matchId: id, picks: [] }))).toMatchObject({
+        eloDelta: 0,
+        packId: null,
+        noReward: 'pair_limit',
+      });
+    }
+  });
+
   it('the other player wins, out of turn as well', async () => {
     for (const quitter of [0, 1] as const) {
       const w = await world();
@@ -712,7 +775,8 @@ describe('match_forfeit', () => {
       const winner = idOf(quitter === 0 ? 1 : 0);
       expect(await profile(w, idOf(quitter))).toMatchObject({ gold: 0, games_played: 1 });
       expect(await profile(w, winner)).toMatchObject({ gold: 0, games_played: 1 });
-      expect(await matchPacks(w, winner)).toHaveLength(1);
+      // Not even one round was played.
+      expect(await matchPacks(w, winner)).toHaveLength(0);
       expect(await matchPacks(w, idOf(quitter))).toHaveLength(0);
       // The winner gives up late: still the winner.
       const late = data(await call(w, winner, 'match_forfeit', { matchId: id }));
@@ -767,13 +831,13 @@ describe('one open match per player', () => {
 });
 
 describe('a match that both players have left', () => {
-  /** A ranked match in which nobody has played for so long that both must be away. */
+  /** A ranked match in round 2 in which nobody has played for so long that both must be away. */
   async function leftMatch() {
     const w = await world();
     const id = await startMatch(w);
-    await pick(w, id);
+    await playUpTo(w, id, [0, 0, 0, 0, 0, 0, 0]);
     const before = await turn(w, id);
-    w.clock.ms += TURN_MS + STALE_MATCH_MS + 1;
+    w.clock.ms += (before.row.deadline_ms as number) + STALE_MATCH_MS + 1;
     return { w, id, ...before };
   }
 
@@ -1003,7 +1067,7 @@ describe('simultaneous calls', () => {
         expect(p.gold).toBe(booking.gold);
         expect(packs.map((k) => k.id)).toEqual(booking.packId === null ? [] : [booking.packId]);
         const won = row.result === (side === 0 ? 'a_won' : 'b_won');
-        expect(packs).toHaveLength(won ? 1 : 0);
+        expect(packs).toHaveLength(won && state.rounds.length > 0 ? 1 : 0);
       }
     }
   }, 120_000);

@@ -4,15 +4,15 @@ import type { PlayerState } from './backend/types.ts';
 import { type AccountStatus, useAccountStore } from './game/accountStore.ts';
 import { useBotStore } from './game/botStore.ts';
 import { START_DECK } from './game/config.ts';
-import { useFriendsStore } from './game/friendsStore.ts';
 import { useOnlineStore } from './game/onlineStore.ts';
 import { usePackUi } from './game/packUi.ts';
+import { signOutAndForget } from './game/signOut.ts';
 import { type Screen, type Tab, useGameStore } from './game/store.ts';
 import { onlineBusy, tutorialDue, useTutorialStore } from './game/tutorialStore.ts';
 import { useLocale } from './i18n/useLocale.ts';
 import { t } from './i18n/index.ts';
 import { preloadFigures } from './render/figureImages.ts';
-import { uiErrorOf } from './ui/accountText.ts';
+import { uiErrorOf, type UiErrorCode } from './ui/accountText.ts';
 import { PackButton } from './ui/PackButton.tsx';
 import { PackModal, type OpenOutcome } from './ui/PackModal.tsx';
 import { welcomeToOpen } from './ui/packLogic.ts';
@@ -28,9 +28,13 @@ import { TabPager } from './ui/TabPager.tsx';
 import { UpdateNotice } from './ui/UpdateNotice.tsx';
 import { TitleScreen, type TitleScreenProps } from './ui/TitleScreen.tsx';
 import { TutorialScreen } from './ui/TutorialScreen.tsx';
-import { UsernameScreen } from './ui/UsernameScreen.tsx';
-import type { UsernameFormProps } from './ui/UsernameForm.tsx';
-import { LoadingScreen, WelcomeScreen, type WelcomeScreenProps } from './ui/WelcomeScreen.tsx';
+import { UsernameScreen, type UsernameScreenProps } from './ui/UsernameScreen.tsx';
+import {
+  LoadingScreen,
+  OfflineScreen,
+  WelcomeScreen,
+  type WelcomeScreenProps,
+} from './ui/WelcomeScreen.tsx';
 
 export interface AppViewProps {
   status: AccountStatus;
@@ -40,7 +44,9 @@ export interface AppViewProps {
   /** Set once the player is loaded (status "onboarding" and "ready"). */
   player: PlayerState | null;
   welcome: WelcomeScreenProps;
-  username: Pick<UsernameFormProps, 'checkFree' | 'onSubmit'>;
+  /** Status "offline": tries to load again. */
+  onRetry: () => void;
+  username: UsernameScreenProps;
   title: Omit<TitleScreenProps, 'player'>;
   profile: Omit<ProfileScreenProps, 'player'>;
   /**
@@ -122,6 +128,7 @@ export function AppView({
   onTab,
   player,
   welcome,
+  onRetry,
   username,
   title,
   profile,
@@ -131,6 +138,7 @@ export function AppView({
 }: AppViewProps): ReactElement {
   let content: ReactElement;
   if (status === 'loading') content = <LoadingScreen />;
+  else if (status === 'offline') content = <OfflineScreen onRetry={onRetry} />;
   else if (status === 'signedOut') content = <WelcomeScreen {...welcome} />;
   else if (status === 'onboarding') content = <UsernameScreen {...username} />;
   else if (screen === 'battle') {
@@ -178,6 +186,11 @@ export function AppView({
       </div>
     </div>
   );
+}
+
+/** The outcome of an account action for the screen; without a reason another one is still running. */
+async function outcome(done: Promise<boolean>): Promise<UiErrorCode | null> {
+  return (await done) ? null : (useAccountStore.getState().error?.code ?? 'internal');
 }
 
 const checkFree = (name: string): Promise<boolean> => getBackend().isUsernameFree(name);
@@ -251,12 +264,12 @@ export function App(): ReactElement {
         methods: backend.authMethods,
         busy: account.busy,
         error: account.error?.code ?? null,
-        onRetryInit: () => void account.init(),
         onGuest: account.signInAsGuest,
         onGoogle: account.signInWithGoogle,
         onEmail: account.signInWithEmail,
       }}
-      username={{ checkFree, onSubmit: setName }}
+      onRetry={() => void account.retry()}
+      username={{ checkFree, onSubmit: setName, onBack: () => outcome(account.signOut()) }}
       title={{
         botLevel,
         onBotLevel: setBotLevel,
@@ -286,17 +299,12 @@ export function App(): ReactElement {
         methods: backend.authMethods,
         checkFree,
         onRename: setName,
-        onLinkGoogle: account.linkGoogle,
-        onLinkEmail: account.linkEmail,
+        onLinkGoogle: () => outcome(account.linkGoogle()),
+        onLinkEmail: (email) => outcome(account.linkEmail(email)),
         onReplayTutorial: () => {
           if (player !== null) useTutorialStore.getState().start(player, true);
         },
-        onSignOut: () => {
-          setTab('battle');
-          useFriendsStore.getState().reset();
-          useOnlineStore.getState().reset();
-          void account.signOut();
-        },
+        onSignOut: () => outcome(signOutAndForget()),
       }}
     />
   );

@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { t } from '../i18n/index.ts';
+import { tn } from '../i18n/plural.ts';
 import { DrumIcon } from './icons.tsx';
 
 /** Small drum symbol with the number of war drums a player has played in this round. Renders nothing for 0. */
@@ -19,7 +19,7 @@ export function DrumBadge({
       role="img"
       data-testid={testId}
       data-count={count}
-      aria-label={t('battle.drumsCount', { name, count })}
+      aria-label={tn('battle.drumsCount', count, { name })}
     >
       <DrumIcon size={16} />
       <span className="drum-badge__count" aria-hidden="true">{`×${count}`}</span>

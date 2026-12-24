@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import battles from './golden/battles.json';
 import raw from './golden/replay.json';
-import { GOLDEN_CONFIG, createGoldenReplay } from './golden.ts';
+import { CARD_IDS } from './data/cards.ts';
+import {
+  GOLDEN_BATTLES,
+  GOLDEN_CONFIG,
+  createGoldenBattles,
+  createGoldenReplay,
+  goldenBattle,
+} from './golden.ts';
 import type { GoldenReplay } from './golden.ts';
 import { simulateToEnd } from './battle/sim.ts';
 import { hashState } from './hash.ts';
@@ -69,5 +77,24 @@ describe('golden replay', () => {
   it('the stored file belongs to the current golden definition', () => {
     expect(replay.config).toEqual(GOLDEN_CONFIG);
     expect(createGoldenReplay()).toEqual(replay);
+  });
+});
+
+describe('golden battles', () => {
+  it('contain all 16 cards with all three upgrades', () => {
+    const complete = new Set<string>();
+    for (let i = 0; i < GOLDEN_BATTLES; i++) {
+      for (const u of goldenBattle(i).units) if (u.up === 7) complete.add(u.card);
+    }
+    expect([...complete].sort()).toEqual([...CARD_IDS].sort());
+  });
+
+  it('end with the stored hashes', () => {
+    expect(
+      createGoldenBattles(),
+      'The result of a battle changed. Only change it deliberately: raise ENGINE_VERSION in version.ts ' +
+        '(D-006) and regenerate the file with "pnpm --silent sim golden-battles > ' +
+        'packages/engine/src/golden/battles.json" (then run prettier on it).',
+    ).toEqual(battles);
   });
 });

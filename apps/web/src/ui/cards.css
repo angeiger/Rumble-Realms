@@ -503,6 +503,14 @@
   line-height: 1.25;
 }
 
+.upgrade-row__scales {
+  font-size: 0.72rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0.75;
+}
+
 /* Collection part of the detail view (deck tab): level-up, upgrade buttons, jokers. */
 .detail__section {
   margin-top: 10px;
@@ -511,6 +519,11 @@
   border-radius: 14px;
   background: #efe4b8;
   text-align: center;
+}
+
+/* Two buttons below each other: room for the thick bottom edge of the upper one. */
+.detail__action + .detail__action {
+  margin-top: 14px;
 }
 
 .detail__section-title {

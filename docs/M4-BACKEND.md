@@ -62,7 +62,7 @@ Namenswahl). Das Willkommens-Pack gibt es pro Spieler nur einmal.
 Pack-Inhalt, Nachsimulation des Matches) und ruft dann genau eine dieser Funktionen auf. Die Funktion bucht alles auf
 einmal oder gar nichts, und sie prüft selbst, was die Datenbank wissen kann: Gehört die Karte dir, reicht das Gold,
 ist das Pack noch zu, läuft das Match noch? Ein Doppelklick bucht deshalb nie doppelt; der zweite Aufruf bekommt eine
-Fehlermeldung. Spielwerte (Preise, Belohnungen) stehen nicht in der Datenbank, sie kommen aus dem Code.
+Fehlermeldung oder, beim Melden eines Matches und beim Öffnen eines Packs, noch einmal dieselbe Antwort. Spielwerte (Preise, Belohnungen) stehen nicht in der Datenbank, sie kommen aus dem Code.
 
 | Funktion            | Was sie bucht                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------- |
@@ -74,6 +74,12 @@ Fehlermeldung. Spielwerte (Preise, Belohnungen) stehen nicht in der Datenbank, s
 | `rr_create_match`   | legt ein neues Bot-Match an (nur mit Benutzername, nur wenn kein anderes offen ist)   |
 | `rr_finish_match`   | bucht das Ergebnis: Elo (nie unter 0), Spielezahl, höchste Arena, Gold, Pack bei Sieg |
 | `rr_open_pack`      | öffnet ein eigenes Pack und schreibt den Inhalt gut                                   |
+| `rr_count_call`     | zählt die Aufrufe eines Kontos in der laufenden Minute (bucht nichts)                 |
+
+**Schutzgrenzen (Migration `20261224180000_limits.sql`):** Ein Bot-Match lässt sich erst melden, wenn es so alt ist,
+dass die App es überhaupt gezeigt haben kann (`report_too_early`, das Match bleibt offen). Pro Konto sind höchstens
+240 Aufrufe in der Minute möglich (`rate_limited`). Dieselben zwei Spieler bekommen für höchstens 10 gewertete
+Online-Matches am Tag Elo und Packs. Die Zahlen stehen in `packages/shared/src/data/server.ts`.
 
 Nur der Server (die Rolle `service_role`) darf diese Funktionen aufrufen; die App und nicht angemeldete Besucher
 bekommen „keine Berechtigung“.

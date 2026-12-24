@@ -4,7 +4,7 @@
  * docs/M4-BACKEND.md). Without the settings of the stack every test is skipped.
  *
  * The outcome of a bot match cannot be steered (the server draws the seed, and there is no test
- * switch in the server), so the match test plays up to three matches until one is won.
+ * switch in the server), so the match test plays well and has up to three matches to win one.
  * Preparing a saved state (gold, copies, jokers) is done directly in the database with the
  * secret key; the actions themselves then run through the UI and the real Edge Function.
  */
@@ -432,6 +432,7 @@ test('Freunde: Anfrage per Benutzername, Annahme, Liste, Rangliste, Entfernen', 
       [page, idA, idB],
       [pageB, idB, idA],
     ] as const) {
+      await p.getByTestId('friends-part-board').click();
       await p.getByTestId('board-friends').click();
       await expect(p.getByTestId(`board-row-${me}`)).toHaveAttribute('aria-current', 'true');
       await expect(p.getByTestId(`board-row-${other}`)).toBeVisible();
@@ -441,6 +442,7 @@ test('Freunde: Anfrage per Benutzername, Annahme, Liste, Rangliste, Entfernen', 
     }
 
     // A removes B (with confirmation); after a reload B no longer sees A
+    await page.getByTestId('friends-part-friends').click();
     await page.getByTestId(`friend-remove-${idB}`).click();
     await page.getByTestId(`friend-remove-yes-${idB}`).click();
     await expect(page.getByTestId(`friend-row-${idB}`)).toHaveCount(0);
@@ -450,7 +452,10 @@ test('Freunde: Anfrage per Benutzername, Annahme, Liste, Rangliste, Entfernen', 
     await openTab(pageB, 'friends');
     await expect(pageB.getByTestId('friends-empty')).toBeVisible();
     await expect(pageB.getByTestId(`friend-row-${idA}`)).toHaveCount(0);
+    await pageB.getByTestId('friends-part-board').click();
     await pageB.getByTestId('board-friends').click();
+    // My own row is there, so the list has loaded
+    await expect(pageB.getByTestId(`board-row-${idB}`)).toBeVisible();
     await expect(pageB.getByTestId(`board-row-${idA}`)).toHaveCount(0);
     expect(errorsB).toEqual([]);
   } finally {

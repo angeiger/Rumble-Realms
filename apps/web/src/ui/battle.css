@@ -337,6 +337,7 @@
   font-size: 0.9rem;
   font-weight: 800;
   text-align: center;
+  text-wrap: balance;
 }
 
 .pick-hint__text--pme {
@@ -349,6 +350,25 @@
 
 .pick-hint__text--warn {
   background: var(--gold);
+}
+
+/* Reduced motion: no sliding, but the hint must still be seen. The global rule would cut the
+   animation to a flash that ends invisible, so it keeps its time and only fades out at the end. */
+@media (prefers-reduced-motion: reduce) {
+  .pick-hint {
+    animation: hint-still 3.6s linear forwards !important;
+    animation-duration: 3.6s !important;
+  }
+}
+
+@keyframes hint-still {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 @keyframes hint-life {
@@ -435,9 +455,14 @@
   z-index: 40;
   background: rgb(9 13 36 / 0.78);
   animation: fade-in 0.4s 0.5s ease-out backwards;
+  /* Too tall for a small screen: the dialog scrolls instead of being cut off at both ends.
+     The margin on .result centres it while it fits (unlike align-items: center). */
+  align-items: flex-start;
+  overflow-y: auto;
 }
 
 .result {
+  margin-block: auto;
   width: 100%;
   max-width: 360px;
   display: flex;
@@ -538,12 +563,47 @@
   color: #b45309;
 }
 
+.result__note--arena {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.result__arena-cards {
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+
 .result__buttons {
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 16px;
+}
+
+/* Low screens (360 x 640): tighter spacing so that even a win with a new arena fits. */
+@media (max-height: 720px) {
+  .result {
+    gap: 8px;
+  }
+
+  .result__title {
+    font-size: clamp(2.6rem, 14vw, 3.6rem);
+  }
+
+  .result__score {
+    padding: 6px 14px 8px;
+  }
+
+  .result__report {
+    gap: 4px;
+    padding: 6px 12px;
+  }
+
+  .result__buttons {
+    gap: 10px;
+  }
 }
 
 /* Active upgrades next to the lives (SPEC 4.5): one mini figure per unit, one dot per upgrade. */
@@ -553,33 +613,35 @@
   max-width: 42vw;
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 2px;
+  /* Touch target of 44 px; the negative margin keeps the row as high as the visible strip. */
+  height: 44px;
+  margin-block: -11px;
+  padding: 0;
   border: 0;
-  border-radius: 8px;
-  background: rgb(9 13 36 / 0.45);
+  background: none;
   color: inherit;
   cursor: pointer;
   pointer-events: auto;
+}
+
+/* The visible strip stays 22 px high. */
+.upg-strip__bar {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 2px;
+  border-radius: 8px;
+  background: rgb(9 13 36 / 0.45);
   /* Many upgrades: scroll sideways instead of growing taller or wider. */
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.upg-strip::-webkit-scrollbar {
+.upg-strip__bar::-webkit-scrollbar {
   display: none;
-}
-
-/* The touch target is taller than the visible strip. */
-.upg-strip {
-  position: relative;
-}
-
-.upg-strip::after {
-  content: '';
-  position: absolute;
-  inset: -11px -4px;
 }
 
 .upg-chip {
@@ -612,11 +674,24 @@
 
 .upg-list {
   max-height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Like .dialog--card: the close button sticks inside the scrolling list, so that it is neither
+   clipped at the top edge nor scrolled away, and the list cannot be pushed sideways by it. */
+.upg-list .dialog__close {
+  position: sticky;
+  top: 4px;
+  right: auto;
+  z-index: 2;
+  margin: -10px -10px -34px auto;
 }
 
 .upg-list__title {
-  padding-inline: 20px;
+  /* Room for the close button on the right; the same on the left keeps the title centred. */
+  padding-inline: 32px;
   font-size: 1.3rem;
 }
 

@@ -8,8 +8,9 @@ import {
 import type { ReactElement } from 'react';
 import type { PlayerState } from '../backend/types.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
+import { tn } from '../i18n/plural.ts';
 import type { UiErrorCode } from './accountText.ts';
-import { cardName, rangeText } from './CardView.tsx';
+import { cardName, intervalText, rangeText } from './CardView.tsx';
 import { formatNumber, getCardStats, type CardStats } from './cardStats.ts';
 import {
   arenaOfCard,
@@ -24,7 +25,7 @@ import {
 import { FigureImage } from './FigureImage.tsx';
 import { CloseIcon, CoinIcon, CrownIcon, JokerIcon } from './icons.tsx';
 import { championNote } from './specialCards.ts';
-import { upgradeName, upgradeText } from './upgradeText.ts';
+import { upgradeName, upgradeScales, upgradeText } from './upgradeText.ts';
 
 /** Deck tab only: the player's state and the actions of the collection (all go to the server). */
 export interface CollectionDetail {
@@ -35,8 +36,8 @@ export interface CollectionDetail {
   error: UiErrorCode | null;
   onLevelUp: () => void;
   onUnlockUpgrade: (upgrade: UpgradeIndex) => void;
-  /** Buys one copy for jokers. */
-  onSpendJokers: () => void;
+  /** Buys `copies` copies for jokers. */
+  onSpendJokers: (copies: number) => void;
 }
 
 export interface CardDetailProps {
@@ -78,14 +79,18 @@ function statRows(now: CardStats, next: CardStats | null): StatRow[] {
       value:
         now.interval === null
           ? t('detail.intervalOnce')
-          : t('unit.seconds', { value: formatNumber(now.interval) }),
+          : t('unit.seconds', { value: intervalText(now) }),
       next: null,
     },
     {
       key: 'range',
       label: t('detail.range'),
       value:
-        now.rangeKind === 'ranged' ? t('unit.fields', { value: rangeText(now) }) : rangeText(now),
+        now.rangeKind === 'ranged'
+          ? t('unit.fields', { value: rangeText(now) })
+          : now.rangeKind === 'fuse'
+            ? t('detail.rangeFuseLong', { value: formatNumber(now.range) })
+            : rangeText(now),
       next: null,
     },
     {
@@ -131,7 +136,9 @@ function LevelUpSection({ card, c }: { card: CardId; c: CollectionDetail }): Rea
         : 'ready';
   const reason =
     info.blocked === 'not_enough_copies'
-      ? t('detail.missingCopies', { n: info.copies - info.haveCopies })
+      ? tn('detail.missingCopies', info.copies - info.haveCopies, {
+          n: info.copies - info.haveCopies,
+        })
       : info.blocked === 'not_enough_gold'
         ? t('detail.missingGold', { n: info.gold - info.haveGold })
         : null;
@@ -226,23 +233,38 @@ function JokerSection({ card, c }: { card: CardId; c: CollectionDetail }): React
       <div className="detail__costs">
         <Cost
           icon={<JokerIcon size={18} />}
-          text={t('detail.jokersOffer', { cost: offer.cost })}
+          text={tn('detail.jokersOffer', offer.cost, { cost: offer.cost })}
           ok={offer.enough}
         />
-        <span className="detail__have">{t('detail.jokersHave', { n: offer.have })}</span>
+        <span className="detail__have">
+          {tn('detail.jokersHave', offer.have, { n: offer.have })}
+        </span>
       </div>
       <button
         type="button"
         className="btn btn--blue btn--small detail__action"
         data-testid="spend-jokers-button"
         disabled={c.busy || !offer.enough}
-        onClick={c.onSpendJokers}
+        onClick={() => c.onSpendJokers(1)}
       >
         {t('detail.jokersButton')}
       </button>
+      {offer.fillCopies >= 2 && (
+        <button
+          type="button"
+          className="btn btn--blue btn--small detail__action"
+          data-testid="spend-jokers-fill-button"
+          data-copies={offer.fillCopies}
+          disabled={c.busy}
+          onClick={() => c.onSpendJokers(offer.fillCopies)}
+        >
+          <JokerIcon size={16} />
+          <span>{t('detail.jokersFill', { copies: offer.fillCopies, cost: offer.fillCost })}</span>
+        </button>
+      )}
       {!offer.enough && (
         <p className="detail__reason" data-testid="jokers-reason">
-          {t('detail.missingJokers', { n: offer.cost - offer.have })}
+          {tn('detail.missingJokers', offer.cost - offer.have, { n: offer.cost - offer.have })}
         </p>
       )}
     </section>
@@ -349,6 +371,11 @@ export function CardDetail({
                     <span className="upgrade-row__body">
                       <span className="upgrade-row__name">{upgradeName(card, i)}</span>
                       <span className="upgrade-row__text">{upgradeText(card, i)}</span>
+                      {upgradeScales(card, i) && (
+                        <span className="upgrade-row__scales" data-testid={`upgrade-scales-${i}`}>
+                          {t('detail.upgradeScales')}
+                        </span>
+                      )}
                     </span>
                     {collection !== undefined && state !== undefined && (
                       <UpgradeAction

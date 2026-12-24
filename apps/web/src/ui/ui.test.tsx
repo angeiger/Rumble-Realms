@@ -13,6 +13,7 @@ import { DeckScreen } from './DeckScreen.tsx';
 import { TAB_ORDER, TabBar } from './TabBar.tsx';
 import { BotLevelPicker, TitleScreen } from './TitleScreen.tsx';
 import { fakePlayer } from './fakes.ts';
+import { SCALING_UPGRADES } from './upgradeText.ts';
 
 // Card values come from the data, so a balance round does not break these tests.
 const KNIGHT_HP = CARDS.knight.hp;
@@ -355,11 +356,17 @@ describe('result: report to the server', () => {
   });
 
   it('win: Elo with sign, reward pack, arena note, no gold', () => {
-    const html = view(finished, booked({ arenaUnlocked: true }));
+    const html = view(finished, booked({ arenaUnlocked: true, highestArena: 2 }));
     expect(html).toMatch(/data-state="done"/);
     expect(html).toMatch(/data-testid="result-elo">Elo: \+12 \(jetzt 1012\)/);
     expect(html).toContain('data-testid="result-pack"');
     expect(html).toContain('data-testid="result-arena"');
+    // The arena is named and its new cards are listed (SPEC 7.5).
+    expect(html).toContain('Neue Arena: Knochensumpf!');
+    expect(html).toMatch(
+      /data-testid="result-arena-cards">Neue Karten: [^<]*Assassine[^<]*Berserker/,
+    );
+    expect(html).not.toContain('Bogenschütze');
     expect(html).not.toContain('result-gold');
     expect(html).not.toMatch(/<button[^>]*data-testid="play-again"[^>]*disabled/);
   });
@@ -389,6 +396,17 @@ describe('result: report to the server', () => {
     expect(html).not.toContain('result-pack');
     expect(html).not.toContain('result-open-pack');
     expect(html).not.toContain('result-arena');
+  });
+
+  it('says in one line why a ranked match gave less than usual', () => {
+    const early = view(finished, booked({ packId: null, noReward: 'early_end' }));
+    expect(early).toMatch(/data-testid="result-no-reward" data-reason="early_end"/);
+    expect(early).toContain('vor dem Ende der ersten Runde');
+    const limit = view(finished, booked({ eloDelta: 0, packId: null, noReward: 'pair_limit' }));
+    expect(limit).toContain('Elo: \u00b10 (jetzt 1012)');
+    expect(limit).toContain('morgen wieder');
+    expect(limit).not.toContain('result-pack');
+    expect(view(finished, booked({}))).not.toContain('result-no-reward');
   });
 
   it('failed without network: text and retry button', () => {
@@ -606,6 +624,52 @@ describe('card detail upgrades', () => {
     expect(html).toMatch(/data-testid="detail-upgrade-1"[^>]*data-highlight="true"/);
     expect(html).toMatch(/data-testid="detail-upgrade-0"[^>]*data-highlight="false"/);
     expect(html).not.toContain('role="switch"');
+  });
+});
+
+describe('upgrade numbers that grow with the card level', () => {
+  it('the detail view says so for shield and burn, not for the stun of the charge', () => {
+    const html = renderToString(<CardDetail card="knight" level={1} onClose={noop} />);
+    expect(html).toContain('data-testid="upgrade-scales-0"');
+    expect(html).toContain('Zahlen für Level 1; wächst mit dem Kartenlevel.');
+    expect(html).not.toContain('data-testid="upgrade-scales-1"');
+    expect(html).not.toContain('data-testid="upgrade-scales-2"');
+  });
+
+  it('only real upgrades are listed', () => {
+    const ids = new Set(Object.values(UPGRADES).flatMap((defs) => defs.map((d) => d.id)));
+    for (const id of SCALING_UPGRADES) expect(ids.has(id), id).toBe(true);
+    for (const id of [
+      'knight.shield',
+      'archer.fire_arrows',
+      'assassin.poison',
+      'skeleton.bone_hail',
+      'beetle.chitin_armor',
+      'shroomling.mycelium',
+    ])
+      expect(SCALING_UPGRADES.has(id), id).toBe(true);
+  });
+});
+
+describe('texts of the base cards', () => {
+  it('describe only the base ability, never the name of one of their upgrades', () => {
+    for (const card of CARD_IDS) {
+      for (const catalog of [de, en] as Record<string, string>[]) {
+        const text = catalog[`card.${card}.text`] as string;
+        for (const def of UPGRADES[card]) {
+          const name = catalog[`upgrade.${def.id}.name`] as string;
+          expect(text.toLowerCase(), `${card}: ${name}`).not.toContain(name.toLowerCase());
+        }
+      }
+    }
+  });
+
+  it('the five corrected texts name the base values of the engine', () => {
+    expect(de['card.frost_shaman.text']).toContain('2 s lang um 30 %');
+    expect(CARDS.frost_shaman.attack).toMatchObject({ slow: { bps: 3000, durationTicks: 40 } });
+    for (const key of ['pyromancer', 'beetle', 'golem', 'whelp'] as const) {
+      expect(de[`card.${key}.text`]).not.toMatch(/Meteor|Säure|Mini-Golem|Kegel|wächst/);
+    }
   });
 });
 

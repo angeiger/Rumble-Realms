@@ -25,6 +25,7 @@ const FINISH: FinishOnlineInput = {
   result: 'a_won',
   missed: [0, 1],
   sides: [WON, LOST],
+  pairLimit: 100,
 };
 
 function value<T>(r: StoreResult<T>): T {
@@ -122,9 +123,9 @@ describe('finishOnline', () => {
     const packId = (await store.getPackOfMatch(A, id))?.id;
     expect(packId).toBeDefined();
     expect(row.bookings).toEqual([
-      { eloDelta: 20, gold: 0, arenaUnlocked: true, packId },
+      { eloDelta: 20, gold: 0, arenaUnlocked: true, packId, pairLimit: false },
       // The Elo never falls below 0.
-      { eloDelta: -5, gold: 10, arenaUnlocked: false, packId: null },
+      { eloDelta: -5, gold: 10, arenaUnlocked: false, packId: null, pairLimit: false },
     ]);
     expect(await store.getProfile(A)).toMatchObject({
       elo: 120,
@@ -153,12 +154,51 @@ describe('finishOnline', () => {
       { sides: [{ ...WON, arena: 0 }, LOST] },
       { sides: [WON, { ...LOST, gold: -1 }] },
       { picks: [-1] },
+      { pairLimit: -1 },
     ];
     for (const over of bad) {
       expect(code(await store.finishOnline(A, id, { ...FINISH, ...over }))).toBe('bad_request');
     }
     expect(store.snapshot()).toEqual(before);
     expect((await store.getOpenOnlineMatch(B))?.id).toBe(id);
+  });
+
+  it('from the limit of the pair on: a game and gold, but no Elo, arena or pack', async () => {
+    const { store, clock } = await world();
+    const DAY = 86_400_000;
+    clock.ms = 5 * DAY - 1000;
+    const input = { ...FINISH, pairLimit: 2 };
+    const play = async (over: Partial<FinishOnlineInput> = {}) => {
+      const id = await ranked(store);
+      return value(await store.finishOnline(A, id, { ...input, ...over })).bookings;
+    };
+    // Friendly and abandoned matches and those against others do not count.
+    value(await store.finishOnline(A, await friendly(store), { ...input, sides: null }));
+    await play({ result: 'abandoned', sides: null });
+    value(await store.queuePoll(A, RULES, NEW));
+    const other = value(await store.queuePoll(C, RULES, NEW)).matchId!;
+    value(await store.finishOnline(A, other, input));
+    for (let i = 0; i < 2; i++) expect((await play())?.[0]).toMatchObject({ pairLimit: false });
+
+    const before = [await store.getProfile(A), await store.getProfile(B)] as const;
+    const packs = await store.listPacks(A);
+    const high = { ...WON, arena: 5 };
+    expect(await play({ sides: [high, LOST] })).toEqual([
+      { eloDelta: 0, gold: 0, arenaUnlocked: false, packId: null, pairLimit: true },
+      { eloDelta: 0, gold: 10, arenaUnlocked: false, packId: null, pairLimit: true },
+    ]);
+    const { games_played: gamesA } = before[0]!;
+    const { games_played: gamesB, gold } = before[1]!;
+    expect(await store.getProfile(A)).toEqual({ ...before[0], games_played: gamesA + 1 });
+    expect(await store.getProfile(B)).toEqual({
+      ...before[1],
+      games_played: gamesB + 1,
+      gold: gold + 10,
+    });
+    expect(await store.listPacks(A)).toEqual(packs);
+
+    clock.ms += 1000; // midnight UTC
+    expect((await play())?.[0]).toMatchObject({ eloDelta: 20, pairLimit: false });
   });
 
   it('a friendly or abandoned match has no bookings', async () => {

@@ -189,7 +189,8 @@ export type UnitMode = 'attack' | 'heal' | 'follow';
  * - `zombie`: risen skeleton (Untot)
  * - `daughter`: small TNT left by an explosion (Tochter-TNT)
  * - `mini`: mini golem (Geröll)
- * - `revived`: brought back by a healer (Wiederbelebung)
+ * - `revived`: army unit brought back by a healer (Wiederbelebung); other units keep their
+ *   variant
  * Giants, champions and ghosts have their own flags (`giant`, `champion`, `ghost`), which the
  * rules do read.
  */

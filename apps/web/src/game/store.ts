@@ -3,6 +3,8 @@ import type { ApiErrorCode, ApiResponseOf, MatchTicket } from '@rumble-realms/sh
 import { create } from 'zustand';
 import { currentArena, useAccountStore } from './accountStore.ts';
 import { useBotStore } from './botStore.ts';
+import { createBotThinker, type BotThinker } from './botThinker.ts';
+import { REPORT_RETRIES, REPORT_RETRY_MS } from './config.ts';
 import { clearPendingMatch, loadPendingMatch, savePendingMatch } from './pendingMatch.ts';
 import { createLocalSession } from './session.ts';
 import type { BattleSpeed, GameSession, SessionSnapshot } from './types.ts';
@@ -82,15 +84,22 @@ const FINAL_REJECTIONS: readonly (ApiErrorCode | 'unavailable')[] = [
   'match_not_found',
 ];
 
+/** The server will accept the same report a little later; the app repeats it by itself. */
+const RETRY_LATER: readonly StartError[] = ['report_too_early', 'rate_limited'];
+
 const IDLE_REPORT: MatchReport = { state: 'idle', result: null, error: null };
 
 let unsubscribe: (() => void) | null = null;
 /** The online match on the screen; null for a bot match. */
 let onlineScreen: OnlineScreen | null = null;
+/** Belongs to the bot match on the screen, if its bot thinks in a worker. */
+let botThinker: BotThinker | null = null;
 
 function detach(): void {
   if (unsubscribe !== null) unsubscribe();
   unsubscribe = null;
+  botThinker?.dispose();
+  botThinker = null;
   const left = onlineScreen;
   onlineScreen = null;
   left?.onLeave();
@@ -113,7 +122,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
   /** The match of the current session. */
   let currentMatchId: string | null = null;
 
-  async function sendReport(session: GameSession, matchId: string): Promise<void> {
+  async function sendReport(session: GameSession, matchId: string, repeats = 0): Promise<void> {
     if (reporting.has(matchId)) return;
     reporting.add(matchId);
     // The picks of an online match are only on the server; the browser keeps those of a bot match.
@@ -129,6 +138,13 @@ export const useGameStore = create<GameStore>()((set, get) => {
         return;
       }
       const error = errorOf(res.error);
+      if (RETRY_LATER.includes(error) && repeats < REPORT_RETRIES) {
+        // The state stays 'sending'. After leaving the match, it can be resumed and reported.
+        setTimeout(() => {
+          if (get().session === session) void sendReport(session, matchId, repeats + 1);
+        }, REPORT_RETRY_MS);
+        return;
+      }
       if (FINAL_REJECTIONS.includes(error)) {
         if (isBotMatch) clearPendingMatch();
         // Elo, games and the open match changed on the server; a failed call does not reload.
@@ -189,6 +205,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
   /** Opens a bot match with the picks made so far. */
   function openTicket(ticket: MatchTicket, picks: readonly number[]): void {
     savePendingMatch(ticket, picks);
+    const thinker = createBotThinker(ticket);
     let session: GameSession;
     try {
       session = createLocalSession({
@@ -196,12 +213,16 @@ export const useGameStore = create<GameStore>()((set, get) => {
         playerName: useAccountStore.getState().player?.username ?? '',
         picks,
         onPick: (all) => savePendingMatch(ticket, all),
+        thinker,
       });
     } catch {
+      thinker?.dispose();
       set({ starting: false, startError: 'internal' });
       return;
     }
     show(session, ticket.matchId, null);
+    // Only now: `show` takes the match before off the screen, with its thinker.
+    botThinker = thinker;
   }
 
   return {
