@@ -8,10 +8,10 @@ Stand: 24.12.2026, 14:25 UTC. Alle drei Meilensteine sind fertig und warten auf 
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
-- **Nach dem M6-Gate ist erst einmal Schluss** (neueste Vorgabe): laufende Pakete, Selbsttest und Pull Request von M6 noch
-  fertigstellen, danach nichts Neues anfangen.
-- Er testet am Abend **mehrere Gates auf einmal** (M5a, M5b, M6). Der Koordinator prüft jedes Gate vorher selbst (D-098).
-  Gemergt wird nichts.
+- **Weiterarbeiten bis zum 5-Stunden-Limit, danach automatisch dort weitermachen, wo es aufgehört hat, und das Projekt
+  vollständig zu Ende bringen** (neueste Vorgabe, ersetzt „nach dem M6-Gate ist Schluss“).
+- Er testet **mehrere Gates auf einmal** (M5a, M5b, M6). Der Koordinator prüft jedes Gate vorher selbst (D-098). Gemergt wird
+  nichts.
 - Bis zu 5 Subagenten, benannt mit Modell und Aufgabe („Opus high · M6 Ton“).
 
 ## Übersicht
@@ -95,10 +95,25 @@ Push-Nachrichten und Capacitor sind freiwillig und brauchen vorher eine Entschei
 Alle unter `.claude/worktrees/`, nur in dieser VM: `m6` (`m6-feinschliff`), `m6-…` und `m5b-…` (fertig und gemergt), `gate`
 (frühere Gate-Läufe).
 
+## Abschluss: Stand
+
+Arbeitsordner `.claude/worktrees/abschluss`, Branch `m7-abschluss` (auf M6). **Den Ordner `m6` nicht anfassen**, dort testet
+Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen, ob Port 5173 belegt ist.
+
+| Schritt                                                                           | Stand     |
+| --------------------------------------------------------------------------------- | --------- |
+| SPEC gegen den Code prüfen: Engine (4, 5, 6, 12)                                  | in Arbeit |
+| SPEC gegen den Code prüfen: App und Server (7 bis 11, 14, 15)                     | in Arbeit |
+| Sicherheitsprüfung von Datenbank und Function                                     | in Arbeit |
+| Bots in einem eigenen Rechenprozess (Web Worker), damit das Bild nicht stockt     | in Arbeit |
+| Befunde beheben                                                                   | offen     |
+| Selbsttest, Robustheitslauf mit 10 000 Matches, Pull Request auf `m6-feinschliff` | offen     |
+
+Push-Nachrichten und Capacitor (App-Verpackung) sind laut SPEC freiwillig und warten auf Andreas' Entscheidung.
+
 ## Nächster Schritt
 
-1. **Andreas:** testen und mergen, Testliste im Pull Request von M6. Reihenfolge: M5a (8), dann M5b (9), dann M6. Vor dem
-   Mergen von M5b und M6 jeweils **das Ziel umstellen:** oben neben dem Titel **Edit**, bei **base** `main` wählen. Ohne das
-   landet der Stand nur im Branch darunter und nicht in `main`. Zum Schluss einmal die Schritte in `docs/DEPLOY.md`.
-2. **Danach ist erst einmal Schluss.** Nichts Neues anfangen, bis Andreas es sagt. Rückmeldungen aus seinem Test beheben,
-   wenn er darum bittet.
+1. **Andreas:** testen und mergen, Testliste im Pull Request von M6 (10). Reihenfolge: M5a (8), M5b (9), M6 (10). Vor dem
+   Mergen von 9 und 10 jeweils **das Ziel umstellen:** oben neben dem Titel **Edit**, bei **base** `main` wählen. Zum Schluss
+   einmal die Schritte in `docs/DEPLOY.md`.
+2. **Agent:** die offenen Punkte unter „Abschluss: Stand“ abarbeiten.
