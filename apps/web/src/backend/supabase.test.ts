@@ -74,7 +74,7 @@ function stub(opts: {
     { url: 'u', key: 'k', google: true, email: false },
     client as unknown as SupabaseClient,
   );
-  return { backend, calls, invoked };
+  return { backend, calls, invoked, client };
 }
 
 describe('social reads', () => {
@@ -143,6 +143,100 @@ describe('social reads', () => {
   });
 });
 
+describe('online reads', () => {
+  const setup = { deck: ['archer', 'knight', 'skeleton', 'healer'], levels: {} };
+  const row = {
+    id: 'm1',
+    kind: 'friendly',
+    seed: 1,
+    engine_version: 5,
+    player_a: 'u2',
+    player_b: 'u1',
+    name_a: 'Ben',
+    name_b: 'Anna',
+    setup_a: setup,
+    setup_b: setup,
+    picks: [],
+    result: 'pending',
+    missed_a: 0,
+    missed_b: 0,
+    deadline_ms: 100,
+    draft_ms: 0,
+  };
+  const withRows = (table: string, data: unknown) =>
+    stub({ tables: { [table]: { data, error: null } } });
+
+  it('reads one match by id and the open one by its result', async () => {
+    const { backend, calls } = withRows('online_matches', [row]);
+    expect((await backend.online!.loadMatch('m1'))?.ticket).toMatchObject({ matchId: 'm1', me: 1 });
+    expect(calls[0]?.ops).toContainEqual(['eq', ['id', 'm1']]);
+    expect((await backend.online!.loadOpenMatch())?.state.deadlineMs).toBe(100);
+    expect(calls[1]?.ops).toContainEqual(['eq', ['result', 'pending']]);
+  });
+
+  it('no row is no match; a broken row and a failed read are failures', async () => {
+    expect(await withRows('online_matches', []).backend.online!.loadOpenMatch()).toBeNull();
+    const broken = withRows('online_matches', [{ ...row, seed: null }]);
+    await expect(broken.backend.online!.loadMatch('m1')).rejects.toBeInstanceOf(
+      BackendUnavailableError,
+    );
+    const failed = withRows('online_matches', null);
+    await expect(failed.backend.online!.loadMatch('m1')).rejects.toBeInstanceOf(
+      BackendUnavailableError,
+    );
+  });
+
+  it('listens on the own channels and drops messages that are not valid', async () => {
+    const sent = new Map<string, (message: unknown) => void>();
+    const { backend, client } = withRows('online_matches', []);
+    Object.assign(client, {
+      realtime: { setAuth: async () => undefined },
+      removeChannel: async () => 'ok',
+      channel(topic: string) {
+        const channel = {
+          on(_type: string, filter: { event: string }, run: (message: unknown) => void) {
+            sent.set(`${topic} ${filter.event}`, run);
+            return channel;
+          },
+          subscribe: () => channel,
+        };
+        return channel;
+      },
+    });
+    const events: unknown[] = [];
+    const states: unknown[] = [];
+    const stops = [
+      backend.online!.watchUser((e) => events.push(e)),
+      backend.online!.watchMatch('m1', (s) => states.push(s)),
+    ];
+    await new Promise((done) => setTimeout(done, 0));
+    expect([...sent.keys()].sort()).toEqual(['match:m1 state', 'user:u1 invite', 'user:u1 match']);
+    sent.get('user:u1 invite')?.({ payload: {} });
+    sent.get('user:u1 match')?.({ payload: { matchId: 'm1' } });
+    sent.get('user:u1 match')?.({ payload: {} });
+    expect(events).toEqual([{ kind: 'invite' }, { kind: 'match', matchId: 'm1' }]);
+    const state = { picks: [1], result: 'pending', missed: [0, 0], deadlineMs: 1, draftMs: 0 };
+    sent.get('match:m1 state')?.({ payload: state });
+    sent.get('match:m1 state')?.({ payload: { ...state, picks: 'x' } });
+    expect(states).toEqual([state]);
+    for (const stop of stops) stop();
+  });
+
+  it('reads invitations and skips broken rows', async () => {
+    const invite = {
+      id: 'i1',
+      code: 'ABCDEFGH',
+      host_id: 'u2',
+      host_name: 'Ben',
+      to_id: 'u1',
+      to_name: 'Anna',
+      expires_ms: 5,
+    };
+    const { backend } = withRows('open_invites', [invite, { ...invite, code: '' }]);
+    expect((await backend.online!.loadInvites()).map((i) => i.id)).toEqual(['i1']);
+  });
+});
+
 describe('loadPlayer', () => {
   it('maps rows to the player state and skips unknown cards', async () => {
     const { backend, calls } = stub({
@@ -199,6 +293,8 @@ describe('loadPlayer', () => {
     expect(calls.map((c) => c.table).sort()).toEqual(
       ['decks', 'matches', 'packs', 'player_cards', 'profiles'].sort(),
     );
+    // Online matches of the player are not bot matches.
+    expect(calls.find((c) => c.table === 'matches')?.ops).toContainEqual(['eq', ['kind', 'bot']]);
     const packs = calls.find((c) => c.table === 'packs');
     expect(packs?.ops).toContainEqual(['eq', ['opened', false]]);
     expect(packs?.ops).toContainEqual(['order', ['created_at', { ascending: true }]]);
