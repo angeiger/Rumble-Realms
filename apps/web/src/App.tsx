@@ -8,7 +8,7 @@ import { useFriendsStore } from './game/friendsStore.ts';
 import { useOnlineStore } from './game/onlineStore.ts';
 import { usePackUi } from './game/packUi.ts';
 import { type Screen, type Tab, useGameStore } from './game/store.ts';
-import { tutorialDue, useTutorialStore } from './game/tutorialStore.ts';
+import { onlineBusy, tutorialDue, useTutorialStore } from './game/tutorialStore.ts';
 import { useLocale } from './i18n/useLocale.ts';
 import { t } from './i18n/index.ts';
 import { preloadFigures } from './render/figureImages.ts';
@@ -202,12 +202,7 @@ export function App(): ReactElement {
   // New players first play the practice fight (SPEC 9.4). An invitation goes before it.
   const inTutorial = useGameStore((s) => s.tutorial);
   const stage = useTutorialStore((s) => (player === null ? undefined : s.stages[player.userId]));
-  const inviteOpen =
-    online.available &&
-    (online.joinCode !== null ||
-      online.phase !== 'idle' ||
-      online.openMatch !== null ||
-      online.error !== null);
+  const inviteOpen = onlineBusy(online);
   const due = inMenu && player !== null && tutorialDue(player, stage, inviteOpen);
   useLayoutEffect(() => {
     if (due && player !== null) useTutorialStore.getState().start(player);

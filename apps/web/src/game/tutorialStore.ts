@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { PlayerState } from '../backend/types.ts';
 import { t } from '../i18n/index.ts';
+import type { OnlineState } from './onlineTypes.ts';
 import { safeStorage } from './safeStorage.ts';
 import { useGameStore } from './store.ts';
 import { createTutorialSession } from './tutorialSession.ts';
@@ -81,11 +82,23 @@ export const useTutorialStore = create<TutorialStore>()(
   ),
 );
 
+/**
+ * Whether something online goes before the tutorial: an invitation link, a match that is being
+ * opened or can be resumed, or a message about it that has not been closed yet.
+ */
+export function onlineBusy(
+  online: Pick<OnlineState, 'available' | 'joinCode' | 'phase' | 'openMatch' | 'error'>,
+): boolean {
+  if (!online.available) return false;
+  const { joinCode, phase, openMatch, error } = online;
+  return joinCode !== null || phase !== 'idle' || openMatch !== null || error !== null;
+}
+
 /** Whether the practice fight comes before everything else in the menu. */
 export function tutorialDue(
   player: PlayerState,
   stage: TutorialStage | undefined,
-  /** An invitation link or a message about it is open; it goes first, the tutorial waits. */
+  /** `onlineBusy`: the tutorial waits. */
   inviteOpen: boolean,
 ): boolean {
   return (

@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from '../backend/types.ts';
 import { setBackendForTests } from '../backend/index.ts';
-import { fakeBackend, fakePlayer } from '../ui/fakes.ts';
+import { fakeBackend, fakeOnline, fakePlayer } from '../ui/fakes.ts';
 import { resetAccountStoreForTests } from './accountStore.ts';
 import { PENDING_MATCH_KEY } from './pendingMatch.ts';
 import { useGameStore } from './store.ts';
-import { TUTORIAL_STORAGE_KEY, tutorialDue, useTutorialStore } from './tutorialStore.ts';
+import {
+  onlineBusy,
+  TUTORIAL_STORAGE_KEY,
+  tutorialDue,
+  useTutorialStore,
+} from './tutorialStore.ts';
 
 const newcomer = fakePlayer({ userId: 'new', gamesPlayed: 0 });
 
@@ -43,6 +48,17 @@ describe('tutorialDue', () => {
 
   it('waits while an invitation is open', () => {
     expect(tutorialDue(newcomer, undefined, true)).toBe(false);
+  });
+
+  it('an invitation link, an online match or its error message go first', () => {
+    const idle = fakeOnline();
+    expect(onlineBusy(idle)).toBe(false);
+    expect(onlineBusy({ ...idle, joinCode: 'ABCD2345' })).toBe(true);
+    expect(onlineBusy({ ...idle, phase: 'joining' })).toBe(true);
+    expect(onlineBusy({ ...idle, openMatch: {} as never })).toBe(true);
+    expect(onlineBusy({ ...idle, error: 'invite_not_found' })).toBe(true);
+    // Local mode has no server that could ever answer the invitation.
+    expect(onlineBusy({ ...idle, available: false, joinCode: 'ABCD2345' })).toBe(false);
   });
 
   it('not on top of an open first match', () => {
