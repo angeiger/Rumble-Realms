@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import type { OnlineMatchKind } from '@rumble-realms/shared';
+import type { MatchEnding } from '../game/matchEnding.ts';
 import type { TurnClock } from '../game/onlineTypes.ts';
 import { t } from '../i18n/index.ts';
 import type { MatchReport } from '../game/store.ts';
@@ -17,7 +18,10 @@ import { NO_EDGE_INSETS, type EdgeInsets } from '../render/layout.ts';
 import { CardDetail } from './CardDetail.tsx';
 import { ActiveUpgrades } from './ActiveUpgrades.tsx';
 import { cardName } from './CardView.tsx';
-import { DraftBar } from './DraftBar.tsx';
+import { DraftBar, type InfoTarget } from './DraftBar.tsx';
+import { SpecialInfo } from './SpecialInfo.tsx';
+import { isSourceless } from './specialCards.ts';
+import { DrumBadge } from './DrumBadge.tsx';
 import { Hearts } from './Hearts.tsx';
 import { CloseIcon } from './icons.tsx';
 import { ResultView } from './ResultView.tsx';
@@ -45,6 +49,8 @@ export interface OnlineBattleProps {
   connected: boolean;
   /** Missed picks in a row; 1 means: one more ends the match. */
   missed: { mine: number; theirs: number };
+  /** Why the match ended early, if the app knows it (result screen). */
+  ending?: MatchEnding | null;
   /** Only for tests: freezes the clock's "now". */
   now?: number;
 }
@@ -113,6 +119,14 @@ export function LastPickHint({ snapshot }: { snapshot: SessionSnapshot }): React
     text = mine
       ? t('hint.youUpgrade', { card, upgrade })
       : t('hint.opponentUpgrade', { name, card, upgrade });
+  } else if (pick.kind === 'drum') {
+    text = mine ? t('hint.youDrum') : t('hint.opponentDrum', { name });
+  } else if (pick.kind === 'reinforce') {
+    text = mine ? t('hint.youReinforce', { count }) : t('hint.opponentReinforce', { name, count });
+  } else if (pick.kind === 'elite') {
+    text = mine
+      ? t('hint.youElite', { card, count })
+      : t('hint.opponentElite', { name, card, count });
   } else if (pick.kind === 'double') {
     text = mine
       ? t('hint.youDouble', { card, count })
@@ -203,7 +217,7 @@ export function BattleView({
   online,
   initialLeaving = false,
 }: BattleViewProps): ReactElement {
-  const [detail, setDetail] = useState<{ card: CardId; upgrade?: number | undefined } | null>(null);
+  const [detail, setDetail] = useState<InfoTarget | null>(null);
   const [leaving, setLeaving] = useState(initialLeaving);
   const { insets, headerRef, probeRef } = useEdgeInsets();
   const { me, phase } = snapshot;
@@ -223,6 +237,7 @@ export function BattleView({
         team="own"
         testId="upgrades-me"
       />
+      <DrumBadge count={snapshot.drums[me]} name={myName} testId="drums-me" />
       <Hearts
         lives={snapshot.lives[me]}
         breaking={lostLife(me)}
@@ -269,6 +284,7 @@ export function BattleView({
               team="enemy"
               testId="upgrades-opponent"
             />
+            <DrumBadge count={snapshot.drums[opp]} name={oppName} testId="drums-opponent" />
           </div>
         </div>
         <span className="chip chip--round" data-testid="round-number">
@@ -301,7 +317,7 @@ export function BattleView({
           <DraftBar
             snapshot={snapshot}
             onPlay={actions.play}
-            onInfo={(card, upgrade) => setDetail({ card, upgrade })}
+            onInfo={setDetail}
             trailing={livesPill}
             clock={
               online?.clock != null ? (
@@ -318,11 +334,15 @@ export function BattleView({
         )}
       </div>
 
-      {detail !== null && (
+      {detail !== null && isSourceless(detail.kind) && (
+        <SpecialInfo kind={detail.kind} onClose={() => setDetail(null)} />
+      )}
+      {detail !== null && !isSourceless(detail.kind) && (
         <CardDetail
           card={detail.card}
           level={level(detail.card)}
           highlightUpgrade={detail.upgrade}
+          elite={detail.kind === 'elite'}
           onClose={() => setDetail(null)}
         />
       )}
@@ -381,7 +401,9 @@ export function BattleView({
         <ResultView
           snapshot={snapshot}
           {...(report !== undefined ? { report } : {})}
-          {...(online !== undefined ? { online: { kind: online.kind } } : {})}
+          {...(online !== undefined
+            ? { online: { kind: online.kind, ending: online.ending ?? null } }
+            : {})}
           onPlayAgain={actions.playAgain}
           onToTitle={actions.leave}
           {...(actions.retryReport !== undefined ? { onRetry: actions.retryReport } : {})}

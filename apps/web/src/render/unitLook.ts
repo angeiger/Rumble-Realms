@@ -28,6 +28,7 @@ export type LookUnit = Pick<
   | 'card'
   | 'variant'
   | 'giant'
+  | 'champion'
   | 'ghost'
   | 'summonerId'
   | 'stacks'
@@ -97,6 +98,8 @@ export function figureFor(u: LookUnit): FigureId {
 }
 
 const GIANT_SIZE = 1.6;
+/** An elite champion is drawn clearly bigger than a normal unit (it has double hit points). */
+export const CHAMPION_SIZE = 1.3;
 const DAUGHTER_SIZE = 0.7;
 /** The mini golem figure is already drawn smaller than the golem (about 0.77), so about 0.6 in all. */
 const MINI_SIZE = 0.8;
@@ -108,6 +111,7 @@ const GROWTH_PER_STACK = 0.1;
 export function sizeFactor(u: LookUnit): number {
   let s = 1;
   if (u.giant) s *= GIANT_SIZE;
+  if (u.champion) s *= CHAMPION_SIZE;
   if (u.variant === 'daughter') s *= DAUGHTER_SIZE;
   else if (u.variant === 'mini') s *= MINI_SIZE;
   else if (isSummonedSkeleton(u)) s *= SUMMONED_SKELETON_SIZE;

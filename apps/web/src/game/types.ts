@@ -66,6 +66,8 @@ export interface SessionSnapshot {
    * for the symbols next to the lives (SPEC 4.5). Indexed by PlayerIndex.
    */
   activeUpgrades: [Partial<Record<CardId, number>>, Partial<Record<CardId, number>>];
+  /** War drums each player has played in this round (they last one battle), for the header symbol. */
+  drums: [number, number];
 }
 
 /** What happened during one `advance` call. */

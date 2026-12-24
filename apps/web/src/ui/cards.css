@@ -213,6 +213,78 @@
     0 4px 0 3px var(--outline);
 }
 
+/* Elite: gold frame with a crown ribbon, deeper gold than the double pack. */
+.card--elite {
+  background: #fff0c2;
+  box-shadow:
+    0 0 0 3px #e0a020,
+    0 0 12px 3px rgb(255 200 58 / 0.65),
+    0 4px 0 3px var(--outline);
+}
+
+.card__ribbon--elite {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: linear-gradient(180deg, #ffe27a 0%, #f0a81c 100%);
+}
+
+.card__ribbon--elite svg {
+  flex: none;
+}
+
+.card__champion {
+  margin: 3px 0 0;
+  padding: 1px 2px;
+  border-radius: 6px;
+  background: rgb(224 160 32 / 0.25);
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+}
+
+/* War drum and reinforcements: an own picture instead of a unit figure. */
+.card--drum {
+  background: #ffe6dc;
+}
+
+.card--reinforce {
+  background: #dcebff;
+}
+
+.card__ribbon--drum {
+  background: #ff8a4f;
+}
+
+.card__ribbon--reinforce {
+  background: #6aa8ff;
+}
+
+.card--special .card__art {
+  height: 80px;
+}
+
+.card--drum .card__art {
+  background: radial-gradient(circle at 50% 40%, #ffd9a0 0%, #ff8a4f 100%);
+}
+
+.card--reinforce .card__art {
+  background: radial-gradient(circle at 50% 40%, #cfe3ff 0%, #5a96f0 100%);
+}
+
+.card__emblem {
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 2px 0 rgb(20 23 46 / 0.35));
+  pointer-events: none;
+}
+
+.card--special .card__upgrade-text {
+  padding-bottom: 2px;
+}
+
 .card--upgrade {
   background: #e9f6df;
 }
@@ -540,4 +612,41 @@
   min-height: 44px;
   padding: 4px 10px;
   font-size: 1rem;
+}
+
+/* Detail of an elite card: the champion note under the name. */
+.detail__elite {
+  margin: 6px 0 4px;
+  padding: 6px 8px;
+  border: 2px solid #c27a00;
+  border-radius: 10px;
+  background: #ffefb8;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.detail__elite svg {
+  vertical-align: -3px;
+}
+
+/* Explanation of a war drum / reinforcements card. */
+.special-info__art {
+  display: grid;
+  place-items: center;
+  height: 110px;
+  margin-bottom: 8px;
+  border: 4px solid var(--outline);
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 40%, #ffd9a0 0%, #ff8a4f 100%);
+}
+
+.special-info--reinforce .special-info__art {
+  background: radial-gradient(circle at 50% 40%, #cfe3ff 0%, #5a96f0 100%);
+}
+
+.special-info__note {
+  opacity: 0.8;
+  font-size: 0.85rem;
 }

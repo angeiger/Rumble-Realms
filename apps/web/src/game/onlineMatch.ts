@@ -18,13 +18,14 @@ import {
 import type { OnlineBackend, OnlineMatchView } from '../backend/types.ts';
 import { MATCH_READ_MS, MATCH_READ_OFFLINE_MS, RETRY_MS, TIMEOUT_MARGIN_MS } from './config.ts';
 import { callOnline, inTime, type CallResult } from './onlineCall.ts';
+import { matchEndingOf, type MatchEnding } from './matchEnding.ts';
 import { createOnlineSessionHandle } from './onlineSession.ts';
 import type { OnlineState, TurnClock } from './onlineTypes.ts';
 import { isPageVisible, onPageReturn } from './pageEvents.ts';
 import { createTimers } from './timers.ts';
 import type { OnlineSession } from './types.ts';
 
-export type MatchStatus = Pick<OnlineState, 'clock' | 'connected' | 'missed'>;
+export type MatchStatus = Pick<OnlineState, 'clock' | 'connected' | 'missed' | 'ending'>;
 
 export interface OnlineMatch {
   readonly ticket: OnlineTicket;
@@ -85,7 +86,16 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
   let reading = false;
   let readAgain = false;
 
-  let status: MatchStatus = { clock: null, connected: true, missed: { mine: 0, theirs: 0 } };
+  /** This player asked to give up (their own give-up is the one reason the app knows for sure). */
+  let gaveUp = false;
+  /** Why the match ended early, once the server has the result; fixed when it is first known. */
+  let endingKnown: MatchEnding | null = null;
+  let status: MatchStatus = {
+    clock: null,
+    connected: true,
+    missed: { mine: 0, theirs: 0 },
+    ending: null,
+  };
 
   const handle = createOnlineSessionHandle({
     ticket,
@@ -118,6 +128,7 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
     const clock = clockNow();
     const connected = channelUp !== false && reached;
     const missed = { mine: state.missed[me], theirs: state.missed[me === 0 ? 1 : 0] };
+    const ending = endingNow();
     const old = status;
     const sameClock =
       clock?.mine === old.clock?.mine && clock?.endsAt === old.clock?.endsAt ? old.clock : clock;
@@ -125,12 +136,19 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
       sameClock === old.clock &&
       connected === old.connected &&
       missed.mine === old.missed.mine &&
-      missed.theirs === old.missed.theirs
+      missed.theirs === old.missed.theirs &&
+      ending === old.ending
     ) {
       return;
     }
-    status = { clock: sameClock, connected, missed };
+    status = { clock: sameClock, connected, missed, ending };
     if (!stopped) options.onStatus(status);
+  }
+
+  function endingNow(): MatchEnding | null {
+    if (endingKnown !== null || state.result === 'pending') return endingKnown;
+    endingKnown = matchEndingOf({ state, me, playedOut: handle.complete, iGaveUp: gaveUp });
+    return endingKnown;
   }
 
   function setReached(value: boolean): void {
@@ -306,6 +324,7 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
       return status;
     },
     async forfeit() {
+      gaveUp = true;
       const res = await callOnline('match_forfeit', { matchId });
       if (stopped) return res;
       if (res.ok) receive(res.data.state);
@@ -320,6 +339,7 @@ export function startOnlineMatch(options: OnlineMatchOptions): OnlineMatch {
   if (state.result !== 'pending') {
     over = true;
     if (!handle.complete) session.end(winnerOf(state.result));
+    publish();
   } else {
     unwatch = online.watchMatch(matchId, receive, (up) => {
       if (stopped || over || channelUp === up) return;
