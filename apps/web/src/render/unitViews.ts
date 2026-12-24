@@ -758,7 +758,7 @@ export class UnitViews {
       // The crown sits on the head, the hit point bar above it.
       v.crown.visible = v.lie < 0.5;
       v.crown.position.set(0, -(v.topPx + v.lift - cell * 0.05));
-      v.crown.scale.set(k * (0.7 + 0.3 * v.size));
+      v.crown.scale.set(k * (0.95 + 0.3 * v.size));
     }
     v.bar.position.set(0, -(v.topPx + v.lift + cell * (v.champion ? 0.5 : 0.18)));
   }
