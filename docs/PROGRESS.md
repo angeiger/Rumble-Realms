@@ -2,9 +2,9 @@
 
 **Das ist die Zwischenstandsdatei.** In einem neuen Chat genügt: „Lies `docs/PROGRESS.md` und mach dort weiter.“
 Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
-in `docs/DECISIONS.md` (D-098 bis D-106).
+in `docs/DECISIONS.md` (D-098 bis D-112).
 
-Stand: 24.12.2026, 14:25 UTC. Alle drei Meilensteine sind fertig und warten auf Andreas.
+Stand: 24.12.2026, 19:05 UTC. Alle Meilensteine sind gebaut und warten auf Andreas; für den Abschluss läuft der Selbsttest.
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
@@ -21,8 +21,9 @@ Stand: 24.12.2026, 14:25 UTC. Alle drei Meilensteine sind fertig und warten auf 
 | M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8 → `main`      | Selbsttest grün, wartet auf Andreas |
 | M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | 9 → M5a-Branch  | Selbsttest grün, wartet auf Andreas |
 | M6 Feinschliff                  | `m6-feinschliff` (auf M5b)     | 10 → M5b-Branch | Selbsttest grün, wartet auf Andreas |
+| Abschluss (M7)                  | `m7-abschluss` (auf M6)        | 11 → M6-Branch  | Selbsttest läuft                    |
 
-Die Branches bauen aufeinander auf: erst M5a mergen, dann M5b, dann M6. Nach dem Mergen sind Migration und Function
+Die Branches bauen aufeinander auf: erst M5a mergen, dann M5b, dann M6, dann den Abschluss. Nach dem Mergen sind Migration und Function
 von Hand einzuspielen: `docs/DEPLOY.md`.
 
 ## M5a: Selbsttest
