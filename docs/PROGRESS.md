@@ -32,9 +32,11 @@ Worktree `.claude/worktrees/gate` dient den Gate-Läufen.
 
 ## Vorgezogen aus M6
 
-| Paket | Inhalt                                 | Wer         | Stand |
-| ----- | -------------------------------------- | ----------- | ----- |
-| K     | Kulisse je Arena (`m6-paket-kulissen`) | Sonnet high | läuft |
+| Paket | Inhalt                                                       | Wer         | Stand                                                                                |
+| ----- | ------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------ |
+| K     | Kulisse je Arena                                             | Sonnet high | fertig, in `m6-feinschliff` gemergt; Arena-Nummer in BattleScreen.tsx noch übergeben |
+| E     | Weitere Sonderkarten in der Engine (`m6-paket-sonderkarten`) | Opus high   | läuft                                                                                |
+| T     | Ton: Effekte, Musik, Einstellungen (`m6-paket-ton`)          | Sonnet high | läuft                                                                                |
 
 Geplant für M6: Tutorial, Ton, Pack-Animation, Leistung, weitere Sonderkarten (Elite, Kriegstrommel, Nachschub). Push
 und Capacitor sind freiwillig und brauchen vorher eine Entscheidung von Andreas.
