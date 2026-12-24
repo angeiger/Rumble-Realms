@@ -7,6 +7,7 @@ import { chooseLocale, t, type Locale } from '../i18n/index.ts';
 import { useLocale } from '../i18n/useLocale.ts';
 import type { UiErrorCode } from './accountText.ts';
 import { EmailForm } from './EmailForm.tsx';
+import { InstallProfileEntry } from './InstallCard.tsx';
 import { TutorialCard } from './TutorialCard.tsx';
 import { UsernameForm } from './UsernameForm.tsx';
 import type { AuthMethods } from './WelcomeScreen.tsx';
@@ -329,6 +330,8 @@ export function ProfileScreen({
           </button>
         )}
       </section>
+
+      <InstallProfileEntry />
 
       <VersionLine />
     </main>

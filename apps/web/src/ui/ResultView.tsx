@@ -5,6 +5,7 @@ import type { MatchEnding } from '../game/matchEnding.ts';
 import type { MatchReport } from '../game/store.ts';
 import type { SessionSnapshot } from '../game/types.ts';
 import { Hearts } from './Hearts.tsx';
+import { ReloadButton } from './UpdateNotice.tsx';
 
 export type Outcome = 'win' | 'loss' | 'draw';
 
@@ -39,7 +40,7 @@ export function formatDelta(delta: number): string {
 const REJECTED_AS_LOSS: readonly (string | undefined)[] = ['bot_mismatch', 'bad_picks', 'leftover'];
 
 /** The explanation of a failed report; `retry` says whether trying again can help. */
-function failure(report: MatchReport): { text: string; retry: boolean } {
+function failure(report: MatchReport): { text: string; retry: boolean; reload?: boolean } {
   switch (report.error) {
     case 'unavailable':
       return { text: t('result.failedUnavailable'), retry: true };
@@ -50,7 +51,7 @@ function failure(report: MatchReport): { text: string; retry: boolean } {
     case 'match_not_found':
       return { text: t('result.failedRejected'), retry: false };
     case 'engine_mismatch':
-      return { text: t('result.failedOutdated'), retry: false };
+      return { text: t('result.failedOutdated'), retry: false, reload: true };
     default:
       return { text: t('result.failedOther'), retry: true };
   }
@@ -80,6 +81,9 @@ function ReportInfo({
     return (
       <div className="result__report" data-testid="result-report-state" data-state={state}>
         <p className="result__note">{f.text}</p>
+        {f.reload === true && (
+          <ReloadButton testId="result-reload" label={t('result.reloadButton')} />
+        )}
         {f.retry && onRetry !== undefined && (
           <button type="button" className="btn" data-testid="result-retry" onClick={onRetry}>
             {t('result.retry')}

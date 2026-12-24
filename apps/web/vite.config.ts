@@ -64,7 +64,8 @@ export default defineConfig({
     react(),
     removeStaleServiceWorkerInDev(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // A new version waits until the player asks for it (never reload by itself during a match).
+      registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Rumble Realms',

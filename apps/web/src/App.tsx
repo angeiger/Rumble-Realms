@@ -25,6 +25,7 @@ import { ProfileScreen, type ProfileScreenProps } from './ui/ProfileScreen.tsx';
 import { StatBar } from './ui/StatBar.tsx';
 import { TabBar } from './ui/TabBar.tsx';
 import { TabPager } from './ui/TabPager.tsx';
+import { UpdateNotice } from './ui/UpdateNotice.tsx';
 import { TitleScreen, type TitleScreenProps } from './ui/TitleScreen.tsx';
 import { TutorialScreen } from './ui/TutorialScreen.tsx';
 import { UsernameScreen } from './ui/UsernameScreen.tsx';
@@ -84,6 +85,7 @@ function Menu({
         jokers={player.jokers}
       />
       {online !== undefined && <OnlineBars online={online} />}
+      <UpdateNotice />
       <TabPager
         tab={tab}
         onTab={onTab}
