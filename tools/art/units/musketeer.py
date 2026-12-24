@@ -112,7 +112,7 @@ class Unit(Biped):
         for h, y, z in ((d.handL, left, -0.07), (d.handR, right, -0.11)):
             h.put(*(inv @ (m @ Vector((0, y, z)))))
 
-    CARRY = ((-0.56, -0.12, 0.34), (-100, 0, -16))   #: upright beside the right shoulder, clear of the face
+    CARRY = ((-0.62, -0.18, 0.26), (-92, 0, -24))   #: upright beside the right shoulder, clear of the face
 
     def pose(self, d, clip, t, view):
         s = d.state
@@ -144,7 +144,7 @@ class Unit(Biped):
         else:
             d.body.turn(0, 0, -6)
             d.head.turn(-3, 4, 12)
-            self.hold(d, (-0.58, -0.14, 0.36), (-98, 0, -20), -0.02, 0.30)
+            self.hold(d, (-0.62, -0.18, 0.28), (-92, 0, -26), -0.02, 0.30)
             d.handL.put(0.44, -0.06, 0.10)
             d.footL.move(0.05, -0.12)
             s.update(feather=0)

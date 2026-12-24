@@ -122,6 +122,7 @@ def eyes(d, y, z, gap, r=0.12, tall=1.25, look=(0.0, 0.0), iris="#4a2f1c:gloss",
     """Two big eyes on the face, `y` in front of the head joint. `look` shifts the pupils,
     `angle` tilts the eyes (positive: angry)."""
     j = d.joints[joint]
+    assert joint == "eyes", "the height of the joint is set here"
     j.rest.z = z
     for k in (1, -1):
         x = k * gap

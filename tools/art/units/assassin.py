@@ -23,11 +23,11 @@ class Unit(Biped):
         self.joints(d)
         d.joint("bladeL", "handL", (0, 0, 0))
         d.joint("bladeR", "handR", (0, 0, 0))
-        dark, mid = "#38305c", "#524585"
-        self.feet(d, "#2a2347:leather", (0.115, 0.21, 0.11))
+        dark, mid = "#3b2348", "#64386f"
+        self.feet(d, "#2c1a36:leather", (0.115, 0.21, 0.11))
         self.legs(d, dark, 0.088, 0.11)
         self.arms(d, mid, 0.075)
-        self.hands(d, "#2a2347:leather", 0.115)
+        self.hands(d, "#2c1a36:leather", 0.115)
         for s, k in (("L", 1), ("R", -1)):
             d.part(f"hand{s}", geo.torus(0.095, 0.042, (0, 0.07, 0.03), (62, 0, k * 20)), "team", 0.014)
             d.part(f"foot{s}", geo.torus(0.105, 0.036, (0, 0.05, 0.20)), "team", 0.014)
