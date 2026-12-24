@@ -1,6 +1,6 @@
 # Server ausliefern (Supabase)
 
-Stand 17.11.2026, siehe D-091. Die GitHub-Integration von Supabase spielt beim Merge **nichts** ein. Nach jedem
+Stand 24.12.2026, siehe D-091. Die GitHub-Integration von Supabase spielt beim Merge **nichts** ein. Nach jedem
 Merge, der etwas unter `supabase/` ändert (neue Migration oder geänderte Function), machst du die folgenden Schritte
 im SSH-Terminal der VM. Was ein Merge braucht, steht im Pull Request.
 
@@ -33,6 +33,20 @@ supabase functions deploy api --use-api
 ```
 
 Erst nach der Migration, weil die neue Function die neuen Datenbankfunktionen braucht.
+
+## Welcher Pull Request braucht was
+
+| Pull Request | Neue Migration               | Function |
+| ------------ | ---------------------------- | -------- |
+| M5a          | `20261117120000_friends.sql` | ja       |
+| M5b          | `20261224120000_online.sql`  | ja       |
+
+Werden mehrere Pull Requests nacheinander gemergt, genügt es, die Schritte einmal nach dem letzten zu machen; der
+Probelauf zeigt dann alle neuen Dateien zusammen. Zwischen Merge und Schritt 3 funktionieren neue Teile der App noch
+nicht: Bot-Matches melden „neue Version“, Online-Kämpfe eine Fehlermeldung. Es geht dabei nichts verloren.
+
+**Einmalig für M5b:** Im Dashboard unter **Realtime → Settings** muss Realtime eingeschaltet sein. Die Migration legt die
+Zugriffsregel dafür selbst an.
 
 ## 4. Abmelden und prüfen
 
