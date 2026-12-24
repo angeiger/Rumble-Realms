@@ -156,14 +156,20 @@ export interface Answer<A extends ApiAction> {
   ms: number;
 }
 
+/** The runtime answers 5xx in its own words; every answer of our function has the field `ok`. */
+function droppedByRuntime({ status, body }: RawAnswer): boolean {
+  return status >= 500 && !(typeof body === 'object' && body !== null && 'ok' in body);
+}
+
 /**
- * Like `raw`, but asks again after a 503. Our function never answers that: the runtime does, when
- * it replaces an isolate that has used up its CPU time just as a call arrives. Every booking can
- * be repeated without harm, as the app does it.
+ * Like `raw`, but asks again if the call never reached our function: the local runtime replaces an
+ * isolate that has used up its CPU time and drops calls that arrive just then (503, or 500 with
+ * "WorkerAlreadyRetired" in its log). Every booking can be repeated without harm. Errors of our
+ * own function are not repeated.
  */
 async function rawAgain(init: Parameters<typeof raw>[0]): Promise<RawAnswer> {
   let answer = await raw(init);
-  for (let i = 0; i < 2 && answer.status === 503; i++) answer = await raw(init);
+  for (let i = 0; i < 2 && droppedByRuntime(answer); i++) answer = await raw(init);
   return answer;
 }
 
