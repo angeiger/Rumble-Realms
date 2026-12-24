@@ -12,18 +12,13 @@ import {
   type BattleState,
   type PlayerIndex,
 } from '@rumble-realms/engine';
-import {
-  Application,
-  Container,
-  ParticleContainer,
-  Sprite as PixiSprite,
-  type IParticle,
-} from 'pixi.js';
+import { Application, Container, ParticleContainer, type IParticle } from 'pixi.js';
 import type { GameSession, SessionPhase } from '../game/types.ts';
 import { arenaTheme } from './arenaThemes.ts';
 import { fetchSheet, matchSheets, releaseSheets } from './artLoader.ts';
+import { plateOf } from './artManifest.ts';
 import { SpriteAtlas, createBattleShader, type AtlasTexture } from './atlas.ts';
-import { bakeBackdrop } from './bakedBackdrop.ts';
+import { Backdrop } from './bakedBackdrop.ts';
 import { Effects } from './effects.ts';
 import {
   NO_EDGE_INSETS,
@@ -83,6 +78,7 @@ export async function createBattleRenderer(
   // The pictures of the figures can come in while the graphics are set up.
   const { players, me } = session.getSnapshot();
   for (const key of matchSheets(players, me)) void fetchSheet(key);
+  const plate = plateOf(arenaTheme(arena).kind);
   const app = new Application();
   const width = Math.max(1, host.clientWidth);
   const height = Math.max(1, host.clientHeight);
@@ -94,7 +90,7 @@ export async function createBattleRenderer(
       autoDensity: true,
       // Everything on screen comes from smooth textures, so multisampling would only cost time.
       antialias: false,
-      background: arenaTheme(arena).canvas,
+      background: plate === null ? arenaTheme(arena).canvas : plate.canvas,
     });
   } catch (error) {
     if (isCancelled()) return null;
@@ -127,7 +123,7 @@ class Scene implements BattleRenderer {
 
   /** What Pixi draws: the backdrop picture and, in one go, all quads of the battle. */
   private readonly world = new Container();
-  private readonly backdrop = new PixiSprite();
+  private readonly backdrop: Backdrop;
   private readonly particles: ParticleContainer<Quad<AtlasTexture> & IParticle>;
   /** Everything that moves; flattened into `list` once per frame. */
   private readonly scene = new Group();
@@ -188,7 +184,8 @@ class Scene implements BattleRenderer {
     });
     this.list.reserve(QUAD_RESERVE, this.atlas.fx.dot);
     this.particles.particleChildren = this.list.quads as (Quad<AtlasTexture> & IParticle)[];
-    this.world.addChild(this.backdrop, this.particles);
+    this.backdrop = new Backdrop(app.renderer);
+    this.world.addChild(this.backdrop.sprite, this.particles);
     this.world.interactiveChildren = false;
     app.stage.interactiveChildren = false;
     app.stage.addChild(this.world);
@@ -268,8 +265,7 @@ class Scene implements BattleRenderer {
   }
 
   private redrawBackdrop(): void {
-    this.app.renderer.background.color = arenaTheme(this.arena).canvas;
-    bakeBackdrop(this.backdrop, this.app.renderer, this.layout, this.me, this.arena);
+    this.backdrop.show(this.layout, this.me, this.arena);
   }
 
   private relayout(): void {
@@ -511,9 +507,8 @@ class Scene implements BattleRenderer {
     this.app.canvas.removeEventListener('webglcontextrestored', this.redrawTextures);
     this.views.destroy();
     this.effects.destroy();
-    const backdrop = this.backdrop.texture;
     this.app.destroy(DESTROY_RENDERER, { children: true });
-    backdrop.destroy(true);
+    this.backdrop.destroy();
     this.atlas.destroy();
     releaseSheets();
   }

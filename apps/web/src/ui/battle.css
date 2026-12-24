@@ -658,6 +658,12 @@
   pointer-events: none;
 }
 
+.upg-chip .figure--portrait {
+  height: 24px;
+  margin: -2px -3px;
+  aspect-ratio: 1;
+}
+
 .upg-chip__dots {
   display: flex;
   flex-direction: column;
@@ -728,6 +734,11 @@
   height: 34px;
   width: auto;
   aspect-ratio: 100 / 110;
+}
+
+.upg-list__fig .figure--portrait {
+  height: 38px;
+  aspect-ratio: 1;
 }
 
 .upg-list__body {

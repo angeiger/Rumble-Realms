@@ -91,6 +91,12 @@
   aspect-ratio: 100 / 110;
 }
 
+.mini-deck__card .figure--portrait {
+  height: 46px;
+  margin-block: -3px;
+  aspect-ratio: 1;
+}
+
 .mini-deck__name {
   max-width: 100%;
   overflow: hidden;
@@ -231,6 +237,11 @@
   aspect-ratio: 100 / 110;
   filter: drop-shadow(0 2px 0 rgb(20 23 46 / 0.35));
   pointer-events: none;
+}
+
+.tile .figure--portrait {
+  height: 56px;
+  aspect-ratio: 1;
 }
 
 .tile__level,
@@ -927,6 +938,11 @@
   width: auto;
   aspect-ratio: 100 / 110;
   filter: drop-shadow(0 3px 0 rgb(20 23 46 / 0.35));
+}
+
+.pack-reward__art .figure--portrait {
+  height: 122px;
+  aspect-ratio: 1;
 }
 
 /* The rays reach far; title and texts stay above them. */

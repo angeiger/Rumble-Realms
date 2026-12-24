@@ -56,7 +56,7 @@
       rgb(9 13 36 / 0.38) 45%,
       rgb(9 13 36 / 0.62) 100%
     ),
-    var(--title-art) center top / cover no-repeat;
+    var(--title-art) var(--title-fit, center top / cover) no-repeat var(--title-color, transparent);
 }
 
 .arena-name {

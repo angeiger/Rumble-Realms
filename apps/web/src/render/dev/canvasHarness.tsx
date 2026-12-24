@@ -2,6 +2,7 @@
  * Harness /?harness=canvas: a full-screen BattleCanvas with a local match that plays
  * itself (the human picks slot 0 whenever an offer appears).
  * Query: seed=<n> (default 1), speed=1|2, arena=1..5 (backdrop, default 1), deck=tnt,assassin,shroomling,bat (player deck).
+ * Everywhere during development: art=alt (old drawings), figure=1.3 (size of the figures in cells).
  */
 import { BOT_PROFILES, CARDS, ENGINE_VERSION, type CardId } from '@rumble-realms/engine';
 import { StrictMode, useEffect, useMemo } from 'react';
