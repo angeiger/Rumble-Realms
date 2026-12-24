@@ -855,7 +855,7 @@ export class UnitViews {
       if (p >= 1) {
         v.hitT = -1;
       } else {
-        flash = this.calm ? 0 : 0.85 * (1 - p);
+        flash = this.calm ? 0 : 0.5 * (1 - p);
         const pop = 0.08 * (1 - p);
         sx *= 1 + pop;
         sy *= drawn ? 1 + pop : 1 - pop;

@@ -4,6 +4,7 @@
  * `EffectTextures`, and the battle draws from there.
  */
 import { Graphics, Rectangle, Texture, type Renderer } from 'pixi.js';
+import { AMBIENT_STILLS } from './ambientArt.ts';
 import { PALETTE } from './palette.ts';
 import type { QuadTexture } from './quads.ts';
 
@@ -27,7 +28,7 @@ function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D)
 }
 
 /** Textures of the effects, all white (tinted when used) unless noted. */
-export interface EffectTextures<T = QuadTexture> {
+export interface EffectTextures<T = QuadTexture> extends Record<keyof typeof AMBIENT_STILLS, T> {
   /** Soft round glow, 64 px, white. */
   dot: T;
   /** Thin ring, 128 px, white. */
@@ -315,7 +316,14 @@ export function createEffectTextures(renderer: Renderer): EffectTextures<Texture
   });
   sh.destroy();
 
+  const life = Object.fromEntries(
+    Object.entries(AMBIENT_STILLS).map(([k, make]) => {
+      const d = make();
+      return [k, canvasTexture(d.w, d.h, d.draw)];
+    }),
+  ) as Record<keyof typeof AMBIENT_STILLS, Texture>;
   return {
+    ...life,
     dot,
     ring,
     beam,
