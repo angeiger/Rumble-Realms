@@ -108,7 +108,7 @@ Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen,
 | Konto, Start ohne Netz, Sprache                                                                              | fertig und zusammengeführt (D-110)                                   |
 | Anzeige, Texte, Kampfgeschwindigkeit, Kulisse (Branch `abschluss-paket-anzeige`, Ordner `abschluss-anzeige`) | in Arbeit                                                            |
 | Sicherheitsprüfung von Datenbank und Function                                                                | fertig, keine kritische Lücke                                        |
-| Server-Härtung nach der Sicherheitsprüfung                                                                   | fertig und zusammengeführt (D-111), Tests mit lokalem Stack offen    |
+| Server-Härtung nach der Sicherheitsprüfung                                                                   | fertig und zusammengeführt (D-111), Tests mit lokalem Stack grün     |
 | Bots im Web Worker                                                                                           | fertig und zusammengeführt (D-109), Nachmessung auf ruhiger VM offen |
 | Pakete zusammenführen, danach `pnpm sync:functions`                                                          | offen                                                                |
 | Selbsttest (auch mit lokalem Stack), Robustheitslauf mit 10 000 Matches                                      | offen                                                                |
