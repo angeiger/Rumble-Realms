@@ -51,4 +51,4 @@ def publish(names):
         life = json.loads((CACHE / "arenas" / f"{n}.life.json").read_text())
         out[n] = dict(**files, cell=img.width // WIDE, cols=WIDE, rows=HIGH, canvas=canvas, life=life)
         print(n, len(big) // 1024, "KB,", len(small) // 1024, "KB")
-    MANIFEST.write_text(json.dumps(out, indent=2) + "\n")
+    MANIFEST.write_text(json.dumps(out, separators=(",", ":")) + "\n")
