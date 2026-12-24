@@ -20,8 +20,8 @@ export interface GoldenReplay {
 
 /**
  * Two decks of four cards each: the six M3b units plus skeletons and TNT, mixed levels and
- * unlocked upgrades. With these picks the match contains double packs and four upgrade
- * cards (golden.test.ts checks that).
+ * unlocked upgrades. With these picks the match contains every kind of special card
+ * (golden.test.ts checks that).
  */
 export const GOLDEN_CONFIG: MatchConfig = {
   seed: 20261114,
@@ -40,7 +40,7 @@ export const GOLDEN_CONFIG: MatchConfig = {
 };
 
 /** Seed of the random picks of the golden match. */
-export const GOLDEN_PICK_SEED = 10;
+export const GOLDEN_PICK_SEED = 132;
 
 /** Plays the golden match with the current engine and records everything the test compares. */
 export function createGoldenReplay(): GoldenReplay {

@@ -17,10 +17,9 @@ import {
 } from './data/balance.ts';
 import { CARDS } from './data/cards.ts';
 import {
-  DOUBLE_CHANCE_BPS,
   MAX_SPECIALS_PER_OFFER,
+  SPECIAL_CHANCES,
   SPECIAL_ROLL_RANGE,
-  UPGRADE_CHANCE_BPS,
   UPGRADE_ROLL_RANGE,
 } from './data/specials.ts';
 import { ALL_UPGRADES_MASK } from './data/upgrades.ts';
@@ -28,18 +27,20 @@ import { rebuildField } from './placement.ts';
 import { nextInt, seedRng, shuffle, STREAM_BATTLE, STREAM_MATCH, STREAM_OFFERS } from './rng.ts';
 import type {
   ArmyEntry,
+  ArmyKind,
   BattleState,
   CardId,
   MatchConfig,
   MatchState,
   Offer,
+  OfferKind,
   OfferSlot,
   PickInfo,
   PlayerConfig,
   PlayerIndex,
   RoundOutcome,
 } from './types.ts';
-import { selectableUpgrades, unitCount } from './upgrades.ts';
+import { entryUnitCount, selectableUpgrades } from './upgrades.ts';
 import { ENGINE_VERSION } from './version.ts';
 
 function isCardId(value: unknown): value is CardId {
@@ -126,14 +127,24 @@ function coinFlip(state: MatchState): PlayerIndex {
   return nextInt(state.rng.match, 2) === 0 ? 0 : 1;
 }
 
+/** Kind of a slot for a roll below SPECIAL_ROLL_RANGE (see SPECIAL_CHANCES). */
+function rolledKind(roll: number): OfferKind {
+  let end = 0;
+  for (const [kind, chance] of SPECIAL_CHANCES) {
+    end += chance;
+    if (roll < end) return kind;
+  }
+  return 'spawn';
+}
+
 /**
  * Draws the offer for the pick that is due (SPEC 4.3): OFFER_SIZE distinct deck cards in
  * random slot order (a shuffled copy of the whole deck: DECK_SIZE - 1 draws), then exactly
- * two draws per slot, used or not: the kind roll (below DOUBLE_CHANCE_BPS a double pack,
- * below DOUBLE_CHANCE_BPS + UPGRADE_CHANCE_BPS an upgrade card) and the upgrade roll (index
- * into the selectable upgrades, modulo their number). Without a selectable upgrade the slot
- * stays a normal card; after MAX_SPECIALS_PER_OFFER special cards all further slots do.
- * So every offer uses the same number of draws and never depends on the field.
+ * two draws per slot, used or not: the kind roll (`rolledKind`) and the upgrade roll (index
+ * into the selectable upgrades, modulo their number). A slot stays a normal card if it rolled
+ * an upgrade and none is selectable, or a war drum or reinforcements and the player has no army
+ * yet; after MAX_SPECIALS_PER_OFFER special cards all further slots do. So every offer uses the
+ * same number of draws and never depends on the field.
  */
 function makeOffer(state: MatchState): Offer {
   const player = state.draft.order[state.draft.pickIndex] as PlayerIndex;
@@ -143,19 +154,20 @@ function makeOffer(state: MatchState): Offer {
   shuffle(rng, cards);
   const unlocked = cfg.upgrades ?? {};
   const active = state.activeUpgrades[player];
+  const hasArmy = state.army.some((entry) => entry.player === player);
   const slots: OfferSlot[] = [];
   let specials = 0;
   for (const card of cards.slice(0, OFFER_SIZE)) {
-    const kindRoll = nextInt(rng, SPECIAL_ROLL_RANGE);
+    const kind = rolledKind(nextInt(rng, SPECIAL_ROLL_RANGE));
     const upgradeRoll = nextInt(rng, UPGRADE_ROLL_RANGE);
     let slot: OfferSlot = { kind: 'spawn', card };
     if (specials < MAX_SPECIALS_PER_OFFER) {
-      if (kindRoll < DOUBLE_CHANCE_BPS) {
-        slot = { kind: 'double', card };
-      } else if (kindRoll < DOUBLE_CHANCE_BPS + UPGRADE_CHANCE_BPS) {
+      if (kind === 'upgrade') {
         const options = selectableUpgrades(card, unlocked[card] ?? 0, active[card] ?? 0);
         const upgrade = options[upgradeRoll % Math.max(1, options.length)];
-        if (upgrade !== undefined) slot = { kind: 'upgrade', card, upgrade };
+        if (upgrade !== undefined) slot = { kind, card, upgrade };
+      } else if ((kind !== 'drum' && kind !== 'reinforce') || hasArmy) {
+        slot = { kind, card };
       }
     }
     if (slot.kind !== 'spawn') specials++;
@@ -230,13 +242,38 @@ export function getOffer(state: MatchState): Offer {
   return requireDraft(state, 'getOffer');
 }
 
+/** The different cards `player` has in the army, in the order they first came into it. */
+export function armyCards(state: MatchState, player: PlayerIndex): CardId[] {
+  const cards: CardId[] = [];
+  for (const entry of state.army) {
+    if (entry.player === player && !cards.includes(entry.card)) cards.push(entry.card);
+  }
+  return cards;
+}
+
+/** Appends an army entry without units; `reserveUnitIds` fills it. */
+function addToArmy(state: MatchState, player: PlayerIndex, card: CardId, kind: ArmyKind): void {
+  const entry: ArmyEntry = {
+    player,
+    card,
+    level: state.config.players[player].levels[card] ?? 1,
+    round: state.round,
+    kind,
+    unitIds: [],
+  };
+  state.army.push(entry);
+}
+
 /**
  * Plays the card in `slot` of the current offer and moves on; after the last pick of the
  * round the phase switches to `battle`.
- * - normal card / double pack: adds it to the army; a double pack has twice the units
- *   (SPEC 4.5).
+ * - normal card, double pack, elite card: adds it to the army; a double pack has twice the
+ *   units, the first unit of an elite card is a champion (SPEC 4.5).
  * - upgrade card: activates the upgrade for the rest of the match (SPEC 4.5); no new army
  *   entry.
+ * - war drum: counts for the battle of this round only (`battle.drums`).
+ * - reinforcements: one army entry per card the player already has in the army, in the order
+ *   the cards first came into it.
  * Then every army entry gets fresh unit ids up to its current unit count (new cards, or
  * more units through an upgrade) and the whole field is set up again (D-070).
  */
@@ -248,19 +285,20 @@ export function applyPick(state: MatchState, slot: number): MatchState {
   const player = offer.player;
   const chosen = offer.slots[slot] as OfferSlot;
   const card = chosen.card;
-  if (chosen.kind === 'upgrade') {
-    const active = state.activeUpgrades[player];
-    active[card] = (active[card] ?? 0) | (1 << chosen.upgrade);
-  } else {
-    const entry: ArmyEntry = {
-      player,
-      card,
-      level: state.config.players[player].levels[card] ?? 1,
-      round: state.round,
-      double: chosen.kind === 'double',
-      unitIds: [],
-    };
-    state.army.push(entry);
+  switch (chosen.kind) {
+    case 'upgrade': {
+      const active = state.activeUpgrades[player];
+      active[card] = (active[card] ?? 0) | (1 << chosen.upgrade);
+      break;
+    }
+    case 'drum':
+      state.battle.drums[player]++;
+      break;
+    case 'reinforce':
+      for (const own of armyCards(state, player)) addToArmy(state, player, own, 'reinforce');
+      break;
+    default:
+      addToArmy(state, player, card, chosen.kind);
   }
   const added = reserveUnitIds(state);
   const forfeited = rebuildField(state);
@@ -287,7 +325,7 @@ export function applyPick(state: MatchState, slot: number): MatchState {
 }
 
 /**
- * Gives every army entry as many unit ids as it needs now (`unitCount` with the owner's
+ * Gives every army entry as many unit ids as it needs now (`entryUnitCount` with the owner's
  * active upgrades), in army order, with fresh ids that were never used in this match.
  * Returns the new ids in the order they were handed out.
  */
@@ -297,7 +335,7 @@ function reserveUnitIds(state: MatchState): number[] {
   const added: number[] = [];
   for (const entry of state.army) {
     const mask = state.activeUpgrades[entry.player][entry.card] ?? 0;
-    const need = unitCount(entry.card, mask, entry.double);
+    const need = entryUnitCount(entry.card, mask, entry.kind);
     while (entry.unitIds.length < need) {
       entry.unitIds.push(nextId);
       added.push(nextId++);

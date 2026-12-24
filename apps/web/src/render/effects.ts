@@ -3,11 +3,14 @@
  * Everything comes from pools with fixed upper bounds; nothing is allocated per frame.
  */
 import type { BattleState, CardId, ImpactKind, ZoneKind } from '@rumble-realms/engine';
-import { BitmapText, Container, Sprite, type Texture } from 'pixi.js';
 import { INTRO_MS } from '../game/config.ts';
+import type { SpriteAtlas } from './atlas.ts';
 import type { FieldLayout } from './layout.ts';
 import { PALETTE } from './palette.ts';
 import { clamp } from './motion.ts';
+import { layoutNumber, type NumberFont } from './numberFont.ts';
+import { QUALITY_LEVELS, type QualitySettings } from './quality.ts';
+import { Group, Sprite, type QuadTexture } from './quads.ts';
 import { ARROW_SIZE, BULLET_SIZE, type EffectTextures } from './textures.ts';
 import {
   BREATH_HALF_ANGLE,
@@ -22,25 +25,23 @@ import {
 } from './unitLook.ts';
 import type { NumberKind, NumberSink, UnitViews } from './unitViews.ts';
 
-const MAX_PARTICLES = 450;
+const MAX_PARTICLES = QUALITY_LEVELS[0]?.maxParticles ?? 450;
 /** Numbers younger than this count as "at the same time" when fanning out. */
 const FAN_WINDOW_MS = 250;
 const MAX_PROJECTILES = 96;
 const MAX_METEORS = 6;
-const MAX_NUMBERS = 48;
+const MAX_NUMBERS = QUALITY_LEVELS[0]?.maxNumbers ?? 48;
 const MAX_ZONES = 24;
 const NUMBER_MS = 800;
 const SHAKE_DECAY_MS = 130;
 
-export const NUMBER_FONT = 'Lilita One';
-
 export interface EffectLayers {
   /** Below rings and units: zones. */
-  zones: Container;
+  zones: Group;
   /** Above the units: particles and projectiles. */
-  fx: Container;
+  fx: Group;
   /** Topmost: floating numbers. */
-  numbers: Container;
+  numbers: Group;
 }
 
 class Particle {
@@ -107,10 +108,9 @@ class NumberView {
   life = 0;
   x = 0;
   y = 0;
-  readonly text: BitmapText;
-  constructor(text: BitmapText) {
-    this.text = text;
-  }
+  /** One sprite per character, created when first needed. */
+  readonly text = new Group();
+  readonly glyphs: Sprite[] = [];
 }
 
 class ZoneView {
@@ -150,11 +150,21 @@ export class Effects implements NumberSink {
   shakeX = 0;
   shakeY = 0;
 
-  private readonly layers: EffectLayers;
-  private readonly tex: EffectTextures;
+  private quality: QualitySettings = QUALITY_LEVELS[0] as QualitySettings;
+  /** Share of the next flying particle that is due; it appears once a whole one is reached. */
+  private due = 0;
 
-  constructor(layers: EffectLayers, tex: EffectTextures) {
+  private readonly layers: EffectLayers;
+  private readonly atlas: SpriteAtlas;
+  private readonly tex: EffectTextures;
+  private readonly font: NumberFont;
+  private readonly glyphX: number[] = [];
+
+  constructor(layers: EffectLayers, atlas: SpriteAtlas, font: NumberFont) {
     this.layers = layers;
+    this.atlas = atlas;
+    this.font = font;
+    const tex = atlas.fx;
     this.tex = tex;
     for (let i = 0; i < MAX_PARTICLES; i++) {
       const p = new Particle();
@@ -207,25 +217,39 @@ export class Effects implements NumberSink {
       layers.zones.addChild(z.sprite, z.rim);
     }
     for (let i = 0; i < MAX_NUMBERS; i++) {
-      const text = new BitmapText({
-        text: '0',
-        style: {
-          fontFamily: NUMBER_FONT,
-          fontSize: 36,
-          fill: 0xffffff,
-          stroke: { color: PALETTE.outline, width: 7, join: 'round' },
-        },
-      });
-      text.anchor.set(0.5);
-      text.visible = false;
-      this.numbers.push(new NumberView(text));
-      layers.numbers.addChild(text);
+      const n = new NumberView();
+      n.text.visible = false;
+      this.numbers.push(n);
+      layers.numbers.addChild(n.text);
     }
+  }
+
+  /** Largest usual scale of the 36 px number font for a cell size. */
+  static numberScale(cell: number): number {
+    return (cell / 96) * 1.2;
   }
 
   setLayout(layout: FieldLayout): void {
     this.cell = layout.cell;
     this.layout = layout;
+  }
+
+  /** Fewer particles and numbers from now on (economy mode); the ones on screen stay. */
+  setQuality(quality: QualitySettings): void {
+    this.quality = quality;
+  }
+
+  /**
+   * Whether a flying particle may be created. They come in swarms, so economy mode thins them
+   * out evenly; flashes, rings and beams, which show what happens, always appear.
+   */
+  private wanted(): boolean {
+    const { particles, maxParticles } = this.quality;
+    if (this.activeParticles >= maxParticles) return false;
+    this.due += particles;
+    if (this.due < 1) return false;
+    this.due -= 1;
+    return true;
   }
 
   /** Drops everything that is on screen (new round, new session). */
@@ -263,12 +287,11 @@ export class Effects implements NumberSink {
 
   destroy(): void {
     this.clear();
-    // Sprites and texts are children of the layers and are destroyed with them.
   }
 
   // ---- spawning -----------------------------------------------------------------------
 
-  private alloc(tex: Texture, tint: number, add: boolean): Particle | null {
+  private alloc(tex: QuadTexture, tint: number, add: boolean): Particle | null {
     if (this.activeParticles >= MAX_PARTICLES) return null;
     for (let i = 0; i < MAX_PARTICLES; i++) {
       const p = this.particles[i] as Particle;
@@ -305,8 +328,9 @@ export class Effects implements NumberSink {
     a0: number,
     tint: number,
     add = false,
-    tex: Texture = this.tex.dot,
+    tex: QuadTexture = this.tex.dot,
   ): void {
+    if ((vx !== 0 || vy !== 0) && !this.wanted()) return;
     const p = this.alloc(tex, tint, add);
     if (p === null) return;
     p.x = x;
@@ -330,6 +354,7 @@ export class Effects implements NumberSink {
     size: number,
     tint: number,
   ): void {
+    if (!this.wanted()) return;
     const p = this.alloc(this.tex.spark, tint, false);
     if (p === null) return;
     p.x = x;
@@ -977,16 +1002,36 @@ export class Effects implements NumberSink {
     return { dx: side * Math.ceil(near / 2) * c * 0.17, dy: -(near % 3) * c * 0.11 };
   }
 
+  /** Puts the characters of `text` into the number view. */
+  private write(n: NumberView, text: string, tint: number): void {
+    layoutNumber(this.font, text, this.glyphX);
+    for (let i = 0; i < Math.max(text.length, n.glyphs.length); i++) {
+      let s = n.glyphs[i];
+      if (s === undefined) {
+        s = new Sprite();
+        n.glyphs.push(s);
+        n.text.addChild(s);
+      }
+      const glyph = i < text.length ? this.atlas.glyph(text.charAt(i)) : undefined;
+      s.visible = glyph !== undefined;
+      if (glyph === undefined) continue;
+      s.texture = glyph.texture;
+      s.anchor.set(glyph.anchorX, glyph.anchorY);
+      s.position.set(this.glyphX[i] as number, 0);
+      s.tint = tint;
+    }
+  }
+
   number(x: number, y: number, amount: number, kind: NumberKind): void {
-    for (const n of this.numbers) {
+    for (let i = 0; i < this.quality.maxNumbers; i++) {
+      const n = this.numbers[i] as NumberView;
       if (n.active) continue;
       const fan = this.fanOut(x, y);
       n.active = true;
       n.life = 0;
       n.x = x + (((amount * 13) % 7) - 3) * this.cell * 0.04 + fan.dx;
       n.y = y + fan.dy;
-      n.text.text = kind === 'heal' ? `+${amount}` : String(amount);
-      n.text.tint = NUMBER_COLORS[kind];
+      this.write(n, kind === 'heal' ? `+${amount}` : String(amount), NUMBER_COLORS[kind]);
       n.text.visible = true;
       return;
     }
@@ -1001,7 +1046,7 @@ export class Effects implements NumberSink {
     this.updateZones(battle, alpha, dt);
     this.updateNumbers(dt);
     this.shakeAmp *= Math.exp(-dt / SHAKE_DECAY_MS);
-    if (this.shakeAmp < 0.05) {
+    if (this.shakeAmp < 0.05 || !this.quality.shake) {
       this.shakeAmp = 0;
       this.shakeX = 0;
       this.shakeY = 0;

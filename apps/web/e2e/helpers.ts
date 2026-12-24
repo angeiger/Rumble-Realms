@@ -30,7 +30,8 @@ export interface EnteredGame {
 }
 
 /**
- * Welcome screen, guest sign-in, username, welcome pack, until the menu is ready.
+ * Welcome screen, guest sign-in, username, welcome pack, until the menu is ready. The tutorial
+ * (practice fight and hints) is skipped; tutorial.e2e.ts plays it.
  * The same steps work against the local mode and (later) a real server.
  * `pack: 'open'` opens the welcome pack and closes the reward; `'later'` leaves it unopened.
  */
@@ -41,10 +42,25 @@ export async function enterGame(
   const name = options.name ?? uniqueName();
   await page.goto('/');
   await signUp(page, name);
-  return { name, welcomeCard: await handleWelcomePack(page, options.pack ?? 'open') };
+  await skipPracticeFight(page);
+  const welcomeCard = await handleWelcomePack(page, options.pack ?? 'open');
+  await skipHints(page);
+  return { name, welcomeCard };
 }
 
-/** From the welcome screen to the username step and on to the menu (the pack dialog comes next). */
+/** The practice fight opens by itself after the username, unless an invitation is waiting. */
+export async function skipPracticeFight(page: Page): Promise<void> {
+  await page.getByTestId('tutorial-skip').click();
+  await expect(page.getByTestId('tutorial')).toHaveCount(0);
+}
+
+/** The hints in the menu follow the welcome pack. */
+export async function skipHints(page: Page): Promise<void> {
+  await page.getByTestId('hints-skip').click();
+  await expect(page.getByTestId('menu-hints')).toHaveCount(0);
+}
+
+/** From the welcome screen to the username step and past it (the practice fight comes next). */
 export async function signUp(page: Page, name: string): Promise<void> {
   await page.getByTestId('welcome-play').click();
   await expect(page.getByTestId('username-screen')).toBeVisible();

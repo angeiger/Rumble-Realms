@@ -10,6 +10,7 @@
  * SPEC 5.3 frost shaman). Shield points add up.
  */
 import { BPS, TICKS_PER_SECOND } from '../data/balance.ts';
+import { DRUM_ATTACK_SPEED_BPS } from '../data/specials.ts';
 import { applyBps, idiv } from '../math.ts';
 import type { BattleEvent, UnitState } from '../types.ts';
 
@@ -100,6 +101,16 @@ export function effectiveAttackInterval(u: UnitState, interval: number, tick: nu
   if (bps <= 0) return interval;
   const rest = Math.max(1, BPS - bps);
   return idiv(interval * BPS + rest - 1, rest);
+}
+
+/**
+ * War drum: attack interval with `drums` drums of the owner in this round. Their bonuses to the
+ * attack rate add up: interval / (1 + 20 % * drums), rounded to the nearest tick, at least 1.
+ */
+export function drumInterval(interval: number, drums: number): number {
+  if (drums === 0) return interval;
+  const rate = BPS + DRUM_ATTACK_SPEED_BPS * drums;
+  return Math.max(1, idiv(2 * interval * BPS + rate, 2 * rate));
 }
 
 /** Damage `amount` of `u` after its own damage factor (powerBps) and its damage bonus. */

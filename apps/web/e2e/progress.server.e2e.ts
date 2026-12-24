@@ -16,6 +16,8 @@ import {
   lives,
   openTab,
   reloadToMenu,
+  skipHints,
+  skipPracticeFight,
   stat,
   uniqueName,
   waitForMyTurn,
@@ -70,6 +72,7 @@ test('Onboarding: Gast, Name (frei/vergeben gegen die Datenbank), Willkommens-Pa
   await input.fill(name);
   await expect(status).toHaveAttribute('data-state', 'free');
   await page.getByTestId('username-submit').click();
+  await skipPracticeFight(page);
 
   const modal = page.getByTestId('pack-modal');
   await expect(modal).toBeVisible();
@@ -81,6 +84,7 @@ test('Onboarding: Gast, Name (frei/vergeben gegen die Datenbank), Willkommens-Pa
   );
   await page.getByTestId('pack-next').click();
   await expect(modal).toBeHidden();
+  await skipHints(page);
   await expect(page.getByTestId('stat-name')).toHaveText(name);
   expect(await stat(page, 'elo')).toBe(1000);
   expect(await stat(page, 'gold')).toBe(0);

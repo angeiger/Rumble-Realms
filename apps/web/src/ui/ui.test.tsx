@@ -60,6 +60,7 @@ function snap(patch: Partial<SessionSnapshot> = {}): SessionSnapshot {
     winner: null,
     speed: 1,
     activeUpgrades: [{}, {}],
+    drums: [0, 0],
     ...patch,
   };
 }
@@ -403,6 +404,8 @@ describe('result: report to the server', () => {
       const html = view(finished, { state: 'failed', result: null, error });
       expect(html, error).toContain('nicht gewertet');
       expect(html, error).not.toContain('result-retry');
+      // The "app is outdated" case offers a reload (service-worker aware), no other case does.
+      expect(html.includes('result-reload'), error).toBe(error === 'engine_mismatch');
     }
     for (const detail of ['incomplete', 'abandoned']) {
       const html = view(finished, {

@@ -8,8 +8,10 @@ import type { StartError } from '../game/store.ts';
 import type { OnlineState } from '../game/onlineTypes.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { preloadFigures } from '../render/figureImages.ts';
+import { reloadForUpdate } from '../game/appUpdate.ts';
 import { cardName } from './CardView.tsx';
 import { FigureImage } from './FigureImage.tsx';
+import { InstallCard } from './InstallCard.tsx';
 import type { OnlineUi } from './OnlineDialogs.tsx';
 import { maskIndices } from './upgradeText.ts';
 
@@ -249,7 +251,7 @@ export interface TitleScreenProps {
   onPlay: () => void;
   onResume: () => void;
   onForfeit: () => void;
-  /** Reloads the page (after "engine_mismatch"); defaults to `location.reload()`. */
+  /** Loads the new version (after "engine_mismatch"); defaults to the service-worker aware reload. */
   onReload?: () => void;
   /** Room below the fight button for other packages (e.g. "open packs"). */
   extra?: ReactNode;
@@ -272,7 +274,7 @@ export function TitleScreen({
   onPlay,
   onResume,
   onForfeit,
-  onReload = () => window.location.reload(),
+  onReload = () => void reloadForUpdate(),
   extra,
   online,
   initialConfirming,
@@ -380,6 +382,8 @@ export function TitleScreen({
             </div>
           ))}
         </div>
+        {/* Last, so that it never pushes the choice of the opponent off a small screen. */}
+        <InstallCard gamesPlayed={player.gamesPlayed} />
       </div>
     </main>
   );

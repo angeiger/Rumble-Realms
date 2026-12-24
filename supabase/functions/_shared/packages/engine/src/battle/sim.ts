@@ -16,6 +16,7 @@
  */
 import * as balance from '../data/balance.ts';
 import * as cards from '../data/cards.ts';
+import * as specials from '../data/specials.ts';
 import * as math from '../math.ts';
 import type {
   AttackDef,
@@ -59,12 +60,13 @@ const { CARDS } = cards;
 const { applyBps, distSq, idiv, isqrt, rangeSq, scaleByLevel } = math;
 const { AIR, GROUND } = types;
 const { findPath, STEP_DX, STEP_DY } = pathfinding;
-const { cellIndex, isFree, occIndex, spawnUnit } = state;
+const { cellIndex, isFree, makeChampion, occIndex, spawnUnit } = state;
 const {
   applyDamage,
   applySlow,
   canAct,
   dotDamage,
+  drumInterval,
   effectiveAttackInterval,
   effectiveMoveSpeed,
   isTargetable,
@@ -79,6 +81,7 @@ const {
 } = status;
 const { refParam, summonInterval, summonMax, unitHas, upgradeRef } = upgrades;
 const { BPS } = balance;
+const { CHAMPION_POWER_BPS } = specials;
 
 // Upgrades with an effect in the simulation (SPEC 5.4) and their parameters (data/upgrades.ts).
 const FIRE_ARROWS = upgradeRef('archer.fire_arrows');
@@ -774,6 +777,7 @@ function chooseHealerTarget(b: BattleState, u: UnitState, def: CardDef): void {
 // 3. Attacks and abilities
 // ---------------------------------------------------------------------------
 
+/** Ticks to the next attack: berserker rage, then war drums, then slows. */
 function attackInterval(b: BattleState, u: UnitState, def: CardDef): number {
   const atk = def.attack;
   if (atk.kind === 'explode') return 0;
@@ -783,7 +787,7 @@ function attackInterval(b: BattleState, u: UnitState, def: CardDef): number {
     const missing = u.maxHp - Math.max(u.hp, 0);
     interval -= idiv(def.rage.intervalReductionTicks * missing, u.maxHp);
   }
-  return effectiveAttackInterval(u, interval, b.tick);
+  return effectiveAttackInterval(u, drumInterval(interval, b.drums[u.owner]), b.tick);
 }
 
 function act(b: BattleState, u: UnitState, events: Events): void {
@@ -816,7 +820,7 @@ function act(b: BattleState, u: UnitState, events: Events): void {
 
   if (u.mode === 'heal') {
     if (atk.kind !== 'heal' || target.hp >= target.maxHp) return;
-    const full = scaleByLevel(atk.amount, u.level);
+    const full = applyBps(scaleByLevel(atk.amount, u.level), u.powerBps);
     healUnit(b, u, target, full, events);
     if (unitHas(u, HEAL_CIRCLE)) {
       // Heilkreis (assumption): allies within r 2 of the healed target, without the target
@@ -843,7 +847,8 @@ function act(b: BattleState, u: UnitState, events: Events): void {
     const before = target.hp;
     const removed = hitDamage(b, target, withSuddenDeath(b, stab), events);
     meleeEffects(b, u, def, target, before, removed, events);
-    u.nextAttackTick = b.tick + effectiveAttackInterval(u, BAYONET_TICKS, b.tick);
+    const interval = drumInterval(BAYONET_TICKS, b.drums[u.owner]);
+    u.nextAttackTick = b.tick + effectiveAttackInterval(u, interval, b.tick);
     return;
   } else if (atk.kind === 'artillery') {
     const minSq = minReachSq(atk);
@@ -981,9 +986,10 @@ function ability(b: BattleState, u: UnitState, def: CardDef, events: Events): vo
       if (inRadius(o.x, o.y, u.x, u.y, FROST_NOVA_RADIUS)) applyFreeze(o, FROST_NOVA_TICKS, b.tick);
     }
   } else if (unitHas(u, GROWTH)) {
-    // Wachstum: +15 % damage per stack (additive), at most 3 stacks.
+    // Wachstum: +15 % damage per stack (additive), at most 3 stacks; for a champion 15 % of
+    // its doubled damage.
     u.stacks++;
-    u.powerBps += GROWTH_BPS;
+    u.powerBps += u.champion ? applyBps(GROWTH_BPS, CHAMPION_POWER_BPS) : GROWTH_BPS;
     if (u.stacks < GROWTH_MAX) u.abilityTick = b.tick + GROWTH_INTERVAL;
   } else if (unitHas(u, METEOR)) {
     u.abilityTick = b.tick + METEOR_INTERVAL;
@@ -1498,7 +1504,7 @@ function scaleSpawn(unit: UnitState, bps: number): void {
 /**
  * Wiederbelebung: the living ally healer with the upgrade and a charge left, lowest id first,
  * whose heal range covers the dead unit brings it back on its cell with 50 % HP (a new unit
- * of the same card, battle only). Assumptions: the charge belongs to each healer; a revived
+ * of the same card, battle only; a champion stays one). Assumptions: the charge belongs to each healer; a revived
  * unit is new (fresh cooldowns and statuses) but gets no revive charge of its own.
  */
 function revive(b: BattleState, dead: UnitState, events: Events): void {
@@ -1516,6 +1522,7 @@ function revive(b: BattleState, dead: UnitState, events: Events): void {
     h.reviveLeft--;
     r.reviveLeft = 0;
     r.variant = 'revived';
+    if (dead.champion) makeChampion(r);
     r.hp = Math.max(1, applyBps(r.maxHp, REVIVE_HP_BPS));
     return;
   }
@@ -1563,9 +1570,10 @@ function deathEffects(b: BattleState, u: UnitState, events: Events): void {
       if (d === undefined) break;
       d.up &= ~DAUGHTER_TNT.bit;
       d.variant = 'daughter';
-      d.maxHp = Math.max(1, applyBps(d.maxHp, DAUGHTER_HP_BPS));
+      // Shares of what the mother had (a champion's daughter is stronger, but no champion).
+      d.maxHp = Math.max(1, applyBps(u.maxHp, DAUGHTER_HP_BPS));
       d.hp = d.maxHp;
-      d.powerBps = applyBps(d.powerBps, DAUGHTER_DAMAGE_BPS);
+      d.powerBps = applyBps(u.powerBps, DAUGHTER_DAMAGE_BPS);
     }
   }
   if (unitHas(u, RUBBLE) && u.summonerId === 0) {
@@ -1576,6 +1584,9 @@ function deathEffects(b: BattleState, u: UnitState, events: Events): void {
       if (g === undefined) break;
       g.up &= ~RUBBLE.bit;
       g.variant = 'mini';
+      // Shares of what the golem had (from a champion they are stronger, but no champions).
+      g.maxHp = u.maxHp;
+      g.powerBps = u.powerBps;
       scaleSpawn(g, RUBBLE_BPS);
     }
   }
@@ -1590,6 +1601,7 @@ function deathEffects(b: BattleState, u: UnitState, events: Events): void {
       z.maxHp = Math.max(1, applyBps(u.maxHp, UNDEAD_HP_BPS));
       z.hp = z.maxHp;
       z.powerBps = u.powerBps;
+      z.champion = u.champion;
       applyStun(z, UNDEAD_DELAY, b.tick);
       status.setUntargetable(z, UNDEAD_DELAY, b.tick);
       setInvulnerable(z, UNDEAD_DELAY, b.tick);
@@ -1678,12 +1690,14 @@ function lichForm(b: BattleState, u: UnitState, events: Events): void {
   const g = spawnUnit(b, u.owner, u.card, u.level, x, y, undefined, AIR);
   g.summonerId = u.id; // battle only, like the zombie and the revive (D-053)
   g.ghost = true;
+  if (u.champion) makeChampion(g);
   g.hp = Math.max(1, applyBps(g.maxHp, LICH_HP_BPS));
   g.summonTick = u.summonTick;
   const units = b.units;
   for (let i = 0; i < units.length; i++) {
     const o = units[i] as UnitState;
-    if (o.summonerId === u.id && o.hp > 0) o.summonerId = g.id;
+    // Not the ghost itself: it would count as one of its own skeletons.
+    if (o !== g && o.summonerId === u.id && o.hp > 0) o.summonerId = g.id;
   }
   if (events !== undefined) {
     events.push({ type: 'summon', unit: g.id, summoner: u.id, card: u.card, x, y });

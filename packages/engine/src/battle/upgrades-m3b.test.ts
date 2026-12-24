@@ -849,8 +849,15 @@ describe('Pilzlinge: Riesenpilz (rebuildField)', () => {
     const n = double ? 8 : 4;
     const unitIds = Array.from({ length: n }, (_, i) => 1 + i);
     s.army = [
-      { player: 0, card: 'shroomling', level: 1, round: 1, double, unitIds },
-      { player: 1, card: 'bat', level: 1, round: 1, double: false, unitIds: [20] },
+      {
+        player: 0,
+        card: 'shroomling',
+        level: 1,
+        round: 1,
+        kind: double ? 'double' : 'spawn',
+        unitIds,
+      },
+      { player: 1, card: 'bat', level: 1, round: 1, kind: 'spawn', unitIds: [20] },
     ];
     s.nextUnitId = 21;
     s.activeUpgrades[0].shroomling = mask;
@@ -981,6 +988,27 @@ describe('Nekromant: Lich-Form', () => {
     expect(skeleton.summonerId).toBe(ghost.id);
     ghost.hp = 0;
     expect(eventsOf(run(b, 1), 'summon')).toEqual([]); // only once
+  });
+
+  it('does not count the ghost as its own skeleton: it keeps the full number of summons', () => {
+    const b = field();
+    busyCorner(b);
+    const necro = up(b, 0, 'necromancer', 4, 5, 5);
+    post(b, 1, 'bat', 5, 9);
+    run(b, 1);
+    necro.hp = 0;
+    const log = run(b, 1);
+    const ghost = b.units.find((u) => u.id === eventsOf(log, 'summon')[0]!.unit)!;
+    expect(ghost.summonerId).toBe(necro.id);
+    ghost.maxHp = 1_000_000;
+    ghost.hp = 1_000_000;
+    const max = CARDS.necromancer.summon!.max;
+    // More than enough time for one skeleton after the other; none of them may die.
+    for (let i = 0; i < 80 * (max + 2); i++) {
+      run(b, 1);
+      for (const u of b.units) if (u.summonerId === ghost.id) u.hp = u.maxHp;
+    }
+    expect(b.units.filter((u) => u.summonerId === ghost.id)).toHaveLength(max);
   });
 
   it('takes the nearest free air cell and can only be hit by air attackers', () => {

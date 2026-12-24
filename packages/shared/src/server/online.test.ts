@@ -766,6 +766,77 @@ describe('one open match per player', () => {
   });
 });
 
+describe('a match that both players have left', () => {
+  /** A ranked match in which nobody has played for so long that both must be away. */
+  async function leftMatch() {
+    const w = await world();
+    const id = await startMatch(w);
+    await pick(w, id);
+    const before = await turn(w, id);
+    w.clock.ms += TURN_MS + STALE_MATCH_MS + 1;
+    return { w, id, ...before };
+  }
+
+  it('ends when either of them starts something new: who was due gives up', async () => {
+    const starts = [
+      (w: World, user: string) => call(w, user, 'create_match', { ...V, botLevel: 'easy' }),
+      (w: World, user: string) => call(w, user, 'invite_create', V),
+      (w: World, user: string) => call(w, user, 'queue_poll', V),
+    ];
+    for (const start of starts) {
+      for (const who of ['mover', 'waiter'] as const) {
+        const left = await leftMatch();
+        const { w, id, side } = left;
+        const r = await start(w, left[who]);
+        expect(r.ok, JSON.stringify(r)).toBe(true);
+        const row = await rowOf(w, id);
+        expect(row.result).toBe(side === 0 ? 'b_won' : 'a_won');
+        expect(row.missed[side]).toBe(1);
+        expect(row.bookings?.[side]).toMatchObject({ gold: 0, packId: null });
+        expect(await matchPacks(w, left.waiter)).toHaveLength(1);
+        expect(await matchPacks(w, left.mover)).toHaveLength(0);
+      }
+    }
+  });
+
+  it('is booked once, also when both return at the same time', async () => {
+    const { w, id, mover, waiter } = await leftMatch();
+    const [a, b] = await Promise.all([
+      call(w, mover, 'queue_poll', V),
+      call(w, waiter, 'queue_poll', V),
+    ]);
+    expect([a.ok, b.ok]).toEqual([true, true]);
+    expect((await rowOf(w, id)).result).not.toBe('pending');
+    expect(await matchPacks(w, waiter)).toHaveLength(1);
+    expect((await profile(w, mover)).games_played).toBe(1);
+    expect((await profile(w, waiter)).games_played).toBe(1);
+  });
+
+  it('goes on if somebody has come back in the meantime', async () => {
+    const { w, id, mover, waiter } = await leftMatch();
+    // The other request changes the match between the reading and the decision.
+    const raced: ServerStore = {
+      ...w.store,
+      finishOnline: async () => {
+        w.clock.ms -= STALE_MATCH_MS;
+        await pick(w, id);
+        return { ok: false, code: 'stale' };
+      },
+    };
+    expect(code(await call(w, waiter, 'invite_create', V, raced))).toBe('match_pending');
+    expect((await rowOf(w, id)).result).toBe('pending');
+    expect(mover).not.toBe(waiter);
+  });
+
+  it('stays open as long as the pick is only a little late', async () => {
+    const w = await world();
+    const id = await startMatch(w);
+    w.clock.ms += MATCH_START_MS + TURN_MS + STALE_MATCH_MS;
+    expect(code(await call(w, A, 'invite_create', V))).toBe('match_pending');
+    expect((await rowOf(w, id)).result).toBe('pending');
+  });
+});
+
 describe('a match of another engine version', () => {
   it('is closed without booking by the first pick or claim', async () => {
     for (const action of ['match_pick', 'match_timeout', 'match_forfeit'] as const) {

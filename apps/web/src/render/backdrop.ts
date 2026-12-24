@@ -1,57 +1,58 @@
 /**
- * Backdrop "Gruenwiesen-Dorf" (SPEC 11): meadow with a subtle checkerboard, a dirt path
- * along the centre line, a slightly different tint for the enemy half and a dark border.
- * Drawn once per layout, never per frame.
+ * Backdrops of the five arenas (SPEC 7.5 and 11). Arena 1, "Gruenwiesen-Dorf": meadow with a
+ * subtle checkerboard, a dirt path along the centre line, a slightly different tint for the
+ * enemy half and a dark border. Arenas 2 to 5 share the structure (frame, checkerboard with
+ * a tint per half, centre lane) with the colours of `arenaThemes.ts` and the decoration of
+ * `backdropDecor.ts`. Drawn once per layout, never per frame.
  */
 import { GRID_COLS, GRID_ROWS, HALF_ROWS, type PlayerIndex } from '@rumble-realms/engine';
 import type { Graphics } from 'pixi.js';
+import { arenaTheme } from './arenaThemes.ts';
+import { drawEdgeDecor, drawFieldDetail, drawLane, mulberry32 } from './backdropDecor.ts';
 import type { FieldLayout } from './layout.ts';
 import { isOwnHalf } from './layout.ts';
 
-/** Colour of the canvas outside the field. */
-export const CANVAS_BACKGROUND = 0x28592e;
+/** Colour of the canvas outside the field in arena 1 (the others: `arenaTheme(n).canvas`). */
+export const CANVAS_BACKGROUND = arenaTheme(1).canvas;
 
-const GRASS_OWN = [0x77c35c, 0x6dba54] as const;
-const GRASS_ENEMY = [0x6db056, 0x64a64f] as const;
-const BORDER = 0x1d4024;
 const PATH = 0xd9b873;
 const PATH_EDGE = 0xa57c42;
 const FLOWER_COLORS = [0xfff6d6, 0xffd23a, 0xff9bb3, 0xffffff] as const;
 
-/** Small deterministic random generator: the decoration is the same on every start. */
-function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Draws the whole field into `g` (which should be empty). */
-export function drawBackdrop(g: Graphics, layout: FieldLayout, me: PlayerIndex): void {
+/**
+ * Draws the whole field into `g` (which should be empty). `arena` is the arena number
+ * (1 to 5) whose backdrop is shown; anything else falls back to the nearest arena.
+ */
+export function drawBackdrop(g: Graphics, layout: FieldLayout, me: PlayerIndex, arena = 1): void {
   const { cell, left, top, width, height } = layout;
   if (cell <= 0) return;
+  const theme = arenaTheme(arena);
 
-  drawForestEdge(g, layout);
+  if (theme.kind === 'meadow') drawForestEdge(g, layout);
+  else drawEdgeDecor(g, layout, theme.kind);
 
   // Border: a dark frame around the field.
   const frame = cell * 0.22;
   g.roundRect(left - frame, top - frame, width + 2 * frame, height + 2 * frame, cell * 0.3).fill(
-    BORDER,
+    theme.border,
   );
 
   // Checkerboard. Row 0 of the view is the top of the screen.
   for (let row = 0; row < GRID_ROWS; row++) {
     // Field row belonging to this screen row.
     const fy = me === 0 ? GRID_ROWS - 1 - row : row;
-    const palette = isOwnHalf(me, fy) ? GRASS_OWN : GRASS_ENEMY;
+    const palette = isOwnHalf(me, fy) ? theme.own : theme.enemy;
     for (let col = 0; col < GRID_COLS; col++) {
       g.rect(left + col * cell, top + row * cell, cell + 0.5, cell + 0.5).fill(
         palette[(row + col) % 2] as number,
       );
     }
+  }
+
+  if (theme.kind !== 'meadow') {
+    drawFieldDetail(g, layout, theme.kind);
+    drawLane(g, layout, theme);
+    return;
   }
 
   // Decoration: grass tufts, flowers, a few stones (more near the edges, never blocking).

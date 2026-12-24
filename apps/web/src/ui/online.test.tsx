@@ -475,6 +475,7 @@ function snap(patch: Partial<SessionSnapshot> = {}): SessionSnapshot {
     winner: null,
     speed: 1,
     activeUpgrades: [{}, {}],
+    drums: [0, 0],
     ...patch,
   };
 }

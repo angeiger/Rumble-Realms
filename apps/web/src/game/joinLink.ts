@@ -1,8 +1,10 @@
 /**
- * The code of an invitation link `/join/<code>` (SPEC 8.2). It is kept in sessionStorage until
- * it is used, because the sign-in may leave the page and come back to the start address.
+ * The code of an invitation link `/join/<code>` (SPEC 8.2). It is kept in localStorage until it
+ * is used or expired, because the sign-in may leave the page and come back to the start address,
+ * with a magic link even in a new tab.
  */
-import { normalizeInviteCode } from '@rumble-realms/shared';
+import { INVITE_LINK_TTL_MS, normalizeInviteCode } from '@rumble-realms/shared';
+import { safeStorage } from './safeStorage.ts';
 
 export const JOIN_CODE_KEY = 'rr.join.v1';
 
@@ -17,21 +19,21 @@ export function joinPathCode(pathname: string): string | null {
   }
 }
 
+/**
+ * The code kept earlier, unless it is so old that the invitation has expired on the server anyway
+ * (a link lives for INVITE_LINK_TTL_MS).
+ */
 export function loadJoinCode(): string | null {
-  try {
-    return normalizeInviteCode(globalThis.sessionStorage?.getItem(JOIN_CODE_KEY) ?? '');
-  } catch {
-    return null; // storage blocked
-  }
+  const [code, savedAt] = String(safeStorage.getItem(JOIN_CODE_KEY) ?? '').split(' ');
+  const age = Date.now() - Number(savedAt);
+  if (code === undefined || !(age >= 0 && age < INVITE_LINK_TTL_MS)) return null;
+  return normalizeInviteCode(code);
 }
 
+/** With blocked storage the code only lasts until the page is left. */
 export function saveJoinCode(code: string | null): void {
-  try {
-    if (code === null) globalThis.sessionStorage?.removeItem(JOIN_CODE_KEY);
-    else globalThis.sessionStorage?.setItem(JOIN_CODE_KEY, code);
-  } catch {
-    // Storage blocked: the code then only lasts until the page is left.
-  }
+  if (code === null) safeStorage.removeItem(JOIN_CODE_KEY);
+  else safeStorage.setItem(JOIN_CODE_KEY, `${code} ${Date.now()}`);
 }
 
 /**

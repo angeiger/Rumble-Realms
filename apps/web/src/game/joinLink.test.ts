@@ -1,3 +1,4 @@
+import { INVITE_LINK_TTL_MS } from '@rumble-realms/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   JOIN_CODE_KEY,
@@ -13,7 +14,7 @@ const replaceState = vi.fn();
 beforeEach(() => {
   memory = new Map();
   replaceState.mockClear();
-  vi.stubGlobal('sessionStorage', {
+  vi.stubGlobal('localStorage', {
     getItem: (k: string) => memory.get(k) ?? null,
     setItem: (k: string, v: string) => void memory.set(k, v),
     removeItem: (k: string) => void memory.delete(k),
@@ -48,10 +49,25 @@ describe('join link', () => {
     expect(loadJoinCode()).toBeNull();
   });
 
+  it('forgets a code when the invitation has expired', () => {
+    vi.useFakeTimers();
+    try {
+      saveJoinCode('ABCDEFGH');
+      vi.advanceTimersByTime(INVITE_LINK_TTL_MS - 1);
+      expect(loadJoinCode()).toBe('ABCDEFGH');
+      vi.advanceTimersByTime(1);
+      expect(loadJoinCode()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('checks what is in the storage and survives a blocked one', () => {
-    memory.set(JOIN_CODE_KEY, '<script>');
-    expect(loadJoinCode()).toBeNull();
-    vi.stubGlobal('sessionStorage', {
+    for (const broken of ['<script>', 'ABCDEFGH', 'ABCDEFGH soon', `<script> ${Date.now()}`]) {
+      memory.set(JOIN_CODE_KEY, broken);
+      expect(loadJoinCode(), broken).toBeNull();
+    }
+    vi.stubGlobal('localStorage', {
       getItem: () => {
         throw new Error('blocked');
       },

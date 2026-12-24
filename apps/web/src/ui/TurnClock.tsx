@@ -1,5 +1,6 @@
 import { PICK_TIME_MS } from '@rumble-realms/shared';
 import { useEffect, useState, type ReactElement } from 'react';
+import { playSfx } from '../audio/instance.ts';
 import type { TurnClock as TurnClockState } from '../game/onlineTypes.ts';
 import { t } from '../i18n/index.ts';
 
@@ -47,6 +48,10 @@ export function TurnClockPill({ clock, opponentName, now }: TurnClockProps): Rea
   const seconds = Math.min(secondsLeft(clock.endsAt, current), PICK_TIME_MS / 1000);
   const urgent = seconds <= URGENT_SECONDS;
   const side = clock.mine ? 'mine' : 'theirs';
+  // A tick every second of the last seconds of the own turn.
+  useEffect(() => {
+    if (urgent && clock.mine && seconds > 0) playSfx('tick');
+  }, [urgent, clock.mine, seconds]);
   return (
     <div
       className={`turn-clock turn-clock--${side}${urgent ? ' turn-clock--urgent' : ''}`}

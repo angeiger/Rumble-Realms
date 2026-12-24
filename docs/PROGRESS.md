@@ -2,24 +2,25 @@
 
 **Das ist die Zwischenstandsdatei.** In einem neuen Chat genügt: „Lies `docs/PROGRESS.md` und mach dort weiter.“
 Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
-in `docs/DECISIONS.md` (D-098, D-099).
+in `docs/DECISIONS.md` (D-098 bis D-106).
 
-Stand: 24.12.2026, 11:20 UTC. Branch im Hauptordner: `m5b-online-kaempfe`.
+Stand: 24.12.2026, 14:25 UTC. Alle drei Meilensteine sind fertig und warten auf Andreas.
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
-- **Nach M5b ist erst einmal Schluss.** Laufende Agenten dürfen zu Ende arbeiten, Neues wird nicht angefangen. Mit M6
-  geht es in einem neuen Chat weiter.
-- Die Gates M5a und M5b testet der Koordinator selbst (D-098). Die echten Tests und das Mergen macht Andreas später.
+- **Nach dem M6-Gate ist erst einmal Schluss** (neueste Vorgabe): laufende Pakete, Selbsttest und Pull Request von M6 noch
+  fertigstellen, danach nichts Neues anfangen.
+- Er testet am Abend **mehrere Gates auf einmal** (M5a, M5b, M6). Der Koordinator prüft jedes Gate vorher selbst (D-098).
+  Gemergt wird nichts.
 - Bis zu 5 Subagenten, benannt mit Modell und Aufgabe („Opus high · M6 Ton“).
 
 ## Übersicht
 
-| Meilenstein                     | Branch                         | Pull Request   | Stand                               |
-| ------------------------------- | ------------------------------ | -------------- | ----------------------------------- |
-| M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8 → `main`     | Selbsttest grün, wartet auf Andreas |
-| M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | 9 → M5a-Branch | Selbsttest grün, wartet auf Andreas |
-| M6 Feinschliff                  | `m6-feinschliff` (auf M5b)     | noch keiner    | angefangen, pausiert (siehe unten)  |
+| Meilenstein                     | Branch                         | Pull Request    | Stand                               |
+| ------------------------------- | ------------------------------ | --------------- | ----------------------------------- |
+| M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8 → `main`      | Selbsttest grün, wartet auf Andreas |
+| M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | 9 → M5a-Branch  | Selbsttest grün, wartet auf Andreas |
+| M6 Feinschliff                  | `m6-feinschliff` (auf M5b)     | 10 → M5b-Branch | Selbsttest grün, wartet auf Andreas |
 
 Die Branches bauen aufeinander auf: erst M5a mergen, dann M5b, dann M6. Nach dem Mergen sind Migration und Function
 von Hand einzuspielen: `docs/DEPLOY.md`.
@@ -46,64 +47,58 @@ Zwei-Spieler-Test, zwei Server-Tests ganzer Matches, ein Test der Spielsitzung. 
 Nicht geprüft: echte Handys und das echte Supabase-Projekt. Am Gerät ansehen: Herausforderung, verschickter Link und
 Suche mit zwei Handys, Handy mitten im Match sperren, WLAN kurz ausschalten.
 
-Bekannte Lücken:
+Die zwei bekannten Lücken (von beiden verlassenes Match, Einladungscode nach dem Magic Link) sind in M6 behoben (D-103).
 
-- Verlassen beide Spieler ein Match, bleibt es offen, bis einer zurückkommt. So lange können beide kein neues beginnen.
-- Öffnet der Magic Link einen neuen Tab, geht ein Einladungscode aus `/join/<code>` verloren.
+## M6: Stand
 
-## M6: was schon da ist
+Alle Pakete sind in `m6-feinschliff` zusammengeführt. Entscheidungen: D-100 bis D-106.
 
-| Paket | Inhalt                                                          | Branch                      | Stand                                                                              |
-| ----- | --------------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------- |
-| K     | Kulisse je Arena                                                | in `m6-feinschliff` gemergt | fertig, aber noch nicht eingeschaltet                                              |
-| E     | Sonderkarten Elite, Kriegstrommel, Nachschub (Engine-Version 6) | `m6-paket-sonderkarten`     | Agent fertig (577 Engine-Tests grün), vom Koordinator nicht geprüft, nicht gemergt |
-| T     | Ton: Effekte, Musik, Einstellungen                              | `m6-paket-ton`              | Agent fertig (59 neue Tests grün), vom Koordinator nicht geprüft, nicht gemergt    |
+| Paket          | Inhalt                                                                              |
+| -------------- | ----------------------------------------------------------------------------------- |
+| Sonderkarten   | Elite, Kriegstrommel, Nachschub in Engine (Version 6) und Oberfläche (D-101, D-104) |
+| Tutorial       | Übungskampf mit Sprechblasen, danach Pack und drei Hinweise (D-102)                 |
+| Ton            | Effekte, Jingles und Musik, im Browser erzeugt (D-100)                              |
+| Kulissen       | eigene Kulisse je Arena                                                             |
+| Pack-Animation | Öffnen mit Wackeln, Platzen und Aufdecken                                           |
+| Leistung       | neuer Zeichenweg für große Schlachten, automatischer Sparmodus (D-106)              |
+| Installation   | Installationshinweis, neue Versionen nur noch auf Knopfdruck (D-105)                |
+| Lücken aus M5b | verlassene Matches, Einladungscode nach dem Magic Link (D-103)                      |
 
-Beide Agenten haben alles committet; die Paket-Branches sind nur in dieser VM, nicht auf GitHub.
+**Selbsttest vom 24.12.2026, alles grün:** Lint, Typecheck, 1606 Unit-Tests (App 703, Engine 578, Server-Logik 289,
+Werkzeuge 36), 1239 SQL-Prüfungen, Deno-Prüfung (36), Robustheitslauf, Build, 58 Backend-Tests, 22 Browser-Tests ohne Server
+und 12 mit Server, darunter vier mit zwei Spielern. SQL-, Deno- und Backend-Tests liefen vor den letzten zwei Paketen
+(Installation, Leistung); beide ändern nur die App.
 
-Offen für M6, in dieser Reihenfolge sinnvoll:
+Zwei Browser-Tests waren unterwegs rot. „Draft: ein Tippen spielt“ fand einen echten Fehler (Hinweis zu weit oben), er ist
+behoben. Der Tutorial-Durchlauf maß mitten im Hereinfliegen der Karten; der Test wartet das jetzt ab und lief danach
+viermal unter Last durch.
 
-1. Endstand von M5b in `m6-feinschliff` mergen, dann E und T prüfen und mergen, danach `pnpm sync:functions`.
-2. Kulisse einschalten: in `BattleScreen.tsx` `arena={arenaForElo(<Elo zu Kampfbeginn>)}` an `BattleCanvas` geben und
-   das Elo zu Kampfbeginn festhalten, sonst wechselt die Kulisse hinter dem Ergebnis.
-3. Oberfläche und Effekte für die drei neuen Sonderkarten, `BALANCE.md` neu erzeugen.
-4. Tutorial (SPEC 9.4 und 9.6), Pack-Animation, Leistung bei 100 bis 180 Einheiten.
-5. Kleinigkeit: Wer wegen verpasster Züge oder durch Aufgeben verliert, sieht „Niederlage“ ohne Begründung.
-6. Gate und Pull Request.
+Rechenzeit der Bots auf der ruhigen VM (`BALANCE.md`): „Meister“ im Mittel 0,15 s, höchstens 0,85 s; am Server Nachspielen plus
+langsamste Entscheidung 0,94 s. Die Grenzen aus D-095 sind eingehalten.
 
-Zu den Sonderkarten (Paket E) noch wichtig:
+Am Gerät noch ungeprüft:
 
-- **Die App zeigt die neuen Karten noch falsch:** Trommel und Nachschub sehen im Angebot und im Hinweis wie die normale
-  Karte aus. Deshalb Paket E nie ohne die Darstellung (Punkt 3) ausliefern.
-- Für die Darstellung: `OfferSlot` hat `elite`, `drum` und `reinforce`, jeweils mit `card` (bei Trommel und Nachschub ist
-  das nur die ersetzte Karte, ohne Wirkung). `Unit.champion` markiert den Champion. `BattleState.drums[spieler]` zählt
-  die Trommeln der Runde. In `PickInfo.spawned` ist bei Elite die kleinste ID der Champion, bei Nachschub steht je Art
-  eine neue ID, bei der Trommel nichts. Neue Kampfereignisse gibt es nicht. `ArmyEntry.kind` ersetzt `double`.
-- Balance (`pnpm sim specials`), Siegquote mit Karte gegenüber der besten anderen Wahl: Elite +5,0 ± 4,8 Punkte, Nachschub
-  +4,0 ± 4,8, Trommel −7,1 ± 3,1. Die Trommel ist früh schwach und spät brauchbar; ihre Werte sind unverändert.
-- **Alter Fehler in der Engine, noch nicht behoben:** `lichForm` in `packages/engine/src/battle/sim.ts` trägt den Lich-Geist als
-  seinen eigenen Beschwörer ein (im Code nachgesehen). Er zählt sich mit und hält nur 3 statt 4 Skelette. Abhilfe laut Agent: in der Schleife
-  `o !== g` prüfen. Das ändert Kampfergebnisse, gehört also in Engine-Version 6, bevor sie ausgeliefert wird.
+- **Ton:** Gehört hat ihn noch niemand. Menü- und Kampfmusik samt Übergang, große Schlacht ohne Knattern, Regler unter
+  **Profil → Ton**, Ticken der letzten 5 Sekunden, Pack öffnen, iPhone (Ton erst nach dem ersten Tippen).
+- **Leistung:** Die VM hat keine Grafikkarte. Ob große Schlachten auf einem echten Handy flüssig laufen, zeigt nur das Gerät.
+- **Installation** auf Android und iPhone, danach das Laden einer neuen Version.
 
-Zum Ton (Paket T) noch wichtig:
+Balance der Sonderkarten (`pnpm sim specials`), Siegquote mit Karte gegenüber der besten anderen Wahl: Elite +5,0 ± 4,8
+Punkte, Nachschub +4,0 ± 4,8, Trommel −7,1 ± 3,1. Die Trommel ist früh schwach und spät brauchbar.
 
-- Alle Klänge werden im Browser erzeugt, es gibt keine Audiodateien. Das weicht von SPEC 11 (Kenney-Dateien) ab und
-  braucht noch einen Eintrag in `docs/DECISIONS.md` (vorgesehen als D-100).
-- Gehört hat den Ton noch niemand. Andreas soll am Gerät prüfen: Menü- und Kampfmusik samt Übergang, große Schlacht ohne
-  Knattern, Regler unter **Profil → Ton**, Jingles, Ticken der letzten 5 Sekunden, Pack öffnen, iPhone (Ton erst nach
-  dem ersten Tippen, stumm bei aktivem Stummschalter).
-- Die Pack-Klänge hängen am Öffnen, nicht an der Animation. Kommt die Pack-Animation, müssen sie angepasst werden.
+Nach Änderungen an Regeln oder Kartenwerten kann `tutorialSession.test.ts` einen neuen Seed für den Übungskampf verlangen.
 
 Push-Nachrichten und Capacitor sind freiwillig und brauchen vorher eine Entscheidung von Andreas.
 
 ## Arbeitsordner
 
-Alle unter `.claude/worktrees/`, nur in dieser VM: `gate` (Gate-Läufe), `m5b-…` (fertig und gemergt), `m6`
-(`m6-feinschliff`), `m6-kulissen` (gemergt), `m6-sonderkarten`, `m6-ton`.
+Alle unter `.claude/worktrees/`, nur in dieser VM: `m6` (`m6-feinschliff`), `m6-…` und `m5b-…` (fertig und gemergt), `gate`
+(frühere Gate-Läufe).
 
 ## Nächster Schritt
 
-1. **Andreas:** M5a (Pull Request 8) testen und mergen. **Dann in Pull Request 9 das Ziel umstellen:** oben neben dem Titel
-   **Edit**, bei **base** `main` wählen. Ohne das landet M5b nur im M5a-Branch und nicht in `main`. Danach 9 testen und
-   mergen, zum Schluss einmal die Schritte in `docs/DEPLOY.md`.
-2. **Neuer Chat:** mit M6 weitermachen, Liste „Offen für M6“ oben, Punkt 1. Es läuft kein Agent mehr.
+1. **Andreas:** testen und mergen, Testliste im Pull Request von M6. Reihenfolge: M5a (8), dann M5b (9), dann M6. Vor dem
+   Mergen von M5b und M6 jeweils **das Ziel umstellen:** oben neben dem Titel **Edit**, bei **base** `main` wählen. Ohne das
+   landet der Stand nur im Branch darunter und nicht in `main`. Zum Schluss einmal die Schritte in `docs/DEPLOY.md`.
+2. **Danach ist erst einmal Schluss.** Nichts Neues anfangen, bis Andreas es sagt. Rückmeldungen aus seinem Test beheben,
+   wenn er darum bittet.

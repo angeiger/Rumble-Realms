@@ -1,6 +1,7 @@
 /** Battle state basics: the field, occupancy and spawning. No simulation logic in here. */
 import * as balance from '../data/balance.ts';
 import { CARDS } from '../data/cards.ts';
+import { CHAMPION_HP_BPS, CHAMPION_POWER_BPS } from '../data/specials.ts';
 import { applyBps } from '../math.ts';
 import { summonInterval, unitStats } from '../upgrades.ts';
 import type { BattleState, CardId, Layer, PlayerIndex, RngState, UnitState } from '../types.ts';
@@ -27,6 +28,7 @@ export function createBattle(rng: RngState): BattleState {
     occ,
     rng: [rng[0], rng[1], rng[2], rng[3]],
     upgrades: [{}, {}],
+    drums: [0, 0],
     result: null,
   };
 }
@@ -158,6 +160,7 @@ export function spawnUnit(
     stacks: 0,
     jumpReadyTick: 0,
     giant: false,
+    champion: false,
     ghost: false,
     sporedUntil: 0,
     sporedDps: 0,
@@ -177,6 +180,18 @@ export function makeGiant(u: UnitState, hpBps: number, damageBps: number): void 
   u.hp = u.maxHp;
   u.powerBps = applyBps(u.powerBps, damageBps);
   u.giant = true;
+}
+
+/**
+ * Elite: makes a freshly spawned unit a champion. Its factors come on top of everything it has
+ * already (level, upgrades, giant). Shield, death cloud, burn, poison, thorns and bone hail
+ * stay normal, as for a giant.
+ */
+export function makeChampion(u: UnitState): void {
+  u.maxHp = applyBps(u.maxHp, CHAMPION_HP_BPS);
+  u.hp = u.maxHp;
+  u.powerBps = applyBps(u.powerBps, CHAMPION_POWER_BPS);
+  u.champion = true;
 }
 
 /** Deep copy of any engine state (plain JSON data). */

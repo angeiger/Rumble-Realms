@@ -179,6 +179,7 @@ export function createSessionCore(options: SessionCoreOptions): SessionCore {
       winner: forced === null ? match.winner : forced.winner,
       speed,
       activeUpgrades: [{ ...match.activeUpgrades[0] }, { ...match.activeUpgrades[1] }],
+      drums: [match.battle.drums[0], match.battle.drums[1]],
     };
     return deepFreeze(snap);
   }

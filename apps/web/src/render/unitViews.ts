@@ -11,13 +11,13 @@ import {
   type PlayerIndex,
   type UnitState,
 } from '@rumble-realms/engine';
-import { Container, Sprite, Texture } from 'pixi.js';
+import type { AnchoredTexture, SpriteAtlas } from './atlas.ts';
 import { FIGURE_BOX, type FigureId, type Team } from './figures.ts';
 import { fieldToScreen, type FieldLayout, type Point } from './layout.ts';
 import { PALETTE } from './palette.ts';
 import { clamp, easeOutBack, unitFieldPosition } from './motion.ts';
+import { Group, Sprite } from './quads.ts';
 import { StatusOverlay } from './statusOverlay.ts';
-import type { AnchoredTexture, EffectTextures, FigureTextures } from './textures.ts';
 import {
   bodyAlpha,
   bodyTint,
@@ -73,14 +73,16 @@ export class UnitView {
   moveSpeed = 0;
   team: Team = 'own';
 
-  readonly root = new Container();
-  readonly body = new Container();
+  readonly root = new Group();
+  readonly body = new Group();
   readonly fig = new Sprite();
   readonly flash = new Sprite();
-  readonly bar = new Container();
-  readonly barBack = new Sprite(Texture.WHITE);
-  readonly barFill = new Sprite(Texture.WHITE);
+  readonly bar = new Group();
+  readonly barBack = new Sprite();
+  readonly barFill = new Sprite();
   readonly ring = new Sprite();
+  /** Crown over a champion (SPEC 4.5); hidden for everybody else. */
+  readonly crown = new Sprite();
   readonly shadow = new Sprite();
   /** Assassin: faint mark on the cell the shadow jump aims at (only while charging). */
   readonly marker = new Sprite();
@@ -102,6 +104,8 @@ export class UnitView {
   overlay: StatusOverlay | null = null;
   tintApplied = 0xffffff;
   bodyAlphaWanted = 1;
+  /** Elite champion: bigger, golden ring, crown (also as zombie, ghost or revived). */
+  champion = false;
   /** Zombie: 1 = lying flat, 0 = standing; eases in between while getting up. */
   lie = 0;
 
@@ -146,7 +150,8 @@ export class UnitView {
     this.barBack.alpha = 0.85;
     this.bar.addChild(this.barBack, this.barFill);
     this.bar.visible = false;
-    this.root.addChild(this.body, this.bar);
+    this.crown.visible = false;
+    this.root.addChild(this.body, this.bar, this.crown);
     this.shadow.tint = 0x000000;
     this.shadow.anchor.set(0.5);
     this.marker.anchor.set(0.5);
@@ -157,9 +162,9 @@ export class UnitView {
 
 interface Layers {
   /** Below all units: rings and shadows. */
-  floor: Container;
+  floor: Group;
   /** Sorted by depth. */
-  units: Container;
+  units: Group;
 }
 
 export class UnitViews {
@@ -168,26 +173,19 @@ export class UnitViews {
   private readonly pool: UnitView[] = [];
   private readonly pos: Point = { x: 0, y: 0 };
   private frameNo = 0;
+  /** Ground shadows of flying units; off in economy mode. */
+  shadows = true;
   /** Pixels per design unit of the figures on screen. */
   private k = 1;
   private cell = 1;
 
   private readonly layers: Layers;
-  private readonly textures: FigureTextures;
-  private readonly shadowTexture: Texture;
-  private readonly fxTextures: EffectTextures;
+  private readonly atlas: SpriteAtlas;
   private readonly sink: NumberSink;
 
-  constructor(
-    layers: Layers,
-    textures: FigureTextures,
-    fxTextures: EffectTextures,
-    sink: NumberSink,
-  ) {
+  constructor(layers: Layers, atlas: SpriteAtlas, sink: NumberSink) {
     this.layers = layers;
-    this.textures = textures;
-    this.fxTextures = fxTextures;
-    this.shadowTexture = fxTextures.dot;
+    this.atlas = atlas;
     this.sink = sink;
     layers.units.sortableChildren = true;
   }
@@ -210,8 +208,7 @@ export class UnitViews {
     this.k = UnitViews.pixelsPerUnit(layout.cell);
     // Everything measured in pixels is recomputed on the next frame.
     for (const v of this.list) {
-      v.topBase = v.fig.anchor.y * v.fig.texture.height * this.k;
-      v.topPx = v.topBase * Math.max(v.size, 0.1);
+      v.texGen = -1;
       v.hp = -1;
     }
   }
@@ -224,7 +221,7 @@ export class UnitViews {
   destroy(): void {
     this.clear();
     for (const v of this.pool) {
-      v.root.destroy({ children: true });
+      v.root.destroy();
       v.ring.destroy();
       v.shadow.destroy();
       v.marker.destroy();
@@ -298,7 +295,7 @@ export class UnitViews {
   ): void {
     this.frameNo++;
     const frameNo = this.frameNo;
-    const gen = this.textures.generation;
+    const gen = this.atlas.generation;
     const units = battle.units;
     // Many new units in one frame (new round): they pop up one after the other, quickly.
     const fresh = units.length - this.list.length;
@@ -318,8 +315,9 @@ export class UnitViews {
       }
       v.seen = frameNo;
       const figure = figureFor(u);
-      if (v.texGen !== gen || v.figure !== figure) {
+      if (v.texGen !== gen || v.figure !== figure || v.champion !== u.champion) {
         v.figure = figure;
+        v.champion = u.champion;
         this.applyTextures(v);
       }
       if (v.air !== (u.layer === AIR)) this.setAir(v, u.layer === AIR);
@@ -431,6 +429,7 @@ export class UnitViews {
     v.figure = card;
     v.size = 0;
     v.sizeTarget = 1;
+    v.champion = false;
     v.fxFlags = 0;
     v.overlay?.reset();
     v.fig.tint = 0xffffff;
@@ -511,7 +510,7 @@ export class UnitViews {
     }
     v.bodyAlphaWanted = bodyAlpha(flags, u.ghost);
     if (flags !== 0 && v.overlay === null) {
-      const o = new StatusOverlay(this.fxTextures);
+      const o = new StatusOverlay(this.atlas.fx);
       v.overlay = o;
       v.root.addChildAt(o.under, 0);
       v.root.addChildAt(o.over, v.root.getChildIndex(v.bar));
@@ -531,19 +530,25 @@ export class UnitViews {
   }
 
   private applyTextures(v: UnitView): void {
-    const fig: AnchoredTexture = this.textures.figure(v.figure, v.team);
-    const ring: AnchoredTexture = this.textures.ring(v.team);
+    const fig: AnchoredTexture = this.atlas.figure(v.figure, v.team);
+    const ring: AnchoredTexture = this.atlas.ring(v.team, v.champion);
+    const crown: AnchoredTexture = this.atlas.crown();
+    v.crown.texture = crown.texture;
+    v.crown.anchor.set(crown.anchorX, crown.anchorY);
+    v.crown.visible = v.champion;
     v.fig.texture = fig.texture;
     v.fig.anchor.set(fig.anchorX, fig.anchorY);
     v.flash.texture = fig.texture;
     v.flash.anchor.set(fig.anchorX, fig.anchorY);
     v.ring.texture = ring.texture;
     v.ring.anchor.set(ring.anchorX, ring.anchorY);
-    v.shadow.texture = this.shadowTexture;
-    v.marker.texture = this.shadowTexture;
+    v.shadow.texture = this.atlas.fx.dot;
+    v.marker.texture = this.atlas.fx.dot;
+    v.barBack.texture = this.atlas.fx.white;
+    v.barFill.texture = this.atlas.fx.white;
     v.topBase = fig.anchorY * fig.texture.height * this.k;
     v.topPx = v.topBase * Math.max(v.size, 0.1);
-    v.texGen = this.textures.generation;
+    v.texGen = this.atlas.generation;
   }
 
   private setHp(v: UnitView, hp: number, maxHp: number): void {
@@ -668,7 +673,6 @@ export class UnitViews {
     if (v.root.visible === waiting) {
       v.root.visible = !waiting;
       v.ring.visible = !waiting;
-      v.shadow.visible = !waiting;
     }
     if (v.age < v.spawnMs) {
       const s = easeOutBack(v.age / v.spawnMs);
@@ -733,7 +737,8 @@ export class UnitViews {
     v.root.zIndex = (v.air ? AIR_ZINDEX : 0) + v.sy;
     v.ring.position.set(v.sx, v.sy);
     v.ring.scale.set(k * 0.95 * (0.6 + 0.4 * v.size));
-    if (v.air) {
+    v.shadow.visible = v.air && v.root.visible && this.shadows;
+    if (v.shadow.visible) {
       v.shadow.position.set(v.sx, v.sy + cell * 0.05);
       const near = 1 - Math.min(1, v.lift / (AIR_LIFT_CELLS * cell * 1.4));
       v.shadow.scale.set(
@@ -743,6 +748,12 @@ export class UnitViews {
     }
     v.flash.visible = flash > 0.01;
     v.flash.alpha = flash;
-    v.bar.position.set(0, -(v.topPx + v.lift + cell * 0.18));
+    if (v.champion) {
+      // The crown sits on the head, the hit point bar above it.
+      v.crown.visible = v.lie < 0.5;
+      v.crown.position.set(0, -(v.topPx + v.lift - cell * 0.05));
+      v.crown.scale.set(k * (0.95 + 0.3 * v.size));
+    }
+    v.bar.position.set(0, -(v.topPx + v.lift + cell * (v.champion ? 0.5 : 0.18)));
   }
 }

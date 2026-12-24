@@ -12,6 +12,7 @@ export function BattleScreen(): ReactElement | null {
   const play = useGameStore((s) => s.play);
   const setSpeed = useGameStore((s) => s.setSpeed);
   const report = useGameStore((s) => s.report);
+  const arena = useGameStore((s) => s.arena);
   const backToMenu = useGameStore((s) => s.backToMenu);
   const startMatch = useGameStore((s) => s.startMatch);
   const retryReport = useGameStore((s) => s.retryReport);
@@ -21,6 +22,7 @@ export function BattleScreen(): ReactElement | null {
   const clock = useOnlineStore((s) => s.clock);
   const connected = useOnlineStore((s) => s.connected);
   const missed = useOnlineStore((s) => s.missed);
+  const ending = useOnlineStore((s) => s.ending);
   const giveUp = useOnlineStore((s) => s.giveUp);
   const search = useOnlineStore((s) => s.search);
   if (session === null || snapshot === null) return null;
@@ -45,8 +47,8 @@ export function BattleScreen(): ReactElement | null {
         openPack: (packId) => usePackUi.getState().show(packId),
         ...(online ? { giveUp: () => void giveUp() } : {}),
       }}
-      field={<BattleCanvas session={session} />}
-      {...(online ? { online: { kind, clock, connected, missed } } : {})}
+      field={<BattleCanvas session={session} arena={arena} />}
+      {...(online ? { online: { kind, clock, connected, missed, ending } } : {})}
     />
   );
 }

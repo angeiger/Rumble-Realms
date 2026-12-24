@@ -7,10 +7,10 @@
  */
 import { BPS, MELEE_RANGE } from './data/balance.ts';
 import { CARDS } from './data/cards.ts';
-import { DOUBLE_FACTOR } from './data/specials.ts';
+import { DOUBLE_FACTOR, REINFORCE_UNITS } from './data/specials.ts';
 import { UPGRADES, UPGRADES_PER_CARD } from './data/upgrades.ts';
 import { applyBps, scaleByLevel } from './math.ts';
-import type { CardId, UnitState, UpgradeIndex } from './types.ts';
+import type { ArmyKind, CardId, UnitState, UpgradeIndex } from './types.ts';
 
 export function hasUpgrade(mask: number, index: number): boolean {
   return (mask & (1 << index)) !== 0;
@@ -91,6 +91,14 @@ export function selectableUpgrades(card: CardId, unlocked: number, active: numbe
 export function unitCount(card: CardId, mask: number, double: boolean): number {
   const n = CARDS[card].count + upgradeBonus(card, mask, 'extraUnits');
   return double ? n * DOUBLE_FACTOR : n;
+}
+
+/**
+ * Units of an army entry of `kind`: like `unitCount`, an elite card as many as a normal one.
+ * Reinforcements are single units, `extraUnits` do not apply to them.
+ */
+export function entryUnitCount(card: CardId, mask: number, kind: ArmyKind): number {
+  return kind === 'reinforce' ? REINFORCE_UNITS : unitCount(card, mask, kind === 'double');
 }
 
 /** Stats of a unit resolved once at spawn. */

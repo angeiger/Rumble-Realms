@@ -1122,3 +1122,85 @@ Der Plan aus D-093 gilt. Genauer bzw. anders umgesetzt:
 - **Rangliste:** Elo beider Seiten mit vollem K, Sieger ein Pack, sonst 10 Gold; Aufgeben gibt kein Gold.
 - **Bot nach 20 s:** die Stufe, deren Elo am nächsten an der des Spielers liegt.
 - `ENGINE_VERSION` bleibt 5: Regeln und Bots ändern sich nicht.
+
+## M6 – Feinschliff (24.12.2026)
+
+Andreas hat am 24.12.2026 erlaubt, ohne einzelne Gates weiterzuarbeiten, bis er stoppt; er testet M5a, M5b und M6 am
+Abend zusammen. Gemergt wird weiterhin nichts (D-098 gilt entsprechend).
+
+### D-100 Ton wird im Browser erzeugt (weicht von SPEC 11 ab)
+
+Statt der Kenney-Dateien erzeugt die App alle Klänge selbst über Web Audio: Effekte, Jingles und zwei Musikschleifen
+(Menü und Kampf). Vorteile: keine Dateien zum Laden, keine Lizenzfragen, sofort offline verfügbar. Höchstens 12
+Kampfklänge gleichzeitig, gleiche Klänge kurz hintereinander werden zusammengefasst. Einstellungen unter Profil → Ton,
+gespeichert im Browser. Gefällt der Klang nicht, lassen sich einzelne Effekte später durch Dateien ersetzen
+(`apps/web/src/audio/cues.ts`).
+
+### D-101 Sonderkarten Elite, Kriegstrommel, Nachschub (SPEC 4.5, Engine-Version 6)
+
+- **Elite:** normale Anzahl, die erste Einheit ist ein Champion mit doppelten LP, doppeltem Schaden und doppelter
+  Heilung, für den Rest des Spiels. Er bleibt Champion, wenn er zurückkehrt (Untot, Wiederbelebung, Lich-Form). Brand,
+  Gift, Schild und Sporenwolke bleiben normal, wie beim Riesenpilz.
+- **Kriegstrommel:** alle eigenen Einheiten +20 % Angriffstempo (auch Heilen), nur in dieser Runde. Mehrere addieren sich.
+- **Nachschub:** +1 Einheit für jede eigene Kartenart, die schon im Spiel ist, für den Rest des Spiels. Die Zusatzeinheit ist
+  nie ein Champion oder Riesenpilz.
+- **Häufigkeit pro Platz:** Elite 6 %, Trommel 4 %, Nachschub 4 %; Verdoppeln 12 % und Upgrade 20 % bleiben. Weiterhin
+  höchstens eine Sonderkarte pro Angebot. Trommel und Nachschub gibt es erst, wenn der Spieler schon eine Armee hat.
+- **Lich-Form** hielt nur 3 statt 4 Skelette, weil der Geist sich selbst mitzählte. In Version 6 behoben.
+
+### D-102 Tutorial (SPEC 9.4 bis 9.6)
+
+- **Reines Übungsspiel in der App:** eigene Sitzung mit festem Seed und festen Decks, ohne Server. Es bucht nichts (keine Elo,
+  kein Gold, kein Pack, keine Spielezahl) und legt kein Match an.
+- **Kurz:** Der Gegner startet mit 2 Leben, der Spieler mit 4. Der Gegner spielt nach festem Drehbuch schwache Karten,
+  sodass man auch mit beliebigen eigenen Karten fast sicher gewinnt.
+- **Ablauf für neue Spieler:** Benutzername → Tutorial (jederzeit überspringbar) → Willkommens-Pack (Musketier) → kurze
+  Hinweise in Deck und Sammlung → Startbildschirm. Das Pack selbst vergibt der Server weiterhin bei der Namenswahl.
+- **Wer sieht es:** nur Spieler mit 0 gespielten Spielen, die es in diesem Browser noch nicht beendet oder übersprungen
+  haben. Der Stand liegt je Konto im Browser, nicht in der Datenbank; das spart eine Migration.
+- Unter **Profil** lässt es sich jederzeit wiederholen, dann ohne Pack und ohne Deck-Hinweise.
+- **Umgesetzt mit:** Maskottchen „Grummel“ (eine kleine Gewitterwolke mit Eimer auf dem Kopf), Gegner „Graf Tapsig“, zwei
+  Runden. Die Sprechblasen halten den Kampf nie an; nur die erste bleibt stehen, bis eine Karte gespielt ist.
+- **Vorrang:** Ein Einladungslink oder ein offenes Match geht vor. Wer ein echtes Match beginnt, sieht das Tutorial danach
+  nicht mehr.
+- Seed und Drehbuch hängen an der Engine: Nach einer Änderung an Regeln oder Kartenwerten kann `tutorialSession.test.ts`
+  einen neuen Seed verlangen.
+
+### D-103 Zwei Lücken aus M5b geschlossen
+
+- **Von beiden verlassenes Match:** Es bleibt nicht mehr offen liegen. Beginnt einer der beiden etwas Neues (Bot-Match,
+  Suche, Einladung), beendet der Server es vorher nach der Regel aus D-099 (Zug mehr als 60 s überfällig: Wer dran war,
+  gibt auf). Braucht keine neue Migration, nur die neue Function.
+- **Einladungscode und Magic Link:** Der Code aus `/join/<code>` liegt jetzt im `localStorage` statt im `sessionStorage`
+  und übersteht so auch eine Anmeldung, die in einem neuen Tab endet. Nach 30 Minuten verfällt er wie der Link selbst.
+  Öffnet der Link einen anderen Browser oder die installierte App auf dem iPhone, geht er weiterhin verloren.
+
+### D-104 Sonderkarten und Matchende in der Oberfläche
+
+- **Champion:** 1,3-mal so groß, goldener Ring und Krone, auch als Untoter oder wiederbelebt.
+- **Trommel und Nachschub** haben ein eigenes Kartenbild, weil die ersetzte Karte dort keine Wirkung hat. Gespielte Trommeln
+  der laufenden Runde stehen als kleines Zeichen neben den Leben.
+- **Kulisse:** Die Arena wird beim Öffnen des Matches aus dem eigenen Elo bestimmt und bleibt bis zum Ende gleich.
+- **Grund am Ende eines Online-Matches:** Der Server schickt keinen Grund. Die App nennt deshalb nur, was sie sicher weiß
+  (selbst aufgegeben, zu viele Züge verpasst), sonst steht dort „vorzeitig beendet“ oder „vorzeitig verlassen“.
+
+### D-105 Installation und neue Versionen (SPEC 15)
+
+- **Installationshinweis** auf dem Startbildschirm erst nach dem ersten Spiel, nach dem Wegtippen 14 Tage lang nicht mehr;
+  dauerhaft im Profil. Android und Desktop: Knopf für den Dialog des Browsers. iPhone: Anleitung für Safari, bei Gästen mit
+  der Warnung, dass die installierte App einen eigenen Speicher hat und das Gastkonto dort fehlt.
+- **Neue Versionen laden sich nicht mehr von selbst.** Bisher konnte das mitten im Match die Seite neu laden. Jetzt erscheint
+  im Menü „Neue Version bereit“ mit einem Knopf. Meldet der Server eine veraltete App, holt derselbe Weg die neue Version.
+
+### D-106 Leistung in großen Schlachten (SPEC 15)
+
+- **Ein Bild, ein Zeichenaufruf:** Figuren, Ringe, Effekte und Zahlen liegen in einer gemeinsamen Textur, der Hintergrund wird
+  einmal vorab gezeichnet. Das Aussehen bleibt gleich (Bildvergleich in allen fünf Arenen).
+- **Messung in der VM**, Rechenzeit pro Bild im Mittel, 4-fach gebremste CPU: bei 100 Einheiten 12,2 → 3,8 ms, bei 180
+  Einheiten 19,5 → 5,2 ms (Ziel: unter 16,7 ms). Zeichenaufrufe bei 180 Einheiten: 73 → 2. Die VM hat keine Grafikkarte;
+  die Zeit der Grafikeinheit eines Handys fehlt in den Zahlen.
+- **Automatischer Sparmodus ohne Einstellung:** Bleibt ein Gerät etwa 2,5 s lang unter 48 Bildern pro Sekunde, fallen
+  schrittweise Partikel, Zahlen, Schatten, Wackeln und Auflösung weg. Später versucht die App wieder die volle Qualität.
+  Die Schwellen sind geschätzt, nicht an einem Handy gemessen.
+- **Nicht geändert:** Die Bots rechnen weiter im selben Prozess wie die Darstellung. Auf langsamen Handys kann das Bild
+  stocken, während „Schwer“ oder „Meister“ überlegt. Abhilfe wäre ein eigener Rechenprozess (Web Worker), falls es stört.
