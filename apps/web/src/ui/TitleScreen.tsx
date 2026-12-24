@@ -15,7 +15,7 @@ import type { StartError } from '../game/store.ts';
 import type { OnlineState } from '../game/onlineTypes.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { warmArtStore } from '../render/artCache.ts';
-import { preloadDrawings, preloadFigures } from '../render/figureImages.ts';
+import { preloadFigures } from '../render/figureImages.ts';
 import type { TitleArt } from '../render/titleBackdrop.ts';
 import { reloadForUpdate } from '../game/appUpdate.ts';
 import { cardName } from './CardView.tsx';
@@ -328,13 +328,9 @@ export function TitleScreen({
   // Get the card figures ready while the player is still on the title screen. The start itself
   // only loads the pictures it shows; those of the other cards follow later.
   useEffect(() => {
-    const early = window.setTimeout(() => preloadDrawings(CARD_IDS), 200);
     const late = window.setTimeout(() => preloadFigures(CARD_IDS), PRELOAD_MS);
     warmArtStore();
-    return () => {
-      window.clearTimeout(early);
-      window.clearTimeout(late);
-    };
+    return () => window.clearTimeout(late);
   }, []);
   const arena = currentArena(player);
   const [backdropRef, backdrop] = useArenaBackdrop(arena);

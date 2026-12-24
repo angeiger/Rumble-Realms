@@ -1,7 +1,7 @@
 /**
  * The rendered pictures of the game (docs/GRAFIK.md): which figures and arenas have one, where the
  * files are and how the pictures of a figure are cut out. The two manifests are written by
- * `tools/art`; whatever is missing in them is still drawn the old way. No Pixi in here.
+ * `tools/art`; simple drawings stand in for whatever is missing in them. No Pixi in here.
  */
 import type { ArenaThemeKind } from './arenaThemes.ts';
 import arenasJson from './art/arenas.json';
@@ -85,9 +85,6 @@ export function devParam(name: string): string | null {
   return new URLSearchParams(window.location?.search ?? '').get(name);
 }
 
-/** `?art=alt` shows the old drawings everywhere (development only). */
-export const OLD_ART = devParam('art') === 'alt';
-
 export const CLIP_IDLE = 0;
 export const CLIP_WALK = 1;
 export const CLIP_ATTACK = 2;
@@ -135,11 +132,11 @@ export function unitArt(raw: RawUnit): UnitArt {
 
 const arts = new Map<FigureId, UnitArt | null>();
 
-/** The rendered pictures of a figure, or null if it only exists as an old drawing. */
+/** The rendered pictures of a figure, or null if it has none. */
 export function artOf(figure: FigureId): UnitArt | null {
   let art = arts.get(figure);
   if (art === undefined) {
-    const raw = OLD_ART ? undefined : UNIT_MANIFEST[figure];
+    const raw = UNIT_MANIFEST[figure];
     art = raw === undefined ? null : unitArt(raw);
     arts.set(figure, art);
   }
@@ -166,9 +163,9 @@ export function portraitUrl(figure: FigureId, team: Team): string | null {
   return art === null ? null : `${BASE}assets/units/${figure}/${art.raw.files[`${team}Card`]}`;
 }
 
-/** The plate of an arena, or null if its backdrop is still drawn. */
+/** The plate of an arena, or null if it has none. */
 export function plateOf(kind: ArenaThemeKind): ArenaPlate | null {
-  return OLD_ART ? null : (ARENA_MANIFEST[kind] ?? null);
+  return ARENA_MANIFEST[kind] ?? null;
 }
 
 export function plateUrl(file: string): string {

@@ -1,12 +1,10 @@
 import type { CardId } from '@rumble-realms/engine';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { portraitUrl } from '../render/artManifest.ts';
-import { getFigureImage } from '../render/figureImages.ts';
 import type { Team } from '../render/figures.ts';
 
 /**
- * Figure of a unit as an image: its portrait, or the old drawing if there is none or it cannot be
- * loaded. An empty placeholder while the drawing is made or without WebGL.
+ * Figure of a unit as an image: its portrait, or an empty placeholder if it cannot be loaded.
  */
 export function FigureImage({
   card,
@@ -20,7 +18,6 @@ export function FigureImage({
   /** The portrait is only loaded once it is on the screen (pages next to the title screen). */
   lazy?: boolean;
 }): ReactElement {
-  const [src, setSrc] = useState('');
   const url = portraitUrl(card, team);
   const [broken, setBroken] = useState<string | null>(null);
   const portrait = url === broken ? null : url;
@@ -38,18 +35,6 @@ export function FigureImage({
     return () => observer.disconnect();
   }, [waits]);
 
-  const drawn = portrait === null;
-  useEffect(() => {
-    if (!drawn) return;
-    let alive = true;
-    void getFigureImage(card, team).then((next) => {
-      if (alive) setSrc(next);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [card, team, drawn]);
-
   if (portrait !== null && seen) {
     return (
       <img
@@ -62,9 +47,7 @@ export function FigureImage({
       />
     );
   }
-  return drawn && src !== '' ? (
-    <img className={`figure ${className}`} src={src} alt="" draggable={false} />
-  ) : (
+  return (
     <span
       ref={placeholder}
       className={`figure ${waits ? 'figure--waiting' : 'figure--placeholder'} ${className}`}

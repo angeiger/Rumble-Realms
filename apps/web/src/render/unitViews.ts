@@ -53,7 +53,7 @@ import {
   zombieLying,
 } from './unitLook.ts';
 
-/** Height and width of an old drawing in field widths (SPEC 10). */
+/** Height and width of a stand-in in field widths (SPEC 10). */
 export const FIGURE_CELLS = 1.3;
 /** Pixels of the sprite sheets per figure width. */
 const SHEET_FIGURE = 100;
@@ -151,7 +151,7 @@ export class UnitView {
   /** Zombie: 1 = lying flat, 0 = standing; eases in between while getting up. */
   lie = 0;
 
-  /** Rendered pictures, or null while the old drawing stands in. */
+  /** Rendered pictures, or null while the simple figure stands in. */
   sheet: UnitSheet | null = null;
   readonly anim = new Anim();
   /** Picture shown at present. */
@@ -235,7 +235,7 @@ export class UnitViews {
   drafting = false;
   /** Reduced motion: no flashing and trembling, standing units stand still. */
   calm = false;
-  /** Pixels per design unit of the old drawings, and per sheet pixel of the rendered figures. */
+  /** Pixels per design unit of the drawings, and per sheet pixel of the rendered figures. */
   private k = 1;
   private sheetK = 1;
   /** Battle time of the last frame, and the time that has passed since the battle ended. */
@@ -472,7 +472,7 @@ export class UnitViews {
         if (v.dmgAcc > 0) this.flushNumber(v, now);
       }
       if (v.dying) {
-        // Rendered figures die in battle time; the old drawings always fell at the same pace.
+        // Rendered figures die in battle time; stand-ins always fall at the same pace.
         v.deathT += v.sheet !== null ? ticks * TICK_MS : dt;
         if (v.deathT >= (v.sheet !== null ? DEATH_CLIP_MS + DEATH_FADE_MS : DEATH_MS)) {
           this.release(v, i);
@@ -730,7 +730,7 @@ export class UnitViews {
 
   private applyTextures(v: UnitView): void {
     const sheet = this.atlas.unit(v.figure, v.team);
-    // Nobody could know that this figure would appear: fetch it now, the drawing stands in.
+    // Nobody could know that this figure would appear: fetch it now, a simple figure stands in.
     if (sheet === null && artOf(v.figure) !== null) {
       this.atlas.want([{ figure: v.figure, team: v.team }]);
     }
@@ -738,7 +738,7 @@ export class UnitViews {
       v.sheet = sheet;
       v.frame = null;
     }
-    const fig: AnchoredTexture = this.atlas.figure(v.figure, v.team);
+    const fig: AnchoredTexture = this.atlas.standIn(v.team);
     const ring: AnchoredTexture = this.atlas.ring(v.team, v.champion);
     const crown: AnchoredTexture = this.atlas.crown();
     v.crown.texture = crown.texture;
@@ -798,7 +798,7 @@ export class UnitViews {
 
   /**
    * Transform of the whole figure for the current state. A rendered figure only swells, shrinks
-   * and hovers; the old drawings also hop, tilt and lunge (D-037).
+   * and hovers; stand-ins also hop, tilt and lunge.
    */
   private animate(
     v: UnitView,

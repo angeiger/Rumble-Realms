@@ -118,8 +118,8 @@ describe('champions', () => {
     return s.list.quads.map((q) => q.texture);
   };
 
-  it('has the crown and a golden ring for both sides in the atlas', () => {
-    for (const key of ['crown', 'championRing:own', 'championRing:enemy']) {
+  it('has the crown, a golden ring for both sides and the stand-in in the atlas', () => {
+    for (const key of ['crown', 'championRing:own', 'championRing:enemy', 'standIn:own']) {
       const g = new Graphics();
       UNIT_DRAWINGS.get(key)?.(g);
       expect(g.getLocalBounds().width, key).toBeGreaterThan(20);
@@ -139,15 +139,12 @@ describe('champions', () => {
     expect(drawn).toContain(s.atlas.ring('own').texture);
     expect(drawn).toContain(s.atlas.ring('enemy', true).texture);
     // Each crown follows its own figure directly in depth: figure, crown, then the next unit.
-    for (const [figure, team] of [
-      ['knight', 'own'],
-      ['bat', 'enemy'],
-    ] as const) {
-      const at = drawn.lastIndexOf(s.atlas.figure(figure, team).texture);
+    for (const team of ['own', 'enemy'] as const) {
+      const at = drawn.lastIndexOf(s.atlas.standIn(team).texture);
       expect(drawn.indexOf(crown(), at)).toBeGreaterThan(at);
     }
     expect(drawn.indexOf(s.atlas.ring('own', true).texture)).toBeLessThan(
-      drawn.indexOf(s.atlas.figure('knight', 'own').texture),
+      drawn.indexOf(s.atlas.standIn('own').texture),
     );
   });
 

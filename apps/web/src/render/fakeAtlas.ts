@@ -23,8 +23,8 @@ export function fakeAtlas(): SpriteAtlas {
   const atlas = {
     generation: 1,
     fx: new Proxy({}, { get: (_, key) => get(`fx:${String(key)}`, texture) }),
-    figure: (id: string, team: string) => get(`${id}:${team}`, anchored),
-    /** Only the old drawings, unless a test puts sheets in here. */
+    standIn: (team: string) => get(`standIn:${team}`, anchored),
+    /** Only stand-ins, unless a test puts sheets in here. */
     unit: () => null,
     want: () => undefined,
     ring: (team: string, champion = false) => get(`ring:${team}:${champion}`, anchored),

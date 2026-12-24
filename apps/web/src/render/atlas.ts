@@ -5,7 +5,7 @@
  *
  * Two kinds of pictures go in: small drawings (packed as one block) and the rendered sprite sheets
  * of the figures of this match, each copied in one piece. The sheets arrive later than the rest;
- * until then, and if one cannot be loaded, the old drawing of the figure stands in.
+ * until then, and if one cannot be loaded, a simple figure stands in.
  *
  * Glowing effects do not need another blend mode, which would split the draw call: `additive`
  * regions have the same place in the atlas, but texture coordinates shifted by `ADDITIVE`. The
@@ -40,14 +40,7 @@ import {
   type RawFrame,
   type UnitArt,
 } from './artManifest.ts';
-import {
-  FIGURE_IDS,
-  drawCrown,
-  drawFigure,
-  drawTeamRing,
-  type FigureId,
-  type Team,
-} from './figures.ts';
+import { drawCrown, drawStandIn, drawTeamRing, type FigureId, type Team } from './figures.ts';
 import { NUMBER_CHARS, drawGlyph, glyphBox, type NumberFont } from './numberFont.ts';
 import { planAtlas, type Size } from './packing.ts';
 import type { QuadTexture } from './quads.ts';
@@ -112,7 +105,7 @@ export const UNIT_DRAWINGS = new Map<string, (g: Graphics) => void>([['crown', d
 for (const team of TEAMS) {
   UNIT_DRAWINGS.set(`ring:${team}`, (g) => drawTeamRing(g, team));
   UNIT_DRAWINGS.set(`championRing:${team}`, (g) => drawTeamRing(g, team, true));
-  for (const id of FIGURE_IDS) UNIT_DRAWINGS.set(`${id}:${team}`, (g) => drawFigure(g, id, team));
+  UNIT_DRAWINGS.set(`standIn:${team}`, (g) => drawStandIn(g, team));
 }
 
 /** One small picture of the atlas while it is being built. */
@@ -295,11 +288,12 @@ export class SpriteAtlas {
     }
   }
 
-  figure(id: FigureId, team: Team): AnchoredTexture {
-    return this.figures.get(`${id}:${team}`) as AnchoredTexture;
+  /** The simple figure for units whose pictures are not there. */
+  standIn(team: Team): AnchoredTexture {
+    return this.figures.get(`standIn:${team}`) as AnchoredTexture;
   }
 
-  /** The rendered pictures of a figure if they are in the atlas; otherwise `figure` stands in. */
+  /** The rendered pictures of a figure if they are in the atlas; otherwise `standIn` takes its place. */
   unit(id: FigureId, team: Team): UnitSheet | null {
     const entry = this.sheets.get(`${id}:${team}`);
     return entry?.loaded === true ? entry.sheet : null;
@@ -396,8 +390,6 @@ export class SpriteAtlas {
     const parts: Part[] = [];
     const garbage: Texture[] = [];
     for (const [key, entry] of this.figures) {
-      // No drawing for a figure that has its rendered pictures.
-      if (this.sheets.get(key)?.loaded === true) continue;
       const g = new Graphics();
       UNIT_DRAWINGS.get(key)?.(g);
       parts.push(this.figurePart(g, entry));

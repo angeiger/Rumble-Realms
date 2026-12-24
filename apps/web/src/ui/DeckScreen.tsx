@@ -19,7 +19,6 @@ import {
 } from './collection.ts';
 import { FigureImage } from './FigureImage.tsx';
 import { maskIndices } from './upgradeText.ts';
-import { preloadDrawings } from '../render/figureImages.ts';
 
 function LockIcon(): ReactElement {
   return (
@@ -200,10 +199,8 @@ export function DeckView({
 
   useEffect(() => {
     alive.current = true;
-    const id = window.setTimeout(() => preloadDrawings(CARD_IDS), 100);
     return () => {
       alive.current = false;
-      window.clearTimeout(id);
     };
   }, []);
 

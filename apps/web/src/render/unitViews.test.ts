@@ -195,7 +195,7 @@ it('fetches a figure nobody expected, and shows the drawing until it is there', 
   const u = spawnUnit(b, 1, 'bat', 1, 5, 2);
   views.update(b, 0, s.layout, 0, FRAME, 0);
   expect(wanted).toContainEqual({ figure: 'bat', team: 'enemy' });
-  expect(views.get(u.id)?.fig.texture).toBe(atlas.figure('bat', 'enemy').texture);
+  expect(views.get(u.id)?.fig.texture).toBe(atlas.standIn('enemy').texture);
   sheet = sheetOf('bat');
   atlas.generation++;
   views.update(b, 0, s.layout, 0, FRAME, FRAME);
