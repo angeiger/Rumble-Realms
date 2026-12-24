@@ -287,6 +287,11 @@ def rock(rx, ry, rz, pos=(0, 0, 0), rot=(0, 0, 0), seed=0, cuts=9, bevel=0.05):
     return place(finish(me, math.radians(28)), pos, rot, (rx, ry, rz))
 
 
+def boulder(r, seed, pos=(0, 0, 0), scale=(1, 1, 1), rot=(0, 0, 0)):
+    """`rock` by radius and seed."""
+    return rock(r * scale[0], r * scale[1], r * scale[2], pos, rot, seed=seed, bevel=0.05)
+
+
 def crystal(r, h, pos=(0, 0, 0), rot=(0, 0, 0), sides=6):
     """Pointed crystal standing on its origin."""
     v = [(0, 0, 0)]

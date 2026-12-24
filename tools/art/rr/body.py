@@ -117,6 +117,39 @@ class Biped:
         d.root.turn(a).move(0, 0, z + height * K(t, (0.2, 0), (0.55, 1)))
 
 
+class Robed(Biped):
+    """A figure in a long robe: `d.loft("body", self.robe, ...)`, the hem swings after the body.
+    State: `wind` (folds), `sx`/`sy` (swing of the hem)."""
+
+    TOPZ, LONG = 0.62, 0.95           #: collar above the hip joint, length down to the hem
+    R0, R1, FLARE = 0.20, 0.24, 0.09  #: collar, widening, extra width at the hem
+    FOLDS, DEPTH, JAG = 8, 0.05, 0.0  #: folds around, their depth, torn hem
+
+    def robe(self, u, a, d):
+        s = d.state
+        r = self.R0 + self.R1 * math.sin(min(1.0, u * 1.45) * math.pi / 2) + self.FLARE * u * u
+        fold = 1 + self.DEPTH * u * math.cos(self.FOLDS * a + 1.5 * s.get("wind", 0.0))
+        z = self.TOPZ - self.LONG * u + self.JAG * max(0.0, u - 0.7) / 0.3 * (0.5 + 0.5 * math.cos(self.FOLDS * a + 0.6) + 0.35 * math.cos(5 * a))
+        k = u * u
+        return (math.sin(a) * r * fold + s.get("sx", 0.0) * k, -math.cos(a) * r * 0.93 * fold + s.get("sy", 0.0) * k, z)
+
+    def band(self, u0, u1, out=0.02):
+        """A trim that lies on the robe between two heights."""
+        def fn(u, a, d):
+            x, y, z = self.robe(u0 + (u1 - u0) * u, a, d)
+            k = out if 0.0 < u < 1.0 else -0.01
+            return (x + math.sin(a) * k, y - math.cos(a) * k, z)
+        return fn
+
+    def panel(self, side, width, u0=0.05, u1=0.85, out=0.025):
+        """A strip of cloth down the front (`side` -1) or the back (1) of the robe."""
+        def fn(u, v, d):
+            a = (0.0 if side < 0 else math.pi) + (v - 0.5) * width
+            x, y, z = self.robe(u0 + (u1 - u0) * u, a, d)
+            return (x + math.sin(a) * out, y - math.cos(a) * out, z)
+        return fn
+
+
 def eyes(d, y, z, gap, r=0.12, tall=1.25, look=(0.0, 0.0), iris="#4a2f1c:gloss", white="white",
          angle=0, joint="eyes", outline=0.014, pupil=0.68):
     """Two big eyes on the face, `y` in front of the head joint. `look` shifts the pupils,
@@ -155,4 +188,4 @@ def hood(d, mat, rim, face="skin", r=0.47, z=0.42, open_=0.33, tall=1.0, face_y=
     d.part("head", geo.tube(pts, [0.062], smooth=1), rim)
 
 
-__all__ = ["Biped", "eyes", "brows", "hood", "K", "bump", "wave"]
+__all__ = ["Biped", "Robed", "eyes", "brows", "hood", "K", "bump", "wave"]

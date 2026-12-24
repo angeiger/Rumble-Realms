@@ -148,6 +148,7 @@ class Unit(Biped):
             self.guard(d)
             self.fall(d, t)
             f = K(t, (0, 0), (0.5, 1))
+            d.root.move(0.22 * f, -0.12 * f, 0)
             d.handR.move(-0.25 * f, 0, 0.35 * f)
             d.handL.move(0.25 * f, 0.1 * f, 0.3 * f)
             d.sword.turn(-50 * f, -50 * f).move(-0.1 * f, 0, 0.25 * bump(t, 0.2, 0.7))

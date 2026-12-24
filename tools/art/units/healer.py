@@ -125,10 +125,10 @@ class Unit(Biped):
             k = K(t, (0, 0), (0.35, 1))
             f = K(t, (0.3, 0), (0.72, 1, "in"), (0.84, 0.94, "out"), (1, 1))
             d.body.move(0, 0, -0.16 * k + 0.22 * f)
-            d.root.turn(0, -78 * f, 0).move(-0.1 * f, 0, 0.12 * f)
-            d.head.turn(18 * k - 8 * f, -10 * f)
+            d.root.turn(0, 78 * f, 0).move(-0.25 * f, 0, 0.12 * f)
+            d.head.turn(18 * k - 8 * f, 10 * f)
             d.handR.move(-0.1 * f, -0.1 * k, 0.1 * k)
-            d.staff.turn(-10 * k, -60 * f)
+            d.staff.turn(-10 * k, 50 * f)
             glow = 1 - 0.6 * k
             s.update(wind=2 * t, sy=0.05 * k)
         else:
