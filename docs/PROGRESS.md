@@ -100,19 +100,19 @@ Alle unter `.claude/worktrees/`, nur in dieser VM: `m6` (`m6-feinschliff`), `m6-
 Arbeitsordner `.claude/worktrees/abschluss`, Branch `m7-abschluss` (auf M6). **Den Ordner `m6` nicht anfassen**, dort testet
 Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen, ob Port 5173 belegt ist.
 
-| Schritt                                                                                                      | Stand                                                                |
-| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| SPEC gegen den Code prüfen: Engine (4, 5, 6, 12)                                                             | fertig, Befunde behoben (D-108, Engine-Version 7)                    |
-| Balance mit Engine-Version 7 neu messen (`docs/BALANCE.md`)                                                  | fertig, keine Karte auffällig                                        |
-| SPEC gegen den Code prüfen: App und Server (7 bis 11, 14, 15)                                                | fertig, Befunde in den nächsten zwei Paketen                         |
-| Konto, Start ohne Netz, Sprache                                                                              | fertig und zusammengeführt (D-110)                                   |
-| Anzeige, Texte, Kampfgeschwindigkeit, Kulisse (Branch `abschluss-paket-anzeige`, Ordner `abschluss-anzeige`) | in Arbeit                                                            |
-| Sicherheitsprüfung von Datenbank und Function                                                                | fertig, keine kritische Lücke                                        |
-| Server-Härtung nach der Sicherheitsprüfung                                                                   | fertig und zusammengeführt (D-111), Tests mit lokalem Stack grün     |
-| Bots im Web Worker                                                                                           | fertig und zusammengeführt (D-109), Nachmessung auf ruhiger VM offen |
-| Pakete zusammenführen, danach `pnpm sync:functions`                                                          | offen                                                                |
-| Selbsttest (auch mit lokalem Stack), Robustheitslauf mit 10 000 Matches                                      | offen                                                                |
-| Pull Request auf `m6-feinschliff`, Gate-Bericht                                                              | offen                                                                |
+| Schritt                                                                                                      | Stand                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| SPEC gegen den Code prüfen: Engine (4, 5, 6, 12)                                                             | fertig, Befunde behoben (D-108, Engine-Version 7)                                                     |
+| Balance mit Engine-Version 7 neu messen (`docs/BALANCE.md`)                                                  | fertig, keine Karte auffällig                                                                         |
+| SPEC gegen den Code prüfen: App und Server (7 bis 11, 14, 15)                                                | fertig, Befunde in den nächsten zwei Paketen                                                          |
+| Konto, Start ohne Netz, Sprache                                                                              | fertig und zusammengeführt (D-110)                                                                    |
+| Anzeige, Texte, Kampfgeschwindigkeit, Kulisse (Branch `abschluss-paket-anzeige`, Ordner `abschluss-anzeige`) | in Arbeit                                                                                             |
+| Sicherheitsprüfung von Datenbank und Function                                                                | fertig, keine kritische Lücke                                                                         |
+| Server-Härtung nach der Sicherheitsprüfung                                                                   | fertig und zusammengeführt (D-111), ein Backend-Test noch wacklig, sonst Tests mit lokalem Stack grün |
+| Bots im Web Worker                                                                                           | fertig und zusammengeführt (D-109), Nachmessung auf ruhiger VM offen                                  |
+| Pakete zusammenführen, danach `pnpm sync:functions`                                                          | offen                                                                                                 |
+| Selbsttest (auch mit lokalem Stack), Robustheitslauf mit 10 000 Matches                                      | offen                                                                                                 |
+| Pull Request auf `m6-feinschliff`, Gate-Bericht                                                              | offen                                                                                                 |
 
 **Anzeige, Auftrag:** Kartentexte ohne Upgrade-Wirkungen, Ergebnisbildschirm auf kleinen Handys, reduzierte Bewegung,
 Tippflächen, Kampfgeschwindigkeit im Profil, Arena-Kulisse im Menü, Einzahl, Joker auf einmal einsetzen, neue Arena mit Namen
