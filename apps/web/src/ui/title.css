@@ -46,6 +46,19 @@
     linear-gradient(180deg, #2a1020 0%, #7a1f1a 62%, #3a0f12 100%);
 }
 
+/* The drawn backdrop of the arena (as in the battle) once it is ready, under a dark scrim so that
+   texts and buttons stay readable. Before that, the gradient of the arena above is shown. */
+.title-screen.title-screen--art[data-arena] {
+  background:
+    linear-gradient(
+      180deg,
+      rgb(9 13 36 / 0.6) 0%,
+      rgb(9 13 36 / 0.38) 45%,
+      rgb(9 13 36 / 0.62) 100%
+    ),
+    var(--title-art) center top / cover no-repeat;
+}
+
 .arena-name {
   margin: 0;
   padding: 4px 16px;
