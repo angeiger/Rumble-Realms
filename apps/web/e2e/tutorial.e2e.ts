@@ -23,9 +23,16 @@ async function expectNothingBooked(page: Page): Promise<void> {
   expect(await stat(page, 'gold')).toBe(0);
 }
 
-/** The speech bubble covers neither the offered cards nor the lives and the round. */
+/**
+ * The speech bubble covers neither the offered cards nor the lives and the round. New cards fly
+ * in from below, right through the place of the bubble, so their flight is awaited first.
+ */
 async function expectBubbleClear(page: Page): Promise<void> {
-  const overlaps = await page.evaluate(() => {
+  const overlaps = await page.evaluate(async () => {
+    const flights = document
+      .getAnimations()
+      .filter((a) => (a as CSSAnimation).animationName === 'card-in');
+    await Promise.all(flights.map((a) => a.finished.catch(() => undefined)));
     const box = (id: string) =>
       document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect() ?? null;
     const bubble = box('coach');

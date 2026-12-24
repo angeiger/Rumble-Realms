@@ -176,13 +176,13 @@ Runden pro Match: im Mittel 5,6, höchstens 7.
 
 ### Rechenzeit pro Bot-Entscheidung (ms)
 
-| Stufe  | Entscheidungen | Mittel | 95 % | Max  | Max späte Runden     |
-| ------ | -------------- | ------ | ---- | ---- | -------------------- |
-| master | 1857           | 273    | 808  | 4278 | 4278 (Runde 6 bis 7) |
-| hard   | 1956           | 199    | 585  | 4010 | 4010 (Runde 6 bis 7) |
+| Stufe  | Entscheidungen | Mittel | 95 % | Max | Max späte Runden    |
+| ------ | -------------- | ------ | ---- | --- | ------------------- |
+| master | 1857           | 145    | 354  | 845 | 845 (Runde 6 bis 7) |
+| hard   | 1956           | 108    | 260  | 651 | 651 (Runde 6 bis 7) |
 
-Höchstwert je Runde: master R1 977, R2 3594, R3 2803, R4 1551, R5 3815, R6 4255, R7 4278 ms; hard R1 678, R2 1890, R3 2832, R4 3150, R5 3653, R6 2080, R7 4010 ms.
+Höchstwert je Runde: master R1 82, R2 159, R3 219, R4 331, R5 561, R6 647, R7 845 ms; hard R1 99, R2 104, R3 160, R4 244, R5 440, R6 498, R7 651 ms.
 
-Nachspielen eines Matches (Server, D-084): im Mittel 61 ms, höchstens 607 ms. Nachspielen plus die langsamste Entscheidung von master: 4885 ms.
+Nachspielen eines Matches (Server, D-084): im Mittel 32 ms, höchstens 100 ms. Nachspielen plus die langsamste Entscheidung von master: 944 ms.
 
 <!-- bots:end -->

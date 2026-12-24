@@ -2,9 +2,9 @@
 
 **Das ist die Zwischenstandsdatei.** In einem neuen Chat genügt: „Lies `docs/PROGRESS.md` und mach dort weiter.“
 Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
-in `docs/DECISIONS.md` (D-098, D-099).
+in `docs/DECISIONS.md` (D-098 bis D-106).
 
-Stand: 24.12.2026, 12:40 UTC. Gearbeitet wird in `.claude/worktrees/m6` (Branch `m6-feinschliff`).
+Stand: 24.12.2026, 14:25 UTC. Alle drei Meilensteine sind fertig und warten auf Andreas.
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
@@ -51,57 +51,54 @@ Die zwei bekannten Lücken (von beiden verlassenes Match, Einladungscode nach de
 
 ## M6: Stand
 
-In `m6-feinschliff` zusammengeführt und geprüft: Endstand M5b, Kulissen, Sonderkarten in der Engine (Version 6, samt
-Korrektur der Lich-Form), Ton. Entscheidungen: D-100 bis D-102.
+Alle Pakete sind in `m6-feinschliff` zusammengeführt. Entscheidungen: D-100 bis D-106.
 
-Laufende Pakete, je ein eigener Arbeitsordner `.claude/worktrees/m6-<name>` und Branch `m6-paket-<name>`:
+| Paket          | Inhalt                                                                              |
+| -------------- | ----------------------------------------------------------------------------------- |
+| Sonderkarten   | Elite, Kriegstrommel, Nachschub in Engine (Version 6) und Oberfläche (D-101, D-104) |
+| Tutorial       | Übungskampf mit Sprechblasen, danach Pack und drei Hinweise (D-102)                 |
+| Ton            | Effekte, Jingles und Musik, im Browser erzeugt (D-100)                              |
+| Kulissen       | eigene Kulisse je Arena                                                             |
+| Pack-Animation | Öffnen mit Wackeln, Platzen und Aufdecken                                           |
+| Leistung       | neuer Zeichenweg für große Schlachten, automatischer Sparmodus (D-106)              |
+| Installation   | Installationshinweis, neue Versionen nur noch auf Knopfdruck (D-105)                |
+| Lücken aus M5b | verlassene Matches, Einladungscode nach dem Magic Link (D-103)                      |
 
-| Paket       | Inhalt                                                                       | Stand     |
-| ----------- | ---------------------------------------------------------------------------- | --------- |
-| `karten-ui` | Sonderkarten in der Oberfläche, Champion, Kulisse einschalten, Grund am Ende | in Arbeit |
-| `tutorial`  | Übungskampf mit Sprechblasen, Hinweise in Deck und Sammlung (D-102)          | in Arbeit |
-| `packs`     | Pack-Animation                                                               | gemergt   |
-| `leistung`  | Messung und Beschleunigung bei 100 bis 180 Einheiten                         | in Arbeit |
-| `pwa`       | Installationshinweis (SPEC 15) und sicheres Laden neuer Versionen            | in Arbeit |
+**Selbsttest vom 24.12.2026, alles grün:** Lint, Typecheck, 1606 Unit-Tests (App 703, Engine 578, Server-Logik 289,
+Werkzeuge 36), 1239 SQL-Prüfungen, Deno-Prüfung (36), Robustheitslauf, Build, 58 Backend-Tests, 22 Browser-Tests ohne Server
+und 12 mit Server, darunter vier mit zwei Spielern. SQL-, Deno- und Backend-Tests liefen vor den letzten zwei Paketen
+(Installation, Leistung); beide ändern nur die App.
 
-Danach: Pakete prüfen und mergen, Selbsttest, Pull Request auf `m5b-online-kaempfe`.
+Zwei Browser-Tests waren unterwegs rot. „Draft: ein Tippen spielt“ fand einen echten Fehler (Hinweis zu weit oben), er ist
+behoben. Der Tutorial-Durchlauf maß mitten im Hereinfliegen der Karten; der Test wartet das jetzt ab und lief danach
+viermal unter Last durch.
 
-`BALANCE.md` ist für Engine-Version 6 neu erzeugt: alle Karten zwischen 44 und 55 %, im Mittel 1,8 Upgrades pro Spieler.
-**Vor dem Gate noch offen:** Die Rechenzeiten der Bots darin (bis 4,3 s) stammen aus einem Lauf mit niedrigster Priorität
-auf der ausgelasteten VM und sagen nichts aus. Auf der ruhigen VM neu messen:
-`pnpm sim bots --first master --second hard --matches 100 --seed 9500 --out docs/BALANCE.md`. Grenzen aus D-095: rund 0,8 s pro
-Entscheidung, Server 2 s für Nachspielen plus eine Entscheidung. Werden sie gerissen, weniger Simulationen für „Meister“.
+Rechenzeit der Bots auf der ruhigen VM (`BALANCE.md`): „Meister“ im Mittel 0,15 s, höchstens 0,85 s; am Server Nachspielen plus
+langsamste Entscheidung 0,94 s. Die Grenzen aus D-095 sind eingehalten.
 
-Zu den Sonderkarten (Paket E) noch wichtig:
+Am Gerät noch ungeprüft:
 
-- **Die App zeigt die neuen Karten noch falsch:** Trommel und Nachschub sehen im Angebot und im Hinweis wie die normale
-  Karte aus. Deshalb Paket E nie ohne die Darstellung (Punkt 3) ausliefern.
-- Für die Darstellung: `OfferSlot` hat `elite`, `drum` und `reinforce`, jeweils mit `card` (bei Trommel und Nachschub ist
-  das nur die ersetzte Karte, ohne Wirkung). `Unit.champion` markiert den Champion. `BattleState.drums[spieler]` zählt
-  die Trommeln der Runde. In `PickInfo.spawned` ist bei Elite die kleinste ID der Champion, bei Nachschub steht je Art
-  eine neue ID, bei der Trommel nichts. Neue Kampfereignisse gibt es nicht. `ArmyEntry.kind` ersetzt `double`.
-- Balance (`pnpm sim specials`), Siegquote mit Karte gegenüber der besten anderen Wahl: Elite +5,0 ± 4,8 Punkte, Nachschub
-  +4,0 ± 4,8, Trommel −7,1 ± 3,1. Die Trommel ist früh schwach und spät brauchbar; ihre Werte sind unverändert.
+- **Ton:** Gehört hat ihn noch niemand. Menü- und Kampfmusik samt Übergang, große Schlacht ohne Knattern, Regler unter
+  **Profil → Ton**, Ticken der letzten 5 Sekunden, Pack öffnen, iPhone (Ton erst nach dem ersten Tippen).
+- **Leistung:** Die VM hat keine Grafikkarte. Ob große Schlachten auf einem echten Handy flüssig laufen, zeigt nur das Gerät.
+- **Installation** auf Android und iPhone, danach das Laden einer neuen Version.
 
-Zum Ton (Paket T) noch wichtig:
+Balance der Sonderkarten (`pnpm sim specials`), Siegquote mit Karte gegenüber der besten anderen Wahl: Elite +5,0 ± 4,8
+Punkte, Nachschub +4,0 ± 4,8, Trommel −7,1 ± 3,1. Die Trommel ist früh schwach und spät brauchbar.
 
-- Alle Klänge werden im Browser erzeugt, es gibt keine Audiodateien (D-100).
-- Gehört hat den Ton noch niemand. Andreas soll am Gerät prüfen: Menü- und Kampfmusik samt Übergang, große Schlacht ohne
-  Knattern, Regler unter **Profil → Ton**, Jingles, Ticken der letzten 5 Sekunden, Pack öffnen, iPhone (Ton erst nach
-  dem ersten Tippen, stumm bei aktivem Stummschalter).
-- Die Pack-Klänge hängen am Öffnen, nicht an der Animation. Kommt die Pack-Animation, müssen sie angepasst werden.
+Nach Änderungen an Regeln oder Kartenwerten kann `tutorialSession.test.ts` einen neuen Seed für den Übungskampf verlangen.
 
 Push-Nachrichten und Capacitor sind freiwillig und brauchen vorher eine Entscheidung von Andreas.
 
 ## Arbeitsordner
 
-Alle unter `.claude/worktrees/`, nur in dieser VM: `gate` (Gate-Läufe), `m5b-…` (fertig und gemergt), `m6`
-(`m6-feinschliff`), `m6-kulissen` (gemergt), `m6-sonderkarten`, `m6-ton`.
+Alle unter `.claude/worktrees/`, nur in dieser VM: `m6` (`m6-feinschliff`), `m6-…` und `m5b-…` (fertig und gemergt), `gate`
+(frühere Gate-Läufe).
 
 ## Nächster Schritt
 
-1. **Andreas:** M5a (Pull Request 8) testen und mergen. **Dann in Pull Request 9 das Ziel umstellen:** oben neben dem Titel
-   **Edit**, bei **base** `main` wählen. Ohne das landet M5b nur im M5a-Branch und nicht in `main`. Danach 9 testen und
-   mergen, zum Schluss einmal die Schritte in `docs/DEPLOY.md`.
-2. **Neuer Chat:** mit M6 weitermachen, siehe „M6: Stand“. Die Agenten laufen nur in der Sitzung, die sie gestartet hat; in
-   einer neuen Sitzung den Stand der Paket-Branches ansehen und dort weitermachen.
+1. **Andreas:** testen und mergen, Testliste im Pull Request von M6. Reihenfolge: M5a (8), dann M5b (9), dann M6. Vor dem
+   Mergen von M5b und M6 jeweils **das Ziel umstellen:** oben neben dem Titel **Edit**, bei **base** `main` wählen. Ohne das
+   landet der Stand nur im Branch darunter und nicht in `main`. Zum Schluss einmal die Schritte in `docs/DEPLOY.md`.
+2. **Danach ist erst einmal Schluss.** Nichts Neues anfangen, bis Andreas es sagt. Rückmeldungen aus seinem Test beheben,
+   wenn er darum bittet.

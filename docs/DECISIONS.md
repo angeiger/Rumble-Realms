@@ -1191,3 +1191,16 @@ gespeichert im Browser. Gefällt der Klang nicht, lassen sich einzelne Effekte s
   der Warnung, dass die installierte App einen eigenen Speicher hat und das Gastkonto dort fehlt.
 - **Neue Versionen laden sich nicht mehr von selbst.** Bisher konnte das mitten im Match die Seite neu laden. Jetzt erscheint
   im Menü „Neue Version bereit“ mit einem Knopf. Meldet der Server eine veraltete App, holt derselbe Weg die neue Version.
+
+### D-106 Leistung in großen Schlachten (SPEC 15)
+
+- **Ein Bild, ein Zeichenaufruf:** Figuren, Ringe, Effekte und Zahlen liegen in einer gemeinsamen Textur, der Hintergrund wird
+  einmal vorab gezeichnet. Das Aussehen bleibt gleich (Bildvergleich in allen fünf Arenen).
+- **Messung in der VM**, Rechenzeit pro Bild im Mittel, 4-fach gebremste CPU: bei 100 Einheiten 12,2 → 3,8 ms, bei 180
+  Einheiten 19,5 → 5,2 ms (Ziel: unter 16,7 ms). Zeichenaufrufe bei 180 Einheiten: 73 → 2. Die VM hat keine Grafikkarte;
+  die Zeit der Grafikeinheit eines Handys fehlt in den Zahlen.
+- **Automatischer Sparmodus ohne Einstellung:** Bleibt ein Gerät etwa 2,5 s lang unter 48 Bildern pro Sekunde, fallen
+  schrittweise Partikel, Zahlen, Schatten, Wackeln und Auflösung weg. Später versucht die App wieder die volle Qualität.
+  Die Schwellen sind geschätzt, nicht an einem Handy gemessen.
+- **Nicht geändert:** Die Bots rechnen weiter im selben Prozess wie die Darstellung. Auf langsamen Handys kann das Bild
+  stocken, während „Schwer“ oder „Meister“ überlegt. Abhilfe wäre ein eigener Rechenprozess (Web Worker), falls es stört.
