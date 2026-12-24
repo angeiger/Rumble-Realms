@@ -11,6 +11,7 @@ import type { OnlineMatchKind } from '@rumble-realms/shared';
 import type { MatchEnding } from '../game/matchEnding.ts';
 import type { TurnClock } from '../game/onlineTypes.ts';
 import { t } from '../i18n/index.ts';
+import { tn } from '../i18n/plural.ts';
 import type { MatchReport } from '../game/store.ts';
 import type { BattleSpeed, SessionSnapshot } from '../game/types.ts';
 import { EdgeInsetsContext } from '../render/BattleCanvas.tsx';
@@ -246,7 +247,10 @@ export function BattleView({
         breaking={lostLife(me)}
         size={16}
         testId="lives-me"
-        label={t('battle.livesOf', { name: myName, lives: snapshot.lives[me] })}
+        label={tn('battle.livesOf', snapshot.lives[me], {
+          name: myName,
+          lives: snapshot.lives[me],
+        })}
       />
       <span className="battle__name battle__name--me">{myName}</span>
     </div>
@@ -278,7 +282,10 @@ export function BattleView({
               breaking={lostLife(opp)}
               size={16}
               testId="lives-opponent"
-              label={t('battle.livesOf', { name: oppName, lives: snapshot.lives[opp] })}
+              label={tn('battle.livesOf', snapshot.lives[opp], {
+                name: oppName,
+                lives: snapshot.lives[opp],
+              })}
             />
             {snapshot.players[opp].isBot && <span className="bot-badge">{t('battle.bot')}</span>}
             <ActiveUpgrades
