@@ -111,8 +111,8 @@ Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen,
 | Server-Härtung nach der Sicherheitsprüfung                              | fertig und zusammengeführt (D-111), Tests mit lokalem Stack grün     |
 | Bots im Web Worker                                                      | fertig und zusammengeführt (D-109), Nachmessung auf ruhiger VM offen |
 | Pakete zusammenführen, danach `pnpm sync:functions`                     | fertig                                                               |
-| Selbsttest (auch mit lokalem Stack), Robustheitslauf mit 10 000 Matches | offen                                                                |
-| Pull Request auf `m6-feinschliff`, Gate-Bericht                         | offen                                                                |
+| Selbsttest (auch mit lokalem Stack), Robustheitslauf mit 10 000 Matches | läuft                                                                |
+| Pull Request auf `m6-feinschliff`, Gate-Bericht                         | offen als #11, Testergebnisse und GitHub-Prüfungen fehlen noch       |
 
 Push-Nachrichten und Capacitor (App-Verpackung) lässt Andreas weg (D-107). Gehen Agenten durch eine neue Sitzung verloren:
 die genannten Branches ansehen und die Aufgabe mit deren Stand neu vergeben. Schwere Läufe immer über
@@ -120,7 +120,8 @@ die genannten Branches ansehen und die Aufgabe mit deren Stand neu vergeben. Sch
 
 ## Nächster Schritt
 
-1. **Andreas:** testen und mergen, Testliste im Pull Request von M6 (10). Reihenfolge: M5a (8), M5b (9), M6 (10). Vor dem
-   Mergen von 9 und 10 jeweils **das Ziel umstellen:** oben neben dem Titel **Edit**, bei **base** `main` wählen. Zum Schluss
-   einmal die Schritte in `docs/DEPLOY.md`.
-2. **Agent:** die offenen Punkte unter „Abschluss: Stand“ abarbeiten.
+1. **Andreas:** testen und mergen. Reihenfolge: M5a (8), M5b (9), M6 (10), Abschluss (11). Testlisten stehen in den Pull
+   Requests 10 und 11. Vor dem Mergen von 9, 10 und 11 jeweils **das Ziel umstellen:** oben neben dem Titel **Edit**, bei
+   **base** `main` wählen. Zum Schluss einmal die Schritte in `docs/DEPLOY.md` (drei neue Migrationen, dann die Function).
+2. **Agent:** Selbsttest auswerten, Ergebnis in Pull Request 11 eintragen, GitHub-Prüfungen abwarten. Danach nur noch
+   Rückmeldungen aus Andreas' Test beheben.
