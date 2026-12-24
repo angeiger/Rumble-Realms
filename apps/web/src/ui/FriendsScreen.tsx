@@ -18,6 +18,7 @@ import {
 import { friendsBoard, globalBoard, type RankedEntry } from '../game/leaderboard.ts';
 import { t } from '../i18n/index.ts';
 import { errorText, type UiErrorCode } from './accountText.ts';
+import type { OnlineUi } from './OnlineDialogs.tsx';
 import { arenaName } from './TitleScreen.tsx';
 
 /** Pulling the list down further than this (px) at its top refreshes it. */
@@ -102,6 +103,16 @@ function Board({
   );
 }
 
+/** What the friends tab needs to challenge friends (M5b). Absent in local mode. */
+export interface FriendsOnline {
+  /** Something online is going on (searching, waiting, opening): no second action. */
+  busy: boolean;
+  /** An open match (bot or online) blocks challenges until it is finished. */
+  blocked: boolean;
+  onChallenge: (friendId: string) => void;
+  onInviteLink: () => void;
+}
+
 export interface FriendsViewProps {
   me: PublicPlayer;
   status: FriendsStatus;
@@ -118,6 +129,8 @@ export interface FriendsViewProps {
   onRespond: (playerId: string, accept: boolean) => void;
   /** Removes a friend or withdraws a sent request. */
   onRemove: (playerId: string) => void;
+  /** Challenge buttons and the invitation link; absent in local mode. */
+  online?: FriendsOnline;
   /** Only for tests. */
   initialConfirmRemove?: string | null;
 }
@@ -137,6 +150,7 @@ export function FriendsView({
   onRequest,
   onRespond,
   onRemove,
+  online,
   initialConfirmRemove = null,
 }: FriendsViewProps): ReactElement {
   const [name, setName] = useState('');
@@ -246,6 +260,25 @@ export function FriendsView({
         )}
       </section>
 
+      {online !== undefined && (
+        <section className="profile-card" data-testid="friends-online">
+          <button
+            type="button"
+            className="btn btn--small btn--blue"
+            data-testid="invite-link-button"
+            disabled={online.busy || online.blocked}
+            onClick={online.onInviteLink}
+          >
+            {t('online.inviteLink')}
+          </button>
+          {online.blocked && (
+            <p className="friends-note" data-testid="friends-online-blocked">
+              {t('online.friendsBlocked')}
+            </p>
+          )}
+        </section>
+      )}
+
       {data !== null && data.incoming.length > 0 && (
         <section className="profile-card" data-testid="friends-incoming">
           <h2 className="profile-card__title">{t('friends.incoming')}</h2>
@@ -291,15 +324,29 @@ export function FriendsView({
             <li key={p.id} className="friend-row" data-testid={`friend-row-${p.id}`}>
               <Person player={p} />
               {confirmId === p.id ? null : (
-                <button
-                  type="button"
-                  className="btn btn--small btn--quiet"
-                  data-testid={`friend-remove-${p.id}`}
-                  disabled={busy}
-                  onClick={() => setConfirmId(p.id)}
-                >
-                  {t('friends.remove')}
-                </button>
+                <span className="friend-row__actions">
+                  {online !== undefined && (
+                    <button
+                      type="button"
+                      className="btn btn--small btn--blue"
+                      data-testid={`friend-challenge-${p.id}`}
+                      aria-label={t('online.challengeFriend', { name: p.username })}
+                      disabled={online.busy || online.blocked}
+                      onClick={() => online.onChallenge(p.id)}
+                    >
+                      {t('online.challenge')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn--small btn--quiet"
+                    data-testid={`friend-remove-${p.id}`}
+                    disabled={busy}
+                    onClick={() => setConfirmId(p.id)}
+                  >
+                    {t('friends.remove')}
+                  </button>
+                </span>
               )}
               {confirmId === p.id && (
                 <div
@@ -391,9 +438,11 @@ export function FriendsView({
 export function FriendsScreen({
   player,
   active,
+  online,
 }: {
   player: PlayerState;
   active: boolean;
+  online?: OnlineUi;
 }): ReactElement {
   const hasSocial = getBackend().social !== null;
   const store = useFriendsStore();
@@ -417,6 +466,16 @@ export function FriendsScreen({
       onRequest={store.request}
       onRespond={(id, accept) => void store.respond(id, accept)}
       onRemove={(id) => void store.remove(id)}
+      {...(online?.available === true
+        ? {
+            online: {
+              busy: online.phase !== 'idle',
+              blocked: player.pendingMatch !== null || online.openMatch !== null,
+              onChallenge: (friendId: string) => void online.challenge(friendId),
+              onInviteLink: () => void online.createLink(),
+            },
+          }
+        : {})}
     />
   );
 }

@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import type { OnlineMatchKind } from '@rumble-realms/shared';
 import { t } from '../i18n/index.ts';
 import type { MatchReport } from '../game/store.ts';
 import type { SessionSnapshot } from '../game/types.ts';
@@ -20,6 +21,8 @@ export interface ResultViewProps {
   onRetry?: () => void;
   /** Opens the reward pack of this match (SPEC 10); the button shows only after a win. */
   onOpenPack?: (packId: string) => void;
+  /** Set for a match against a human: names instead of "You", no bot, no rating when friendly. */
+  online?: { kind: OnlineMatchKind };
 }
 
 const IDLE: MatchReport = { state: 'idle', result: null, error: null };
@@ -131,12 +134,15 @@ export function ResultView({
   onToTitle,
   onRetry,
   onOpenPack,
+  online,
 }: ResultViewProps): ReactElement {
   const outcome = outcomeOf(snapshot);
   const me = snapshot.me;
   const opp = me === 0 ? 1 : 0;
   const rounds = snapshot.roundResult?.round ?? snapshot.round;
   const oppName = snapshot.players[opp].name;
+  const myName = online !== undefined ? snapshot.players[me].name : t('battle.you');
+  const friendly = online?.kind === 'friendly';
   return (
     <div className="modal modal--result" data-testid="result-screen">
       <div className={`result result--${outcome}`}>
@@ -146,12 +152,12 @@ export function ResultView({
         <div className="result__score">
           <div className="result__label">{t('result.score')}</div>
           <div className="result__row">
-            <span className="result__name">{t('battle.you')}</span>
+            <span className="result__name">{myName}</span>
             <Hearts
               lives={snapshot.lives[me]}
               size={26}
               testId="result-lives-me"
-              label={t('battle.livesOf', { name: t('battle.you'), lives: snapshot.lives[me] })}
+              label={t('battle.livesOf', { name: myName, lives: snapshot.lives[me] })}
             />
           </div>
           <div className="result__row">
@@ -165,17 +171,25 @@ export function ResultView({
           </div>
           <div className="result__rounds">{t('result.rounds', { rounds })}</div>
         </div>
-        <ReportInfo report={report} onRetry={onRetry} onOpenPack={onOpenPack} />
+        {friendly ? (
+          <div className="result__report" data-testid="result-friendly">
+            <p className="result__note">{t('result.friendly')}</p>
+          </div>
+        ) : (
+          <ReportInfo report={report} onRetry={onRetry} onOpenPack={onOpenPack} />
+        )}
         <div className="result__buttons">
-          <button
-            type="button"
-            className="btn btn--big"
-            data-testid="play-again"
-            disabled={report.state === 'sending'}
-            onClick={onPlayAgain}
-          >
-            {t('result.playAgain')}
-          </button>
+          {!friendly && (
+            <button
+              type="button"
+              className="btn btn--big"
+              data-testid="play-again"
+              disabled={report.state === 'sending'}
+              onClick={onPlayAgain}
+            >
+              {t(online !== undefined ? 'result.playAgainOnline' : 'result.playAgain')}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn--blue"
