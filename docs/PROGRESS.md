@@ -36,7 +36,7 @@ Alle Pakete sind auf `m5b-online-kaempfe` zusammengeführt: Vertrag, Server-Logi
 Oberfläche. Regeln und Zeiten stehen in D-099.
 
 - [x] Pakete gemergt, README, `docs/DEPLOY.md` und `docs/M4-BACKEND.md` angepasst
-- [x] Typecheck über das ganze Repo
+- [x] Typecheck und Lint über das ganze Repo, Backend-Tests (58) gegen den lokalen Stack
 - [ ] Browser-Tests mit zwei Spielern (`apps/web/e2e/online.server.e2e.ts`), noch nie grün gelaufen
 - [ ] Gesamter Gate-Lauf
 - [ ] Review des Unterschieds zu M5a
@@ -49,11 +49,11 @@ Bekannte Lücken:
 
 ## M6: was schon da ist
 
-| Paket | Inhalt                                                          | Branch                      | Stand                                     |
-| ----- | --------------------------------------------------------------- | --------------------------- | ----------------------------------------- |
-| K     | Kulisse je Arena                                                | in `m6-feinschliff` gemergt | fertig, aber noch nicht eingeschaltet     |
-| E     | Sonderkarten Elite, Kriegstrommel, Nachschub (Engine-Version 6) | `m6-paket-sonderkarten`     | Agent läuft, nicht geprüft, nicht gemergt |
-| T     | Ton: Effekte, Musik, Einstellungen                              | `m6-paket-ton`              | Agent läuft, nicht geprüft, nicht gemergt |
+| Paket | Inhalt                                                          | Branch                      | Stand                                                                           |
+| ----- | --------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------- |
+| K     | Kulisse je Arena                                                | in `m6-feinschliff` gemergt | fertig, aber noch nicht eingeschaltet                                           |
+| E     | Sonderkarten Elite, Kriegstrommel, Nachschub (Engine-Version 6) | `m6-paket-sonderkarten`     | Agent läuft, nicht geprüft, nicht gemergt                                       |
+| T     | Ton: Effekte, Musik, Einstellungen                              | `m6-paket-ton`              | Agent fertig (59 neue Tests grün), vom Koordinator nicht geprüft, nicht gemergt |
 
 Offen für M6, in dieser Reihenfolge sinnvoll:
 
@@ -63,6 +63,15 @@ Offen für M6, in dieser Reihenfolge sinnvoll:
 3. Oberfläche und Effekte für die drei neuen Sonderkarten, `BALANCE.md` neu erzeugen.
 4. Tutorial (SPEC 9.4 und 9.6), Pack-Animation, Leistung bei 100 bis 180 Einheiten.
 5. Gate und Pull Request.
+
+Zum Ton (Paket T) noch wichtig:
+
+- Alle Klänge werden im Browser erzeugt, es gibt keine Audiodateien. Das weicht von SPEC 11 (Kenney-Dateien) ab und
+  braucht noch einen Eintrag in `docs/DECISIONS.md` (vorgesehen als D-100).
+- Gehört hat den Ton noch niemand. Andreas soll am Gerät prüfen: Menü- und Kampfmusik samt Übergang, große Schlacht ohne
+  Knattern, Regler unter **Profil → Ton**, Jingles, Ticken der letzten 5 Sekunden, Pack öffnen, iPhone (Ton erst nach
+  dem ersten Tippen, stumm bei aktivem Stummschalter).
+- Die Pack-Klänge hängen am Öffnen, nicht an der Animation. Kommt die Pack-Animation, müssen sie angepasst werden.
 
 Push-Nachrichten und Capacitor sind freiwillig und brauchen vorher eine Entscheidung von Andreas.
 
