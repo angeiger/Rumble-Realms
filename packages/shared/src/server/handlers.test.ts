@@ -776,7 +776,7 @@ describe('report_match', () => {
   });
 
   it('uses the smaller K after the provisional games', async () => {
-    const { store, env } = await world();
+    const { store, env } = await world(true, 2);
     store.patchProfile(A, { games_played: ELO.provisionalGames });
     const ticket = await newMatch(store, env, A, 'easy');
     const r = data(await report(store, env, A, ticket.matchId, playFor(ticket, 'loss').picks));
