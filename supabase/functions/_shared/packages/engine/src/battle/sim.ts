@@ -1696,7 +1696,8 @@ function lichForm(b: BattleState, u: UnitState, events: Events): void {
   const units = b.units;
   for (let i = 0; i < units.length; i++) {
     const o = units[i] as UnitState;
-    if (o.summonerId === u.id && o.hp > 0) o.summonerId = g.id;
+    // Not the ghost itself: it would count as one of its own skeletons.
+    if (o !== g && o.summonerId === u.id && o.hp > 0) o.summonerId = g.id;
   }
   if (events !== undefined) {
     events.push({ type: 'summon', unit: g.id, summoner: u.id, card: u.card, x, y });
