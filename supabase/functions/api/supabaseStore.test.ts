@@ -142,6 +142,7 @@ Deno.test('every read filters on the account id', async () => {
         'matches',
         [
           ['player_a', USER],
+          ['kind', 'bot'],
           ['result', 'pending'],
         ],
         true,
@@ -151,6 +152,7 @@ Deno.test('every read filters on the account id', async () => {
         [
           ['id', MATCH],
           ['player_a', USER],
+          ['kind', 'bot'],
         ],
         true,
       ],
@@ -410,4 +412,263 @@ Deno.test('the friend writes pass guard failures on and throw on odd results', a
   await assert.rejects(store.requestFriend(USER, 'buddy', 100), /friendship status/);
   await assert.rejects(store.respondFriend(USER, FRIEND, true), /result of rr_friend_respond/);
   await assert.rejects(store.removeFriend(USER, FRIEND), /friendship status/);
+});
+
+// ---------------------------------------------------------------------------
+// Online matches (OnlineStore)
+// ---------------------------------------------------------------------------
+
+const INVITE = '00000000-0000-4000-8000-0000000000ee';
+
+/** What rr_online_match returns, and at the same time the expected OnlineMatchRow. */
+const ONLINE_ROW = {
+  id: MATCH,
+  kind: 'ranked',
+  seed: 2 ** 53 - 1,
+  engine_version: 5,
+  player_a: USER,
+  player_b: FRIEND,
+  setups: [SETUP, SETUP],
+  picks: [0, 2],
+  result: 'pending',
+  missed: [0, 1],
+  deadline_ms: 16_500,
+  draft_ms: -500,
+  bookings: null,
+};
+
+const BOOKED_ROW = {
+  ...ONLINE_ROW,
+  result: 'a_won',
+  deadline_ms: null,
+  bookings: [
+    { eloDelta: 16, gold: 0, arenaUnlocked: true, packId: PACK },
+    { eloDelta: -16, gold: 10, arenaUnlocked: false, packId: null },
+  ],
+};
+
+Deno.test('online matches are read by functions that check the player', async () => {
+  const { db, rpcs, selects } = fakeDb([ok(ONLINE_ROW), ok(null), ok(BOOKED_ROW), ok(null)]);
+  const store = new SupabaseStore(db);
+  assert.deepEqual(await store.getOnlineMatch(USER, MATCH), ONLINE_ROW);
+  assert.equal(await store.getOnlineMatch(USER, MATCH), null);
+  assert.deepEqual(await store.getOpenOnlineMatch(USER), BOOKED_ROW);
+  assert.equal(await store.getOpenOnlineMatch(USER), null);
+  assert.deepEqual(rpcs, [
+    { fn: 'rr_online_match', args: { p_user: USER, p_match: MATCH } },
+    { fn: 'rr_online_match', args: { p_user: USER, p_match: MATCH } },
+    { fn: 'rr_open_online_match', args: { p_user: USER } },
+    { fn: 'rr_open_online_match', args: { p_user: USER } },
+  ]);
+  assert.equal(selects.length, 0);
+});
+
+Deno.test('the online reads throw on every error and on rows of the wrong shape', async () => {
+  const odd: DbResult[] = [
+    sqlError('rr:match_not_found'),
+    sqlError('timeout', '57014'),
+    ok([ONLINE_ROW]),
+    ok({ ...ONLINE_ROW, kind: 'bot' }),
+    ok({ ...ONLINE_ROW, result: 'won' }),
+    ok({ ...ONLINE_ROW, picks: [0, -1] }),
+    ok({ ...ONLINE_ROW, picks: null }),
+    ok({ ...ONLINE_ROW, setups: [SETUP] }),
+    ok({ ...ONLINE_ROW, setups: [SETUP, null] }),
+    ok({ ...ONLINE_ROW, missed: [0] }),
+    ok({ ...ONLINE_ROW, deadline_ms: 1.5 }),
+    ok({ ...ONLINE_ROW, draft_ms: null }),
+    ok({ ...BOOKED_ROW, bookings: [BOOKED_ROW.bookings[0], null] }),
+  ];
+  for (const result of odd) {
+    const { db } = fakeDb([result]);
+    await assert.rejects(new SupabaseStore(db).getOnlineMatch(USER, MATCH), /SupabaseStore/);
+  }
+});
+
+Deno.test('each online write calls exactly one rr_* function with named parameters', async () => {
+  const { db, rpcs } = fakeDb([
+    ok(ONLINE_ROW),
+    ok(BOOKED_ROW),
+    ok({ ...ONLINE_ROW, result: 'abandoned', deadline_ms: null }),
+    ok([
+      {
+        id: INVITE,
+        code: 'ABCDEFGH',
+        host_id: USER,
+        host_name: 'Hero',
+        to_id: FRIEND,
+        to_name: 'Buddy',
+        expires_ms: 180_000,
+      },
+    ]),
+    ok(INVITE),
+    ok(MATCH),
+    ok([{ match_id: null, waited_ms: 4_000 }]),
+    ok([{ match_id: MATCH, waited_ms: 6_000 }]),
+    ok(null),
+    ok(MATCH),
+  ]);
+  const store = new SupabaseStore(db);
+  const pick = { expected: 1, slot: 2, missed: [0, 1] as [number, number], turnMs: 17_000 };
+  assert.deepEqual(await store.appendPick(USER, MATCH, { ...pick, draftMs: null }), {
+    ok: true,
+    value: ONLINE_ROW,
+  });
+  const end = { expected: 1, picks: [0, 2], missed: [0, 1] as [number, number] };
+  assert.deepEqual(
+    await store.finishOnline(USER, MATCH, {
+      ...end,
+      result: 'a_won',
+      sides: [
+        { eloDelta: 16, arena: 2, gold: 0, withPack: true },
+        { eloDelta: -16, arena: 1, gold: 10, withPack: false },
+      ],
+    }),
+    { ok: true, value: BOOKED_ROW },
+  );
+  assert.equal(
+    (await store.finishOnline(USER, MATCH, { ...end, result: 'abandoned', sides: null })).ok,
+    true,
+  );
+  const invite = { to: FRIEND, code: 'ABCDEFGH', engineVersion: 5, ttlMs: 180_000 };
+  assert.deepEqual(await store.createInvite(USER, invite), {
+    ok: true,
+    value: {
+      id: INVITE,
+      code: 'ABCDEFGH',
+      hostId: USER,
+      hostName: 'Hero',
+      toId: FRIEND,
+      toName: 'Buddy',
+      expiresMs: 180_000,
+    },
+  });
+  assert.deepEqual(await store.cancelInvite(USER, INVITE), { ok: true, value: { id: INVITE } });
+  const match = { seed: 42, engineVersion: 5, turnMs: 25_000 };
+  assert.deepEqual(await store.acceptInvite(USER, 'ABCDEFGH', match), {
+    ok: true,
+    value: { matchId: MATCH },
+  });
+  const rules = { window: 100, windowStep: 50, stepMs: 5_000, seenMs: 7_000 };
+  assert.deepEqual(await store.queuePoll(USER, rules, match), {
+    ok: true,
+    value: { matchId: null, waitedMs: 4_000 },
+  });
+  assert.deepEqual(await store.queuePoll(USER, rules, match), {
+    ok: true,
+    value: { matchId: MATCH, waitedMs: 6_000 },
+  });
+  assert.deepEqual(await store.queueLeave(USER), { ok: true, value: { matchId: null } });
+  assert.deepEqual(await store.queueLeave(USER), { ok: true, value: { matchId: MATCH } });
+
+  const finishArgs = { p_user: USER, p_match: MATCH, p_expected: 1, p_picks: [0, 2] };
+  const pollArgs = {
+    p_user: USER,
+    p_window: 100,
+    p_window_step: 50,
+    p_step_ms: 5_000,
+    p_seen_ms: 7_000,
+    p_seed: 42,
+    p_engine_version: 5,
+    p_turn_ms: 25_000,
+  };
+  assert.deepEqual(rpcs, [
+    {
+      fn: 'rr_append_pick',
+      args: {
+        p_user: USER,
+        p_match: MATCH,
+        p_expected: 1,
+        p_slot: 2,
+        p_missed: [0, 1],
+        p_draft_ms: null,
+        p_turn_ms: 17_000,
+      },
+    },
+    {
+      fn: 'rr_finish_online',
+      args: {
+        ...finishArgs,
+        p_result: 'a_won',
+        p_missed: [0, 1],
+        p_elo_deltas: [16, -16],
+        p_arenas: [2, 1],
+        p_golds: [0, 10],
+        p_packs: [true, false],
+      },
+    },
+    {
+      fn: 'rr_finish_online',
+      args: {
+        ...finishArgs,
+        p_result: 'abandoned',
+        p_missed: [0, 1],
+        p_elo_deltas: null,
+        p_arenas: null,
+        p_golds: null,
+        p_packs: null,
+      },
+    },
+    {
+      fn: 'rr_invite_create',
+      args: {
+        p_user: USER,
+        p_to: FRIEND,
+        p_code: 'ABCDEFGH',
+        p_engine_version: 5,
+        p_ttl_ms: 180_000,
+      },
+    },
+    { fn: 'rr_invite_cancel', args: { p_user: USER, p_invite: INVITE } },
+    {
+      fn: 'rr_invite_accept',
+      args: {
+        p_user: USER,
+        p_code: 'ABCDEFGH',
+        p_seed: 42,
+        p_engine_version: 5,
+        p_turn_ms: 25_000,
+      },
+    },
+    { fn: 'rr_queue_poll', args: pollArgs },
+    { fn: 'rr_queue_poll', args: pollArgs },
+    { fn: 'rr_queue_leave', args: { p_user: USER } },
+    { fn: 'rr_queue_leave', args: { p_user: USER } },
+  ]);
+});
+
+Deno.test('the online writes pass guard failures on and throw on odd results', async () => {
+  const match = { seed: 42, engineVersion: 5, turnMs: 25_000 };
+  const rules = { window: 100, windowStep: 50, stepMs: 5_000, seenMs: 7_000 };
+  for (const code of [
+    'invite_not_found',
+    'invite_self',
+    'engine_mismatch',
+    'opponent_busy',
+    'match_pending',
+  ] as const) {
+    const { db } = fakeDb([sqlError(`rr:${code}`)]);
+    assert.deepEqual(await new SupabaseStore(db).acceptInvite(USER, 'ABCDEFGH', match), {
+      ok: false,
+      code,
+    });
+  }
+  const { db } = fakeDb([
+    ok(null),
+    ok({ id: INVITE }),
+    ok(null),
+    ok([]),
+    ok([{ match_id: null, waited_ms: '5' }]),
+    ok(7),
+    sqlError('deadlock detected', '40P01'),
+  ]);
+  const store = new SupabaseStore(db);
+  const pick = { expected: 0, slot: 0, missed: [0, 0] as [number, number], turnMs: 1 };
+  await assert.rejects(store.appendPick(USER, MATCH, { ...pick, draftMs: 5 }), /online match/);
+  await assert.rejects(store.cancelInvite(USER, INVITE), /result of rr_invite_cancel/);
+  await assert.rejects(store.acceptInvite(USER, 'X', match), /result of rr_invite_accept/);
+  await assert.rejects(store.queuePoll(USER, rules, match), /result of rr_queue_poll/);
+  await assert.rejects(store.queuePoll(USER, rules, match), /waited_ms/);
+  await assert.rejects(store.queueLeave(USER), /result of rr_queue_leave/);
+  await assert.rejects(store.queueLeave(USER), /40P01/);
 });

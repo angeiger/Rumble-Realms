@@ -24,13 +24,19 @@ update public.profiles set username = 'Carl_3'
   where id = '00000000-0000-0000-0000-00000000000c';
 
 insert into public.matches
+  (id, kind, player_a, player_b, seed, engine_version, setup, setup_b, draft_at, deadline_at, result, finished_at) values
+  ('10000000-0000-0000-0000-0000000000ab', 'friendly',
+   '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b', 42, 1,
+   '{"deck": ["archer", "knight", "skeleton", "healer"], "levels": {}, "upgrades": {}}',
+   '{"deck": ["healer", "knight", "skeleton", "archer"], "levels": {}, "upgrades": {}}',
+   now(), null, 'a_won', now()),
+  ('10000000-0000-0000-0000-0000000000bc', 'friendly',
+   '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c', 43, 1,
+   '{"deck": ["archer", "knight", "skeleton", "healer"], "levels": {}, "upgrades": {}}',
+   '{"deck": ["healer", "knight", "skeleton", "archer"], "levels": {}, "upgrades": {}}',
+   now(), now() + interval '1 hour', 'pending', null);
+insert into public.matches
   (id, player_a, player_b, bot_level, bot_profile, seed, engine_version, setup, result, finished_at) values
-  ('10000000-0000-0000-0000-0000000000ab',
-   '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b', null, null, 42, 1,
-   '{"deck": ["archer", "knight", "skeleton", "healer"], "levels": {}, "upgrades": {}}', 'a_won', now()),
-  ('10000000-0000-0000-0000-0000000000bc',
-   '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c', null, null, 43, 1,
-   '{"deck": ["archer", "knight", "skeleton", "healer"], "levels": {}, "upgrades": {}}', 'pending', null),
   ('10000000-0000-0000-0000-00000000a0b0',
    '00000000-0000-0000-0000-00000000000a', null, 'easy', 'goblin-gustav', 44, 1,
    '{"deck": ["archer", "knight", "skeleton", "healer"], "levels": {}, "upgrades": {}}', 'b_won', now());

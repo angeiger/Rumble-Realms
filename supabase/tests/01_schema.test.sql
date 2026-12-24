@@ -8,14 +8,15 @@ do $$
 declare
   t text;
   expected_tables constant text[] :=
-    array['decks', 'friendships', 'matches', 'packs', 'player_cards', 'profiles'];
+    array['decks', 'friendships', 'match_invites', 'match_queue', 'matches', 'packs', 'player_cards',
+          'profiles'];
 begin
   perform tests.eq(
     (select array_agg(c.relname::text order by c.relname)
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relkind in ('r', 'p')),
     expected_tables,
-    'schema public contains exactly the six SPEC tables');
+    'schema public contains exactly the eight known tables');
 
   foreach t in array expected_tables loop
     perform tests.ok(
@@ -41,8 +42,12 @@ begin
     'every policy applies to role authenticated only');
   perform tests.eq(
     (select count(distinct tablename) from pg_policies where schemaname = 'public'),
-    6::bigint,
-    'every table has a read policy');
+    7::bigint,
+    'every table except match_queue has a read policy');
+  perform tests.eq(
+    (select count(*) from pg_policies where schemaname = 'public' and tablename = 'match_queue'),
+    0::bigint,
+    'match_queue has no policy at all: clients never see it');
 end;
 $$;
 
@@ -65,8 +70,13 @@ begin
       perform tests.ok(not has_table_privilege('authenticated', rel.name, priv),
                        format('authenticated has no %s on %s', priv, rel.name));
     end loop;
-    perform tests.ok(has_table_privilege('authenticated', rel.name, 'SELECT'),
-                     format('authenticated may SELECT %s', rel.name));
+    -- The queue is for the server only.
+    perform tests.eq(has_table_privilege('authenticated', rel.name, 'SELECT'),
+                     rel.name <> 'public.match_queue',
+                     format('authenticated may SELECT %s (except match_queue)', rel.name));
+    perform tests.eq(has_any_column_privilege('authenticated', rel.name, 'SELECT'),
+                     rel.name <> 'public.match_queue',
+                     format('the same for single columns of %s', rel.name));
     perform tests.ok(not has_any_column_privilege('anon', rel.name, 'SELECT'),
                      format('anon has no column SELECT on %s', rel.name));
   end loop;

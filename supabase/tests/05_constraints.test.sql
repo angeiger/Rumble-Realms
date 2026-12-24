@@ -99,15 +99,15 @@ select tests.lives($$insert into public.matches (player_a, player_b, bot_level, 
                    'valid finished bot match is accepted');
 select tests.throws($$insert into public.matches (player_a, player_b, bot_level, bot_profile, seed, engine_version, setup) values ('00000000-0000-0000-0000-00000000000c', null, null, null, 1, 1, '{"deck": []}')$$,
                     '23514', 'match without opponent is rejected');
-select tests.throws($$insert into public.matches (player_a, player_b, bot_level, bot_profile, seed, engine_version, setup) values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000a', 'easy', 'goblin-gustav', 1, 1, '{"deck": []}')$$,
+select tests.throws($$insert into public.matches (kind, player_a, player_b, bot_level, bot_profile, seed, engine_version, setup, setup_b, draft_at, deadline_at) values ('friendly', '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000a', 'easy', 'goblin-gustav', 1, 1, '{"deck": []}', '{"deck": []}', now(), now())$$,
                     '23514', 'match with human and bot opponent is rejected');
-select tests.throws($$insert into public.matches (player_a, player_b, bot_level, bot_profile, seed, engine_version, setup) values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000c', null, null, 1, 1, '{"deck": []}')$$,
+select tests.throws($$insert into public.matches (kind, player_a, player_b, bot_level, bot_profile, seed, engine_version, setup, setup_b, draft_at, deadline_at) values ('friendly', '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000c', null, null, 1, 1, '{"deck": []}', '{"deck": []}', now(), now())$$,
                     '23514', 'match against oneself is rejected');
 select tests.throws($$insert into public.matches (player_a, player_b, bot_level, bot_profile, seed, engine_version, setup) values ('00000000-0000-0000-0000-00000000000c', null, 'insane', 'goblin-gustav', 1, 1, '{"deck": []}')$$,
                     '23514', 'unknown bot level is rejected');
 select tests.throws($$insert into public.matches (player_a, player_b, bot_level, bot_profile, seed, engine_version, setup) values ('00000000-0000-0000-0000-00000000000c', null, 'easy', null, 1, 1, '{"deck": []}')$$,
                     '23514', 'bot match without bot profile is rejected');
-select tests.throws($$insert into public.matches (player_a, player_b, bot_level, bot_profile, seed, engine_version, setup) values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000a', null, 'goblin-gustav', 1, 1, '{"deck": []}')$$,
+select tests.throws($$insert into public.matches (kind, player_a, player_b, bot_level, bot_profile, seed, engine_version, setup, setup_b, draft_at, deadline_at) values ('friendly', '00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000a', null, 'goblin-gustav', 1, 1, '{"deck": []}', '{"deck": []}', now(), now())$$,
                     '23514', 'human match with a bot profile is rejected');
 select tests.throws($$insert into public.matches (player_a, player_b, bot_level, bot_profile, seed, engine_version, setup) values ('00000000-0000-0000-0000-00000000000c', null, 'easy', 'Goblin-Gustav', 1, 1, '{"deck": []}')$$,
                     '23514', 'bot profile with upper case is rejected');
@@ -143,6 +143,69 @@ select tests.throws($$insert into public.matches (player_a, player_b, bot_level,
                     '23514', 'finished match without finished_at is rejected');
 select tests.throws($$insert into public.matches (player_a, player_b, bot_level, bot_profile, seed, engine_version, setup) values ('00000000-0000-0000-0000-00000000000b', null, 'easy', 'goblin-gustav', 1, 1, '{"deck": []}')$$,
                     '23505', 'a second pending match for the same player is rejected');
+
+-- ---- matches between two humans (the new players E1 and E2) -----------------
+reset role;
+insert into auth.users (id) values
+  ('00000000-0000-0000-0000-0000000000e1'), ('00000000-0000-0000-0000-0000000000e2');
+set role service_role;
+do $$
+declare
+  -- A valid pending friendly match and a valid booked ranked one; each case
+  -- below changes one thing.
+  friendly constant text := $q$insert into public.matches
+    (kind, player_a, player_b, seed, engine_version, setup, setup_b, draft_at, deadline_at, missed_a) values
+    (%s, '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e1', 1, 1, '{}', %s, %s, %s, %s)$q$;
+  ranked constant text := $q$insert into public.matches
+    (kind, player_a, player_b, seed, engine_version, setup, setup_b, draft_at, deadline_at, result, finished_at, booking_a, booking_b) values
+    (%s, '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e1', 1, 1, '{}', '{}', now(), %s, %s, now(), %s, %s)$q$;
+begin
+  perform tests.throws(format(friendly, $v$'bot'$v$, $v$'{}'$v$, 'now()', 'now()', '0'),
+                       '23514', 'a bot match with a player_b is rejected');
+  perform tests.throws(format(friendly, $v$'duel'$v$, $v$'{}'$v$, 'now()', 'now()', '0'),
+                       '23514', 'unknown kind is rejected');
+  perform tests.throws(format(friendly, $v$'friendly'$v$, 'null', 'now()', 'now()', '0'),
+                       '23514', 'human match without setup_b is rejected');
+  perform tests.throws(format(friendly, $v$'friendly'$v$, $v$'[]'$v$, 'now()', 'now()', '0'),
+                       '23514', 'setup_b that is not an object is rejected');
+  perform tests.throws(format(friendly, $v$'friendly'$v$, $v$'{}'$v$, 'null', 'now()', '0'),
+                       '23514', 'human match without draft_at is rejected');
+  perform tests.throws(format(friendly, $v$'friendly'$v$, $v$'{}'$v$, 'now()', 'null', '0'),
+                       '23514', 'pending human match without a deadline is rejected');
+  perform tests.throws(format(friendly, $v$'friendly'$v$, $v$'{}'$v$, 'now()', 'now()', '-1'),
+                       '23514', 'negative missed picks are rejected');
+  perform tests.lives(format(friendly, $v$'friendly'$v$, $v$'{}'$v$, 'now()', 'now()', '0'),
+                      'valid pending friendly match is accepted');
+  delete from public.matches where player_b = '00000000-0000-0000-0000-0000000000e1';
+  perform tests.throws($q$insert into public.matches
+      (kind, player_a, player_b, seed, engine_version, setup, setup_b, draft_at, deadline_at) values
+      ('friendly', '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-00000000000c', 1, 1, '{}', '{}', now(), now())$q$,
+    '23505', 'a second pending match with the same player_b (C, fixture) is rejected');
+
+  perform tests.throws(format(ranked, $v$'ranked'$v$, 'null', $v$'a_won'$v$, 'null', 'null'),
+                       '23514', 'ranked result without bookings is rejected');
+  perform tests.throws(format(ranked, $v$'ranked'$v$, 'null', $v$'a_won'$v$, $v$'{}'$v$, 'null'),
+                       '23514', 'booking of one side only is rejected');
+  perform tests.throws(format(ranked, $v$'ranked'$v$, 'null', $v$'a_won'$v$, $v$'[]'$v$, $v$'{}'$v$),
+                       '23514', 'booking that is not an object is rejected');
+  perform tests.throws(format(ranked, $v$'ranked'$v$, 'null', $v$'abandoned'$v$, $v$'{}'$v$, $v$'{}'$v$),
+                       '23514', 'abandoned match with bookings is rejected');
+  perform tests.throws(format(ranked, $v$'friendly'$v$, 'null', $v$'a_won'$v$, $v$'{}'$v$, $v$'{}'$v$),
+                       '23514', 'friendly match with bookings is rejected');
+  perform tests.throws(format(ranked, $v$'ranked'$v$, 'now()', $v$'a_won'$v$, $v$'{}'$v$, $v$'{}'$v$),
+                       '23514', 'finished match with a running clock is rejected');
+  perform tests.lives(format(ranked, $v$'ranked'$v$, 'null', $v$'a_won'$v$, $v$'{}'$v$, $v$'{}'$v$),
+                      'valid booked ranked match is accepted');
+  perform tests.throws($q$insert into public.matches (player_a, bot_level, bot_profile, seed, engine_version, setup, deadline_at) values
+      ('00000000-0000-0000-0000-0000000000e1', 'easy', 'goblin-gustav', 1, 1, '{}', now())$q$,
+    '23514', 'bot match with a turn clock is rejected');
+end;
+$$;
+reset role;
+delete from auth.users
+ where id in ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000e2');
+set role service_role;
+
 -- One pending match per player: a single one is fine, a second one is not.
 do $$
 begin

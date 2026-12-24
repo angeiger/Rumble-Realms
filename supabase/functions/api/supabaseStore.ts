@@ -1,28 +1,39 @@
 /**
- * The Store port (packages/shared/src/server/store.ts) on the Supabase database.
+ * The Store and OnlineStore ports (packages/shared/src/server/store.ts and onlineStore.ts) on
+ * the Supabase database.
  *
  * - Reads: plain selects with the admin client. The admin client bypasses Row Level Security,
  *   so EVERY read filters on the account id itself (user_id / player_a / id).
- * - Writes: exactly one SQL function `rr_*` per method (PostgREST RPC, migration section 7).
+ * - Writes: exactly one SQL function `rr_*` per method (PostgREST RPC, supabase/migrations).
  *   A guard failure of the function (SQLSTATE P0001, message `rr:<code>`) becomes
  *   `{ ok: false, code }` if `<code>` is one of STORE_ERROR_CODES. Everything else (network,
  *   unknown SQL errors, unexpected rows) is thrown; the function answers it with 500.
+ * - Matches between humans are read with functions, too: their remaining times come from the
+ *   clock of the database.
  *
  * The client type is the small part of supabase-js this file uses, so tests can fake it.
  */
 import { STORE_ERROR_CODES } from '../_shared/packages/shared/src/index.ts';
 import type { BotLevelId, PlayerConfig } from '../_shared/packages/engine/src/index.ts';
 import type {
+  AppendPickInput,
   FinishMatchInput,
   FinishMatchOutput,
+  FinishOnlineInput,
   FriendInfo,
   FriendshipStatus,
+  InviteInfo,
   MatchResult,
   MatchRow,
+  NewMatchInput,
+  OnlineBooking,
+  OnlineMatchRow,
+  OnlineStore,
   PackReward,
   PackRow,
   PlayerCardRow,
   ProfileRow,
+  QueueRules,
   Store,
   StoreErrorCode,
   StoreResult,
@@ -143,9 +154,14 @@ function setupOf(value: unknown): PlayerConfig {
   return setup;
 }
 
+function resultOf(value: unknown): MatchResult {
+  if (typeof value !== 'string' || !(MATCH_RESULTS as readonly string[]).includes(value)) {
+    throw unexpected('result');
+  }
+  return value as MatchResult;
+}
+
 function matchOf(row: Row, result?: MatchResult): MatchRow {
-  const stored = result ?? str(row, 'result');
-  if (!(MATCH_RESULTS as readonly string[]).includes(stored)) throw unexpected('result');
   return {
     id: str(row, 'id'),
     seed: int(row, 'seed'),
@@ -155,7 +171,7 @@ function matchOf(row: Row, result?: MatchResult): MatchRow {
     bot_level: str(row, 'bot_level') as BotLevelId,
     bot_profile: str(row, 'bot_profile'),
     setup: setupOf(row.setup),
-    result: stored as MatchResult,
+    result: result ?? resultOf(row.result),
     elo_delta_a: result === undefined ? intOrNull(row, 'elo_delta_a') : null,
   };
 }
@@ -173,6 +189,69 @@ function friendOf(row: Row): FriendInfo {
     username: str(row, 'username'),
     elo: int(row, 'elo'),
     highestArena: int(row, 'highest_arena'),
+  };
+}
+
+/** An array of exactly two entries (player A, player B), each read by `read`. */
+function pairOf<T>(value: unknown, what: string, read: (entry: unknown) => T): [T, T] {
+  if (!Array.isArray(value) || value.length !== 2) throw unexpected(what);
+  return [read(value[0]), read(value[1])];
+}
+
+function countOf(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw unexpected('count');
+  }
+  return value;
+}
+
+function bookingOf(value: unknown): OnlineBooking {
+  if (!isRow(value)) throw unexpected('booking');
+  return {
+    eloDelta: int(value, 'eloDelta'),
+    gold: int(value, 'gold'),
+    arenaUnlocked: bool(value, 'arenaUnlocked'),
+    packId: strOrNull(value, 'packId'),
+  };
+}
+
+/** The JSON object of the SQL function rr_online_match. */
+function onlineMatchOf(value: unknown): OnlineMatchRow {
+  if (!isRow(value)) throw unexpected('online match');
+  const kind = str(value, 'kind');
+  if (kind !== 'friendly' && kind !== 'ranked') throw unexpected('match kind');
+  if (!Array.isArray(value.picks)) throw unexpected('picks');
+  return {
+    id: str(value, 'id'),
+    kind,
+    seed: int(value, 'seed'),
+    engine_version: int(value, 'engine_version'),
+    player_a: str(value, 'player_a'),
+    player_b: str(value, 'player_b'),
+    setups: pairOf(value.setups, 'setups', setupOf),
+    picks: value.picks.map(countOf),
+    result: resultOf(value.result),
+    missed: pairOf(value.missed, 'missed', countOf),
+    deadline_ms: intOrNull(value, 'deadline_ms'),
+    draft_ms: int(value, 'draft_ms'),
+    bookings: value.bookings === null ? null : pairOf(value.bookings, 'bookings', bookingOf),
+  };
+}
+
+/** The same or null (no such match). */
+function onlineMatchOrNull(value: unknown): OnlineMatchRow | null {
+  return value === null ? null : onlineMatchOf(value);
+}
+
+function inviteOf(row: Row): InviteInfo {
+  return {
+    id: str(row, 'id'),
+    code: str(row, 'code'),
+    hostId: str(row, 'host_id'),
+    hostName: str(row, 'host_name'),
+    toId: strOrNull(row, 'to_id'),
+    toName: strOrNull(row, 'to_name'),
+    expiresMs: int(row, 'expires_ms'),
   };
 }
 
@@ -216,7 +295,7 @@ function dbFailure(what: string, error: DbError): Error {
 // The store
 // ---------------------------------------------------------------------------
 
-export class SupabaseStore implements Store {
+export class SupabaseStore implements Store, OnlineStore {
   readonly #db: DbClient;
 
   constructor(db: DbClient) {
@@ -256,6 +335,7 @@ export class SupabaseStore implements Store {
   async getPendingMatch(user: string): Promise<MatchRow | null> {
     const row = await this.#one('matches', MATCH_COLUMNS, [
       ['player_a', user],
+      ['kind', 'bot'],
       ['result', 'pending'],
     ]);
     return row === null ? null : matchOf(row);
@@ -265,6 +345,7 @@ export class SupabaseStore implements Store {
     const row = await this.#one('matches', MATCH_COLUMNS, [
       ['id', matchId],
       ['player_a', user],
+      ['kind', 'bot'],
     ]);
     return row === null ? null : matchOf(row);
   }
@@ -456,5 +537,134 @@ export class SupabaseStore implements Store {
     return this.#call(fn, { p_user: user, p_other: other }, (data) => ({
       status: friendshipStatusOf(data),
     }));
+  }
+
+  // --- Online matches: reads ---
+
+  /** Calls a function that only reads: it has no guard failures, so every error is thrown. */
+  async #read<T>(fn: string, args: Record<string, unknown>, map: (data: unknown) => T): Promise<T> {
+    const { data, error } = await this.#db.rpc(fn, args);
+    if (error !== null) throw dbFailure(fn, error);
+    return map(data);
+  }
+
+  getOnlineMatch(user: string, matchId: string): Promise<OnlineMatchRow | null> {
+    return this.#read('rr_online_match', { p_user: user, p_match: matchId }, onlineMatchOrNull);
+  }
+
+  getOpenOnlineMatch(user: string): Promise<OnlineMatchRow | null> {
+    return this.#read('rr_open_online_match', { p_user: user }, onlineMatchOrNull);
+  }
+
+  // --- Online matches: writes ---
+
+  appendPick(user: string, matchId: string, input: AppendPickInput) {
+    return this.#call(
+      'rr_append_pick',
+      {
+        p_user: user,
+        p_match: matchId,
+        p_expected: input.expected,
+        p_slot: input.slot,
+        p_missed: input.missed,
+        p_draft_ms: input.draftMs,
+        p_turn_ms: input.turnMs,
+      },
+      onlineMatchOf,
+    );
+  }
+
+  finishOnline(user: string, matchId: string, input: FinishOnlineInput) {
+    const { sides } = input;
+    return this.#call(
+      'rr_finish_online',
+      {
+        p_user: user,
+        p_match: matchId,
+        p_expected: input.expected,
+        p_picks: input.picks,
+        p_result: input.result,
+        p_missed: input.missed,
+        // One array per value, player A first; all null if nothing is booked.
+        p_elo_deltas: sides?.map((s) => s.eloDelta) ?? null,
+        p_arenas: sides?.map((s) => s.arena) ?? null,
+        p_golds: sides?.map((s) => s.gold) ?? null,
+        p_packs: sides?.map((s) => s.withPack) ?? null,
+      },
+      onlineMatchOf,
+    );
+  }
+
+  createInvite(
+    user: string,
+    input: { to: string | null; code: string; engineVersion: number; ttlMs: number },
+  ) {
+    const fn = 'rr_invite_create';
+    return this.#call(
+      fn,
+      {
+        p_user: user,
+        p_to: input.to,
+        p_code: input.code,
+        p_engine_version: input.engineVersion,
+        p_ttl_ms: input.ttlMs,
+      },
+      (data) => inviteOf(SupabaseStore.#single(fn, data)),
+    );
+  }
+
+  cancelInvite(user: string, inviteId: string) {
+    const fn = 'rr_invite_cancel';
+    return this.#call(fn, { p_user: user, p_invite: inviteId }, (data) => {
+      if (typeof data !== 'string') throw unexpected(`result of ${fn}`);
+      return { id: data };
+    });
+  }
+
+  acceptInvite(user: string, code: string, input: NewMatchInput) {
+    const fn = 'rr_invite_accept';
+    return this.#call(
+      fn,
+      {
+        p_user: user,
+        p_code: code,
+        p_seed: input.seed,
+        p_engine_version: input.engineVersion,
+        p_turn_ms: input.turnMs,
+      },
+      (data) => {
+        if (typeof data !== 'string') throw unexpected(`result of ${fn}`);
+        return { matchId: data };
+      },
+    );
+  }
+
+  queuePoll(user: string, rules: QueueRules, input: NewMatchInput) {
+    const fn = 'rr_queue_poll';
+    return this.#call(
+      fn,
+      {
+        p_user: user,
+        p_window: rules.window,
+        p_window_step: rules.windowStep,
+        p_step_ms: rules.stepMs,
+        p_seen_ms: rules.seenMs,
+        p_seed: input.seed,
+        p_engine_version: input.engineVersion,
+        p_turn_ms: input.turnMs,
+      },
+      (data) => {
+        const row = SupabaseStore.#single(fn, data);
+        return { matchId: strOrNull(row, 'match_id'), waitedMs: int(row, 'waited_ms') };
+      },
+    );
+  }
+
+  queueLeave(user: string) {
+    const fn = 'rr_queue_leave';
+    return this.#call(fn, { p_user: user }, (data) => {
+      if (data !== null && typeof data !== 'string') throw unexpected(`result of ${fn}`);
+      return { matchId: data };
+    });
   }
 }
