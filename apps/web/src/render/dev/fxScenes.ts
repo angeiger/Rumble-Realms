@@ -140,7 +140,12 @@ const small = { x: X, y: Y, size: 5 };
 const flight = { x: X, y: Y + 1, size: 6 };
 
 export const FX_SCENES: readonly FxScene[] = [
-  { name: 'arrow', ...flight, times: [17, 100, 200, 300, 350, 420, 550], stage: shot('archer', 3, none) },
+  {
+    name: 'arrow',
+    ...flight,
+    times: [17, 100, 200, 300, 350, 420, 550],
+    stage: shot('archer', 3, none),
+  },
   {
     name: 'musket',
     ...flight,
@@ -155,8 +160,18 @@ export const FX_SCENES: readonly FxScene[] = [
       { type: 'impact', kind: 'splash', unit: u.id, x: t.x, y: t.y, radius: 1000 },
     ]),
   },
-  { name: 'skull', ...flight, times: [17, 150, 270, 370, 420, 500, 650], stage: shot('necromancer', 3, none) },
-  { name: 'ice', ...flight, times: [17, 150, 270, 370, 420, 500, 650], stage: shot('frost_shaman', 3, none) },
+  {
+    name: 'skull',
+    ...flight,
+    times: [17, 150, 270, 370, 420, 500, 650],
+    stage: shot('necromancer', 3, none),
+  },
+  {
+    name: 'ice',
+    ...flight,
+    times: [17, 150, 270, 370, 420, 500, 650],
+    stage: shot('frost_shaman', 3, none),
+  },
   {
     name: 'lob',
     x: X,
@@ -169,9 +184,23 @@ export const FX_SCENES: readonly FxScene[] = [
       put(b, 1, 'skeleton', X + 2, Y + 2);
       return (tick, events) => {
         if (tick === 0)
-          events.push({ type: 'lob', id: 1, unit: u.id, x: X + 1, y: Y + 2, impactTick: b.tick + 30 });
+          events.push({
+            type: 'lob',
+            id: 1,
+            unit: u.id,
+            x: X + 1,
+            y: Y + 2,
+            impactTick: b.tick + 30,
+          });
         if (tick === 30)
-          events.push({ type: 'impact', kind: 'shell', unit: u.id, x: X + 1, y: Y + 2, radius: 1000 });
+          events.push({
+            type: 'impact',
+            kind: 'shell',
+            unit: u.id,
+            x: X + 1,
+            y: Y + 2,
+            radius: 1000,
+          });
       };
     },
   },
@@ -194,13 +223,30 @@ export const FX_SCENES: readonly FxScene[] = [
       return once(() => ({ type: 'explosion', unit: 0, x: X, y: Y, radius: 1500 }));
     },
   },
-  { name: 'meteor', x: X, y: Y + 1, size: 7, times: [17, 100, 200, 260, 350, 500, 800], stage: impact('meteor', 1500) },
+  {
+    name: 'meteor',
+    x: X,
+    y: Y + 1,
+    size: 7,
+    times: [17, 100, 200, 260, 350, 500, 800],
+    stage: impact('meteor', 1500),
+  },
   { name: 'shell', ...small, times: FAST, stage: impact('shell', 1000) },
   { name: 'splash', ...small, times: FAST, stage: impact('splash', 1000) },
   { name: 'quake', ...small, times: MID, stage: impact('quake', 1500) },
   { name: 'nova', ...small, times: MID, stage: impact('nova', 2000) },
-  { name: 'acid', ...small, times: [50, 150, 400, 800, 1300, 1800, 1950], stage: zone('acid', 1500) },
-  { name: 'spores', ...small, times: [50, 150, 400, 800, 1300, 1800, 1950], stage: zone('spores', 1000) },
+  {
+    name: 'acid',
+    ...small,
+    times: [50, 150, 400, 800, 1300, 1800, 1950],
+    stage: zone('acid', 1500),
+  },
+  {
+    name: 'spores',
+    ...small,
+    times: [50, 150, 400, 800, 1300, 1800, 1950],
+    stage: zone('spores', 1000),
+  },
   {
     name: 'breath',
     x: X,
@@ -223,11 +269,36 @@ export const FX_SCENES: readonly FxScene[] = [
       }));
     },
   },
-  { name: 'summon-bones', ...small, times: MID, stage: summon('skeleton', (u) => (u.summonerId = 99)) },
-  { name: 'summon-light', ...small, times: MID, stage: summon('knight', (u) => (u.variant = 'revived')) },
-  { name: 'summon-ghost', ...small, times: MID, stage: summon('necromancer', (u) => (u.ghost = true)) },
-  { name: 'summon-zombie', ...small, times: MID, stage: summon('skeleton', (u) => (u.variant = 'zombie')) },
-  { name: 'summon-dust', ...small, times: MID, stage: summon('tnt', (u) => (u.variant = 'daughter')) },
+  {
+    name: 'summon-bones',
+    ...small,
+    times: MID,
+    stage: summon('skeleton', (u) => (u.summonerId = 99)),
+  },
+  {
+    name: 'summon-light',
+    ...small,
+    times: MID,
+    stage: summon('knight', (u) => (u.variant = 'revived')),
+  },
+  {
+    name: 'summon-ghost',
+    ...small,
+    times: MID,
+    stage: summon('necromancer', (u) => (u.ghost = true)),
+  },
+  {
+    name: 'summon-zombie',
+    ...small,
+    times: MID,
+    stage: summon('skeleton', (u) => (u.variant = 'zombie')),
+  },
+  {
+    name: 'summon-dust',
+    ...small,
+    times: MID,
+    stage: summon('tnt', (u) => (u.variant = 'daughter')),
+  },
   {
     name: 'jump',
     ...small,

@@ -120,8 +120,7 @@ export async function mountFxSheet(root: HTMLElement, names: string): Promise<vo
     step(true);
     await renderer.artReady();
     for (let i = 0; i < WARM_UP; i++) step(i < 3);
-    // The event falls on the next tick; the clock of the scene starts there.
-    battle.tick = 200;
+    // The event falls on the next frame; the clock of the scene starts there.
     acc = TICK_MS - FRAME_MS * speed;
     tick = 0;
     run = start;

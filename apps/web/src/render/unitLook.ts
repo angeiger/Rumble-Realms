@@ -175,7 +175,7 @@ export interface ZoneLook {
 
 const ZONE_LOOKS: Record<ZoneKind, ZoneLook> = {
   spores: { speck: 0xd6ff70, alpha: 0.8, bubbles: false },
-  acid: { speck: 0xf0ffa6, alpha: 0.9, bubbles: true },
+  acid: { speck: 0xe2f59a, alpha: 0.72, bubbles: true },
 };
 
 export function zoneLook(kind: ZoneKind): ZoneLook {

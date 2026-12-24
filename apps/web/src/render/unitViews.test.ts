@@ -190,6 +190,7 @@ it('fetches a figure nobody expected, and shows the drawing until it is there', 
   const views = new UnitViews(layers, atlas, {
     number: () => undefined,
     fuseSpark: () => undefined,
+    step: () => undefined,
   });
   views.setLayout(s.layout);
   const u = spawnUnit(b, 1, 'bat', 1, 5, 2);

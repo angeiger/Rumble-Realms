@@ -19,6 +19,8 @@ export const FRAMES = {
   blast: 7,
   /** Cloud of smoke or dust that swells and breaks up (grey). */
   puff: 6,
+  /** Splash of acid seen from above: a crown that opens and breaks into drops. */
+  acid: 4,
   /** A flame that turns into smoke. */
   fire: 6,
   /** Star of a hit: warm, icy, and the green of the necromancer. */
@@ -131,8 +133,15 @@ function cloud(
   c.save();
   lobePath(c, lobes);
   c.clip();
-  for (const [x, y, r] of lobes) disc(c, x - r * 0.17, y - r * 0.2, r * 0.88, main);
-  for (const [x, y, r] of lobes) disc(c, x - r * 0.34, y - r * 0.4, r * 0.42, light);
+  for (const [x, y, r] of lobes) disc(c, x - r * 0.15, y - r * 0.18, r * 0.9, main);
+  // Light only on the side that faces it, as crescents, so that the cloud stays one thing.
+  let mid = 0;
+  for (const [x, y] of lobes) mid += (x + y) / lobes.length;
+  for (const [x, y, r] of lobes) {
+    if (x + y > mid) continue;
+    disc(c, x - r * 0.15, y - r * 0.18, r * 0.76, light);
+    disc(c, x + r * 0.04, y + r * 0.06, r * 0.8, main);
+  }
   c.restore();
 }
 
@@ -163,26 +172,53 @@ function starPath(c: Ctx, n: number, inner: number, outer: number, seed: number,
 
 const GREY = ['#a49db4', '#dedae4', '#ffffff'] as const;
 
+/** Lobes of a small cloud, as shares of its half size. */
+const PUFF: readonly Lobe[] = [
+  [0.02, 0.1, 0.46],
+  [-0.46, 0.16, 0.34],
+  [0.46, 0.2, 0.3],
+  [-0.2, -0.32, 0.38],
+  [0.26, -0.24, 0.32],
+];
+
 function puff(frame: number): Drawing {
   const s = 88;
+  const k = 47;
   return {
     w: s,
     h: s,
     draw: (c) => {
-      const rnd = dice(11);
       c.translate(s / 2, s / 2);
-      const spread = [0.2, 0.36, 0.46, 0.54, 0.62, 0.7][frame] as number;
-      const size = [0.32, 0.42, 0.42, 0.36, 0.24, 0.12][frame] as number;
-      const lobes: Lobe[] = [];
-      if (frame < 4) lobes.push([0, 0, (s / 2) * size * 1.1]);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * TAU + 0.35 * rnd();
-        const r = (s / 2) * size * (0.72 + 0.45 * rnd());
-        lobes.push([Math.cos(a) * spread * 38, Math.sin(a) * spread * 34, r]);
+      if (frame >= 4) {
+        // It has come apart: uneven shreds that get smaller, never a ring.
+        const shreds: Lobe[][] =
+          frame === 4
+            ? [
+                [
+                  [-19, -12, 14],
+                  [-5, -17, 10],
+                  [-27, 0, 8],
+                ],
+                [
+                  [22, 9, 9],
+                  [30, 4, 6],
+                ],
+              ]
+            : [
+                [
+                  [-23, -17, 8],
+                  [-14, -20, 5],
+                ],
+                [[28, 5, 4.5]],
+              ];
+        for (const lobes of shreds) cloud(c, lobes, 3, GREY);
+        return;
       }
-      cloud(c, lobes, 3, GREY);
-      if (frame === 3) hole(c, 4, 5, 9, 2.5);
-      if (frame === 4) hole(c, 2, 3, 15, 2.5);
+      const size = [0.55, 0.85, 1, 1][frame] as number;
+      const lobes = PUFF.map(([x, y, r]): Lobe => [x * k * size, y * k * size, r * k * size]);
+      cloud(c, lobes, 3.5, GREY);
+      // A big bite from below leaves a crescent.
+      if (frame === 3) hole(c, 15, 36, 30, 3);
     },
   };
 }
@@ -252,25 +288,42 @@ function blast(frame: number): Drawing {
         }
         return;
       }
-      // The ball opens: a ring of smoke with a rest of fire inside, then single clouds.
-      const lobes = ringOfLobes(
-        frame === 3 ? 11 : 9,
-        edge - line,
-        [0, 0, 0, 27, 24, 17, 9][frame] as number,
-        frame === 3 ? 7 : 29,
-      );
       if (frame === 3) {
-        cloud(c, [...lobes, ...ringOfLobes(8, edge * 0.74, 22, 31)], line, SMOKE);
-        lobePath(c, ringOfLobes(8, edge * 0.7, 15, 37));
+        // The ball opens: a ring of smoke with a rest of fire inside.
+        cloud(c, ringOfLobes(12, edge - line, 21, 7), line, SMOKE);
+        lobePath(c, ringOfLobes(9, edge * 0.8, 12, 37));
         solid(c, FIRE.main, 2.5, FIRE.rim);
-        hole(c, 0, 0, edge * 0.42, 3, FIRE.light);
+        hole(c, 0, 0, edge * 0.6, 3, FIRE.light);
         return;
       }
-      cloud(c, lobes, frame === 6 ? 2.5 : line, ['#4b3d5e', '#75668a', '#a093b0']);
-      if (frame === 4) {
-        const embers = ringOfLobes(9, edge * 0.62, 5, 41);
-        lobePath(c, embers);
-        solid(c, FIRE.light, 2, FIRE.rim);
+      // Then single clouds that drift apart, each of a few lobes.
+      const rnd = dice(29);
+      const n = 6;
+      const size = [15, 10.5, 6][frame - 4] as number;
+      for (let i = 0; i < n; i++) {
+        const a = ((i + 0.45 * rnd()) / n) * TAU;
+        const big = size * (0.8 + 0.4 * rnd());
+        const at = edge - line - big * (1.35 - 0.1 * (frame - 4));
+        const x = Math.cos(a) * at;
+        const y = Math.sin(a) * at;
+        // Along the ring and a bit to the inside.
+        const tx = -Math.sin(a) * big;
+        const ty = Math.cos(a) * big;
+        const lobes: Lobe[] = [
+          [x, y, big],
+          [x + tx * 1.05, y + ty * 1.05, big * 0.7],
+          [x - tx * 1.1, y - ty * 1.1, big * 0.6],
+          [x - Math.cos(a) * big * 0.8, y - Math.sin(a) * big * 0.8, big * 0.6],
+        ];
+        cloud(c, frame === 6 ? lobes.slice(0, 2) : lobes, line - 0.5, [
+          '#4b3d5e',
+          '#75668a',
+          '#a598b5',
+        ]);
+        if (frame === 4 && i % 2 === 0) {
+          disc(c, x - tx * 0.2, y - ty * 0.2, 6.5, FIRE.rim);
+          disc(c, x - tx * 0.2, y - ty * 0.2, 4.5, FIRE.light);
+        }
       }
     },
   };
@@ -307,7 +360,60 @@ function fire(frame: number): Drawing {
         solid(c, frame === 2 ? FIRE.light : FIRE.main);
       } else {
         cloud(c, lobes(frame === 4 ? 23 : 16, frame === 4 ? 11 : 6, 5), 2.5, SMOKE);
-        if (frame === 5) hole(c, 3, 3, 9, 2);
+      }
+    },
+  };
+}
+
+function acid(frame: number): Drawing {
+  const s = 152;
+  const edge = (s / 2) * EDGE;
+  return {
+    w: s,
+    h: s,
+    draw: (c) => {
+      c.translate(s / 2, s / 2);
+      const n = 8;
+      const far = [0.62, 0.9, 1, 1][frame] as number;
+      const body = [0.42, 0.52, 0.5, 0][frame] as number;
+      const drop = [8, 9, 8, 6][frame] as number;
+      const layer = (grow: number, dx: number, dy: number, color: string): void => {
+        const rnd = dice(137);
+        c.fillStyle = color;
+        c.beginPath();
+        if (body > 0) c.arc(dx, dy, Math.max(0, body * edge + grow), 0, TAU);
+        for (let i = 0; i < n; i++) {
+          const a = ((i + 0.6 * rnd()) / n) * TAU;
+          const r = drop * (0.55 + 0.9 * rnd());
+          const at = (edge - 4 - r) * far * (0.62 + 0.38 * rnd());
+          const x = Math.cos(a) * at + dx;
+          const y = Math.sin(a) * at + dy;
+          const w = r * 0.62 + grow;
+          c.moveTo(x + r + grow, y);
+          c.arc(x, y, Math.max(0.5, r + grow), 0, TAU);
+          // The drop hangs on the crown, or trails a tip once it has come off.
+          const root = frame === 3 ? at - r * 3 : body * edge * 0.7;
+          const wide = frame === 3 ? grow * 0.5 : r * 1.5 + 7 + grow;
+          const nx = -Math.sin(a);
+          const ny = Math.cos(a);
+          const bx = Math.cos(a) * root + dx;
+          const by = Math.sin(a) * root + dy;
+          c.moveTo(x + nx * w, y + ny * w);
+          c.lineTo(bx + nx * wide, by + ny * wide);
+          c.lineTo(bx - nx * wide, by - ny * wide);
+          c.lineTo(x - nx * w, y - ny * w);
+          c.closePath();
+        }
+        c.fill('nonzero');
+      };
+      layer(3.5, 0, 0, '#263c14');
+      layer(0, 0, 0, '#6f9222');
+      layer(-2.5, -1.5, -2, '#a9c93a');
+      if (frame < 2) disc(c, -3, -4, edge * body * 0.6, '#f6ffc4');
+      if (frame === 2) {
+        disc(c, 0, 0, edge * 0.36, '#263c14');
+        c.globalCompositeOperation = 'destination-out';
+        disc(c, 0, 0, edge * 0.32, '#000');
       }
     },
   };
@@ -539,7 +645,12 @@ function splat(): Drawing {
           const far = edge * k * (0.8 + 0.2 * rnd());
           const near = edge * k * (0.5 + 0.1 * rnd());
           if (i === 0) c.moveTo(Math.cos(a) * edge * k * 0.55, Math.sin(a) * edge * k * 0.55);
-          c.quadraticCurveTo(Math.cos(a) * near, Math.sin(a) * near, Math.cos(b) * far, Math.sin(b) * far);
+          c.quadraticCurveTo(
+            Math.cos(a) * near,
+            Math.sin(a) * near,
+            Math.cos(b) * far,
+            Math.sin(b) * far,
+          );
           c.quadraticCurveTo(
             Math.cos(e) * near,
             Math.sin(e) * near,
@@ -637,7 +748,8 @@ function bloom(): Drawing {
         c.restore();
       };
       const rnd = dice(101);
-      for (let i = 0; i < 12; i++) spike(((i + 0.5) / 12) * TAU, edge * 0.42, edge * (0.68 + 0.1 * rnd()), 7);
+      for (let i = 0; i < 12; i++)
+        spike(((i + 0.5) / 12) * TAU, edge * 0.42, edge * (0.68 + 0.1 * rnd()), 7);
       for (let i = 0; i < 12; i++) spike((i / 12) * TAU, edge * 0.36, edge - 2.5, 10);
     },
   };
@@ -717,18 +829,21 @@ function puddle(): Drawing {
     h: s,
     draw: (c) => {
       c.translate(s / 2, s / 2);
-      poolPath(c, edge - 3.5, 0.09);
-      solid(c, '#86a81c', 3.5, '#2f4416');
+      poolPath(c, edge - 5, 0.15);
+      solid(c, '#5f7d1c', 5, '#22340f');
       c.save();
-      poolPath(c, edge - 3.5, 0.09);
+      poolPath(c, edge - 5, 0.15);
       c.clip();
       c.translate(-5, -6);
-      poolPath(c, edge * 0.92, 0.1);
-      solid(c, '#b9d92f');
+      poolPath(c, edge * 0.93, 0.16);
+      solid(c, '#86a42c');
+      c.translate(3, 5);
+      poolPath(c, edge * 0.66, 0.22);
+      solid(c, '#9dbb3c');
       c.restore();
       // Shine at the upper left, and rings where bubbles have burst.
       c.lineCap = 'round';
-      c.strokeStyle = '#efffa0';
+      c.strokeStyle = '#e2f59a';
       c.lineWidth = 6;
       c.beginPath();
       c.arc(0, 0, edge * 0.74, Math.PI * 1.08, Math.PI * 1.36);
@@ -743,7 +858,7 @@ function puddle(): Drawing {
         [0.45, -0.26, 6],
         [-0.12, -0.14, 8],
       ] as const) {
-        c.strokeStyle = '#86a81c';
+        c.strokeStyle = '#5f7d1c';
         c.beginPath();
         c.arc(x * edge, y * edge, r, 0, TAU);
         c.stroke();
@@ -763,12 +878,14 @@ function spores(): Drawing {
       c.translate(s / 2, s / 2);
       const outer = ringOfLobes(13, edge - 3, 20, 107);
       cloud(c, [...outer, [0, 0, edge * 0.72]], 3, ['#6a45ad', '#8b62d0', '#b795f0'], '#2c1a55');
-      // The middle is thinner, so that the ground and the feet stay visible.
+      // The middle is a thin haze, so that the ground and the feet stay visible.
+      const middle = [...ringOfLobes(11, edge * 0.74, 15, 109), [0, 0, edge * 0.58] as Lobe];
       c.globalCompositeOperation = 'destination-out';
-      lobePath(c, [...ringOfLobes(11, edge * 0.72, 15, 109), [0, 0, edge * 0.56]]);
-      c.fillStyle = 'rgba(0,0,0,0.5)';
+      lobePath(c, middle);
       c.fill();
       c.globalCompositeOperation = 'source-over';
+      c.fillStyle = 'rgba(176,122,255,0.62)';
+      c.fill();
       const rnd = dice(113);
       for (let i = 0; i < 14; i++) {
         const a = rnd() * TAU;
@@ -804,12 +921,12 @@ function cone(): Drawing {
       c.moveTo(0, 0);
       c.arc(0, 0, edge, -Math.PI / 4, Math.PI / 4);
       c.closePath();
-      c.fillStyle = '#7a3a1c';
+      c.fillStyle = '#9a5a1a';
       c.fill();
-      wedge(edge * 0.97, Math.PI / 4.25, 0.1);
-      solid(c, '#f07a1a');
+      wedge(edge * 0.985, Math.PI / 4.1, 0.05);
+      solid(c, '#ffb52e');
       wedge(edge * 0.74, Math.PI / 5, 0.16);
-      solid(c, '#ffc234');
+      solid(c, '#ffd95c');
       wedge(edge * 0.46, Math.PI / 6.5, 0.2);
       solid(c, '#fff3bd');
     },
@@ -863,7 +980,14 @@ function arrow(): Drawing {
 }
 
 /** A ball lit from the upper left. */
-function ball(c: Ctx, x: number, y: number, r: number, tones: readonly string[], line: number): void {
+function ball(
+  c: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  tones: readonly string[],
+  line: number,
+): void {
   const [dark, main, light, shine] = tones as [string, string, string, string];
   disc(c, x, y, r + line, INK);
   disc(c, x, y, r, dark);
@@ -1134,7 +1258,9 @@ function beam(frame: number): Drawing {
       const ribbon = (wide: number, color: string): void => {
         const at = (x: number): number => h / 2 + 4 * Math.sin((x / w) * TAU * 2 + frame * 2.2);
         const half = (x: number): number =>
-          wide * Math.min(1, 0.35 + 6 * Math.min(x / w, 1 - x / w)) * (0.86 + 0.14 * Math.sin(x * 0.21));
+          wide *
+          Math.min(1, 0.35 + 6 * Math.min(x / w, 1 - x / w)) *
+          (0.86 + 0.14 * Math.sin(x * 0.21));
         c.beginPath();
         for (let x = 1; x < w; x += 3) c.lineTo(x, at(x) - half(x));
         for (let x = w - 2; x > 0; x -= 3) c.lineTo(x, at(x) + half(x));
@@ -1327,7 +1453,11 @@ function spark(): Drawing {
 }
 
 function speck(): Drawing {
-  return { w: 24, h: 24, draw: (c) => ball(c, 12, 12, 7.5, ['#a9a4b2', '#e6e2ec', '#ffffff', '#ffffff'], 2.5) };
+  return {
+    w: 24,
+    h: 24,
+    draw: (c) => ball(c, 12, 12, 7.5, ['#a9a4b2', '#e6e2ec', '#ffffff', '#ffffff'], 2.5),
+  };
 }
 
 function bubble(): Drawing {
@@ -1369,7 +1499,10 @@ function snow(): Drawing {
         c.beginPath();
         for (let i = 0; i < 6; i++) {
           const a = (i * Math.PI) / 3;
-          const at = (r: number, b: number): [number, number] => [Math.cos(a + b) * r, Math.sin(a + b) * r];
+          const at = (r: number, b: number): [number, number] => [
+            Math.cos(a + b) * r,
+            Math.sin(a + b) * r,
+          ];
           c.moveTo(0, 0);
           c.lineTo(...at(25, 0));
           c.moveTo(...at(14, 0));
@@ -1411,16 +1544,36 @@ function ice(): Drawing {
       shape(c, block);
       c.clip();
       for (const p of [
-        [[20, 10], [52, 4], [44, 20], [22, 30]],
-        [[6, 40], [20, 10], [22, 30], [18, 62]],
+        [
+          [20, 10],
+          [52, 4],
+          [44, 20],
+          [22, 30],
+        ],
+        [
+          [6, 40],
+          [20, 10],
+          [22, 30],
+          [18, 62],
+        ],
       ] as [number, number][][]) {
         shape(c, p);
         c.fillStyle = 'rgba(255,255,255,0.8)';
         c.fill();
       }
       for (const p of [
-        [[88, 92], [66, 107], [70, 88], [91, 48]],
-        [[66, 107], [26, 106], [34, 94], [70, 88]],
+        [
+          [88, 92],
+          [66, 107],
+          [70, 88],
+          [91, 48],
+        ],
+        [
+          [66, 107],
+          [26, 106],
+          [34, 94],
+          [70, 88],
+        ],
       ] as [number, number][][]) {
         shape(c, p);
         c.fillStyle = 'rgba(62,150,214,0.65)';
@@ -1615,6 +1768,7 @@ export const ANIMATIONS: Readonly<Record<FrameName, (frame: number) => Drawing>>
   blast,
   puff,
   fire,
+  acid,
   star: (i) => star(i, WARM, 9),
   frostStar: (i) => star(i, COLD, 8),
   necroStar: (i) => star(i, GREEN, 8),

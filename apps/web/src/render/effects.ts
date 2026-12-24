@@ -8,6 +8,9 @@ import { INTRO_MS } from '../game/config.ts';
 import type { SpriteAtlas } from './atlas.ts';
 import { CONE_EDGE, EDGE, type FrameName } from './effectArt.ts';
 import {
+  BLAST_HASTE,
+  BLAST_MS,
+  HASTE,
   easeOut,
   effectPace,
   fadeAt,
@@ -40,8 +43,8 @@ import {
 import type { NumberKind, NumberSink, UnitViews } from './unitViews.ts';
 
 const MAX_PARTICLES = QUALITY_LEVELS[0]?.maxParticles ?? 450;
-/** Marks on the ground below the units: shock waves, cracks, runes, scorched earth. */
-const MAX_MARKS = 64;
+/** Marks on the ground below the units: shock waves, cracks, runes, dust at the feet. */
+const MAX_MARKS = 96;
 /** Numbers younger than this count as "at the same time" when fanning out. */
 const FAN_WINDOW_MS = 250;
 const MAX_PROJECTILES = 96;
@@ -60,7 +63,7 @@ const DUST = 0xe6d8b2;
 const EARTH = 0xb08a5c;
 const SMOKE = 0xc9c3d2;
 const SHADOW_SMOKE = 0x7a5ea8;
-const ACID = 0xb9e04a;
+const ACID = 0xa9c93a;
 const FROST = 0xbdeeff;
 
 export interface EffectLayers {
@@ -94,10 +97,13 @@ class Particle {
   a0 = 1;
   /** Share of the life with full opacity. */
   hold = 0;
+  /** Size at the end compared with the full one; it shrinks in the second half of the life. */
+  shrink = 1;
   rot = 0;
   spin = 0;
   /** Pictures of an animation, played once over the life; null = one picture. */
   frames: readonly QuadTexture[] | null = null;
+  haste = HASTE;
 }
 
 /** A pool of particles in one layer. */
@@ -161,6 +167,11 @@ class Pool {
         continue;
       }
       last = i + 1;
+      // A negative life is a delay.
+      if (p.life < 0) {
+        s.alpha = 0;
+        continue;
+      }
       const t = p.life / p.maxLife;
       if (p.friction !== 0) {
         const damp = 1 / (1 + p.friction * sec);
@@ -172,11 +183,12 @@ class Pool {
       p.y += p.vy * sec;
       p.rot += p.spin * sec;
       const { frames } = p;
-      if (frames !== null) s.texture = frames[frameAt(t, frames.length)] as QuadTexture;
+      if (frames !== null) s.texture = frames[frameAt(t, frames.length, p.haste)] as QuadTexture;
       const e = easeOut(t / p.grow);
+      const k = p.shrink === 1 || t < 0.5 ? 1 : 1 - (1 - p.shrink) * (t * 2 - 1) * (t * 2 - 1);
       s.position.set(p.x, p.y);
-      s.width = p.w0 + (p.w1 - p.w0) * e;
-      s.height = p.h0 + (p.h1 - p.h0) * e;
+      s.width = (p.w0 + (p.w1 - p.w0) * e) * k;
+      s.height = (p.h0 + (p.h1 - p.h0) * e) * k;
       s.rotation = p.rot;
       s.alpha = p.a0 * fadeAt(t, p.hold);
     }
@@ -305,6 +317,7 @@ export class Effects implements NumberSink {
       blast: frames('blast'),
       puff: frames('puff'),
       fire: frames('fire'),
+      acid: frames('acid'),
       star: frames('star'),
       frostStar: frames('frostStar'),
       necroStar: frames('necroStar'),
@@ -441,6 +454,8 @@ export class Effects implements NumberSink {
     p.grow = 1;
     p.a0 = 1;
     p.hold = 0.6;
+    p.shrink = 1;
+    p.haste = HASTE;
     p.rot = 0;
     p.spin = 0;
     // Sizes are widths; the height follows the picture.
@@ -451,6 +466,7 @@ export class Effects implements NumberSink {
     p.h1 = size1 * k;
     p.sprite.texture = first;
     p.sprite.tint = 0xffffff;
+    p.sprite.alpha = 0;
     return p;
   }
 
@@ -515,11 +531,22 @@ export class Effects implements NumberSink {
     life: number,
     size: number,
     tint: number,
-  ): void {
+  ): Particle {
     const p = this.fling(this.anim.puff, x, y, vx, vy, life, size * 0.7, size);
     p.sprite.tint = tint;
     p.rot = this.next() * 0.8 - 0.4;
-    p.hold = 0.75;
+    p.hold = 0.78;
+    return p;
+  }
+
+  /** Dust at the feet: lies below all figures, so that it hides none of them. */
+  private lowPuff(x: number, y: number, vx: number, vy: number, life: number, size: number): void {
+    if (!this.wanted()) return;
+    const p = this.mark(this.anim.puff, x, y, life, size * 0.7, size, DUST);
+    p.vx = vx;
+    p.vy = vy;
+    p.friction = 2;
+    p.hold = 0.78;
   }
 
   /** Glowing splinter that points where it flies. */
@@ -592,19 +619,18 @@ export class Effects implements NumberSink {
     if (this.calm) p.a0 = 0.7;
   }
 
-  /** Small dust cloud where a unit died. */
+  /** Small dust cloud at the feet of a unit that dies; (`x`, `y`) is its ground point. */
   dust(x: number, y: number): void {
     const c = this.cell;
     for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TAU + 0.6 + this.next();
-      this.puff(
-        x + Math.cos(a) * c * 0.22,
-        y + Math.sin(a) * c * 0.1,
-        Math.cos(a) * c * 0.8,
-        Math.sin(a) * c * 0.35 - c * 0.35,
-        460,
-        c * (0.42 + 0.12 * (i % 2)),
-        DUST,
+      const side = i % 2 === 0 ? -1 : 1;
+      this.lowPuff(
+        x + side * c * (0.3 + 0.1 * i),
+        y + c * (i < 2 ? 0.08 : -0.08),
+        side * c * (0.9 - 0.15 * i),
+        -c * 0.15,
+        480 + 30 * i,
+        c * (i < 2 ? 0.62 : 0.5),
       );
     }
   }
@@ -613,7 +639,7 @@ export class Effects implements NumberSink {
   step(x: number, y: number, size: number): void {
     const c = this.cell;
     const side = this.next() < 0.5 ? -1 : 1;
-    this.puff(x + side * c * 0.2, y, side * c * 0.45, -c * 0.12, 380, c * size, DUST);
+    this.lowPuff(x + side * c * 0.28, y, side * c * 0.6, -c * 0.12, 400, c * size * 1.3);
   }
 
   /**
@@ -647,7 +673,8 @@ export class Effects implements NumberSink {
         p.vx = speed;
         p.friction = 1;
         p.grow = 0.35;
-        p.hold = 0.55;
+        p.hold = reduced ? 0.55 : 0.86;
+        p.shrink = reduced ? 1 : 0.25;
         p.a0 = reduced ? 0.6 : 1;
         p.sprite.tint = n % 2 === 0 ? 0xf1e6c8 : 0xdccfae;
       }
@@ -657,15 +684,15 @@ export class Effects implements NumberSink {
   /** Smoke cloud of the assassin's jump, and the mark where it comes out of the shadows. */
   jumpSmoke(fromX: number, fromY: number, toX: number, toY: number): void {
     const c = this.cell;
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU + 0.3;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + 0.5;
       this.puff(
         fromX + Math.cos(a) * c * 0.25,
         fromY - c * 0.35 + Math.sin(a) * c * 0.2,
         Math.cos(a) * c * 0.9,
         Math.sin(a) * c * 0.5 - c * 0.5,
         520 + 40 * (i % 3),
-        c * (0.6 + 0.15 * (i % 2)),
+        c * (0.95 + 0.15 * (i % 2)),
         i % 2 === 0 ? SHADOW_SMOKE : 0x55407c,
       );
     }
@@ -676,7 +703,7 @@ export class Effects implements NumberSink {
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI;
       const dx = Math.cos(a);
-      this.puff(toX + dx * c * 0.4, toY, dx * c * 0.7, -c * 0.2, 420, c * 0.5, SHADOW_SMOKE);
+      this.puff(toX + dx * c * 0.4, toY, dx * c * 0.7, -c * 0.2, 420, c * 0.62, SHADOW_SMOKE);
     }
   }
 
@@ -684,9 +711,11 @@ export class Effects implements NumberSink {
   private blast(x: number, y: number, r: number, life: number): void {
     const d = (r * 2) / EDGE;
     const p = this.show(this.anim.blast, x, y, life, d);
-    p.hold = 0.7;
+    // The solid pictures are over soon, then the smoke becomes see-through.
+    p.haste = BLAST_HASTE;
+    p.hold = 0.35;
     // Reduced motion: without the white flash at the beginning.
-    if (this.calm) p.life = life * 0.12;
+    if (this.calm) p.life = life * 0.09;
   }
 
   /** Explosion of a TNT or a meteor. `r` is the blast radius in pixels. */
@@ -697,29 +726,31 @@ export class Effects implements NumberSink {
     scorch.grow = 0.2;
     scorch.hold = 0.35;
     this.wave(x, y, r, 460, 0xffe2a0);
-    this.blast(x, y, r, 480);
+    this.blast(x, y, r, BLAST_MS);
     for (let i = 0; i < 9; i++) {
+      const a = ((i + 0.5 * this.next()) / 9) * TAU;
       this.splinter(
-        x,
-        y,
-        ((i + 0.5 * this.next()) / 9) * TAU,
-        r * (3.4 + (i % 3)),
-        340 + 60 * (i % 3),
+        x + Math.cos(a) * r * 0.55,
+        y + Math.sin(a) * r * 0.55,
+        a,
+        r * (3 + (i % 3)),
+        320 + 60 * (i % 3),
         c * 0.6,
-        i % 2 === 0 ? 0xffd84a : 0xff9d2e,
+        i % 2 === 0 ? 0xffe36a : 0xffa53a,
       );
     }
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TAU + 0.7;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU + 0.9;
+      // The smoke rises when the fire has burnt out.
       this.puff(
-        x + Math.cos(a) * r * 0.6,
-        y + Math.sin(a) * r * 0.5,
-        Math.cos(a) * c * 0.5,
-        -c * (0.7 + 0.2 * (i % 2)),
-        760,
-        c * 0.75,
-        0x8a7d99,
-      );
+        x + Math.cos(a) * r * 0.55,
+        y + Math.sin(a) * r * 0.45,
+        Math.cos(a) * c * 0.3,
+        -c * 0.8,
+        620,
+        c * 0.9,
+        0x9a8ca8,
+      ).life = -190;
     }
     this.shake(Math.min(c * 0.4, r * 0.28), c * 0.6);
   }
@@ -785,7 +816,7 @@ export class Effects implements NumberSink {
     if (cells > 0 && this.wanted()) {
       const h = cells * c;
       // The bulge lies just in front of the weapon.
-      const reach = clamp((tipX - x) * ux + (tipY - y) * uy + c * 0.12, c * 0.5, c * 1.05);
+      const reach = clamp((tipX - x) * ux + (tipY - y) * uy + c * 0.12, c * 0.78, c * 1.1);
       const back = h * 0.24;
       const w = (h * 80) / 128;
       const p = this.show(
@@ -835,6 +866,17 @@ export class Effects implements NumberSink {
         this.dress(tail, tex.streak, c, 0xe9e4f0);
         tail.height = c * 0.16;
         const a = Math.atan2(p.y1 - sy, p.x1 - sx);
+        for (let i = 0; i < 2; i++) {
+          this.puff(
+            sx + Math.cos(a) * c * 0.45 * i,
+            sy + Math.sin(a) * c * 0.45 * i,
+            Math.cos(a) * c * (0.4 + 0.5 * i),
+            Math.sin(a) * c * (0.4 + 0.5 * i) - c * 0.5,
+            520 + 60 * i,
+            c * (0.72 - 0.16 * i),
+            0xf2eef6,
+          );
+        }
         const flash = this.show(
           this.anim.muzzle,
           sx + Math.cos(a) * c * 0.45,
@@ -845,17 +887,6 @@ export class Effects implements NumberSink {
         flash.rot = a;
         flash.hold = 0.8;
         if (this.calm) flash.life = 100;
-        for (let i = 0; i < 3; i++) {
-          this.puff(
-            sx + Math.cos(a) * c * 0.25 * i,
-            sy + Math.sin(a) * c * 0.25 * i,
-            Math.cos(a) * c * (0.5 + 0.5 * i),
-            Math.sin(a) * c * (0.5 + 0.5 * i) - c * 0.5,
-            520 + 60 * i,
-            c * (0.5 - 0.07 * i),
-            0xf2eef6,
-          );
-        }
         break;
       }
       case 'fireball':
@@ -978,7 +1009,7 @@ export class Effects implements NumberSink {
     flash.sprite.tint = 0xe6ff9a;
     if (this.calm) flash.life = 100;
     for (let i = 0; i < 3; i++) {
-      this.puff(x0, y0, (i - 1) * c * 0.8, -c * 0.6, 480, c * 0.5, 0xeef5d2);
+      this.puff(x0, y0, (i - 1) * c * 0.8, -c * 0.6, 480, c * 0.62, 0xeef5d2);
     }
   }
 
@@ -1012,21 +1043,34 @@ export class Effects implements NumberSink {
     pool.grow = 0.25;
     pool.hold = 0.5;
     this.wave(x, y, r, 420, 0xf0ff9a);
-    this.star('necroStar', x, y - c * 0.15, r * 1.5);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU + 0.3;
+    const splash = this.show(this.anim.acid, x, y, 340, r * 1.5, r * 2);
+    splash.grow = 0.4;
+    splash.hold = 0.8;
+    splash.rot = this.next() * TAU;
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU + 0.5;
       this.puff(
-        x + Math.cos(a) * r * 0.45,
+        x + Math.cos(a) * r * 0.5,
         y + Math.sin(a) * r * 0.4,
-        Math.cos(a) * r * 0.7,
-        Math.sin(a) * r * 0.4 - c * 0.5,
-        520 + 50 * (i % 3),
-        c * (0.55 + 0.1 * (i % 2)),
-        i % 2 === 0 ? 0xcdf06a : 0xf2ffc8,
-      );
+        Math.cos(a) * c * 0.4,
+        -c * 0.7,
+        540,
+        c * 0.7,
+        0xe9f7b4,
+      ).life = -120;
     }
     for (let i = 0; i < 6; i++) {
-      this.debris(this.tex.speck, x, y, (i / 6) * TAU, r * 1.6, 460, c * 0.2, ACID);
+      const a = (i / 6) * TAU;
+      this.debris(
+        this.tex.speck,
+        x + Math.cos(a) * r * 0.4,
+        y + Math.sin(a) * r * 0.4,
+        a,
+        r * 1.4,
+        460,
+        c * 0.22,
+        ACID,
+      );
     }
   }
 
@@ -1034,10 +1078,18 @@ export class Effects implements NumberSink {
   private splash(x: number, y: number, r: number): void {
     const c = this.cell;
     this.wave(x, y, r, 380, 0xffc46a);
-    this.blast(x, y, r, 360);
+    this.blast(x, y, r, 330);
     for (let i = 0; i < 5; i++) {
       const a = ((i + 0.6 * this.next()) / 5) * TAU;
-      this.splinter(x, y, a, r * 3.6, 300, c * 0.45, i % 2 === 0 ? 0xffd84a : 0xff9d2e);
+      this.splinter(
+        x + Math.cos(a) * r * 0.5,
+        y + Math.sin(a) * r * 0.5,
+        a,
+        r * 3.2,
+        300,
+        c * 0.45,
+        i % 2 === 0 ? 0xffe36a : 0xffa53a,
+      );
     }
   }
 
@@ -1050,15 +1102,15 @@ export class Effects implements NumberSink {
     cracks.hold = 0.5;
     cracks.rot = this.next() * TAU;
     this.wave(x, y, r, 520, 0xf0d8a8);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * TAU + 0.2;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + 0.2;
       this.puff(
         x + Math.cos(a) * r * 0.72,
         y + Math.sin(a) * r * 0.72,
         Math.cos(a) * c * 0.6,
         Math.sin(a) * c * 0.4 - c * 0.25,
         520 + 60 * (i % 3),
-        c * (0.5 + 0.1 * (i % 2)),
+        c * (0.72 + 0.14 * (i % 2)),
         i % 2 === 0 ? DUST : 0xc9ae7c,
       );
     }
@@ -1141,7 +1193,16 @@ export class Effects implements NumberSink {
     cracks.hold = 0.5;
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * TAU + 0.2;
-      this.debris(this.tex.chip, x, y, a, r * 1.7, 560, c * (0.28 + 0.1 * (i % 2)), 0xb08a80);
+      this.debris(
+        this.tex.chip,
+        x + Math.cos(a) * r * 0.5,
+        y + Math.sin(a) * r * 0.5,
+        a,
+        r * 1.5,
+        560,
+        c * (0.28 + 0.1 * (i % 2)),
+        0xb08a80,
+      );
     }
     this.shake(c * impactShake('meteor'), c * 0.9);
   }
@@ -1182,17 +1243,22 @@ export class Effects implements NumberSink {
       const a = dir + o.angle;
       const dx = gx + Math.cos(a) * o.dist - ox;
       const dy = gy + Math.sin(a) * o.dist - oy;
+      // With this friction a flame flies `1 / reach` of its starting speed (per second) in all.
+      const friction = 7;
+      const reach = friction / (1 - Math.exp((-friction * life) / 1000));
       const p = this.fling(
         this.anim.fire,
-        ox,
-        oy,
-        (dx / life) * 1000,
-        (dy / life) * 1000,
+        ox + Math.cos(dir) * c * 0.15,
+        oy + Math.sin(dir) * c * 0.15,
+        dx * reach,
+        dy * reach,
         life,
-        c * 0.35,
-        c * (0.75 + 0.15 * (i % 3)),
+        c * 0.25,
+        c * (0.75 + 0.18 * (i % 3)),
       );
-      p.friction = 0;
+      p.friction = friction;
+      // One after the other out of the mouth, not as one lump.
+      p.life = -(i % 6) * 16;
       p.rot = this.next() * TAU;
       p.hold = 0.8;
     }
@@ -1236,14 +1302,14 @@ export class Effects implements NumberSink {
       }
       case 'ghost':
         this.runes(x, y, c * 1.6, 640, 0x9ffbe0);
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 4; i++) {
           this.puff(
-            x + (i - 2.5) * c * 0.2,
+            x + (i - 1.5) * c * 0.3,
             y - c * 0.15 * (i % 3),
-            (i - 2.5) * c * 0.1,
+            (i - 1.5) * c * 0.15,
             -c * (0.8 + 0.25 * (i % 3)),
             640,
-            c * (0.42 + 0.1 * (i % 2)),
+            c * (0.6 + 0.12 * (i % 2)),
             i % 2 === 0 ? 0xc9fff0 : 0x8fe6d2,
           );
         }
@@ -1291,7 +1357,7 @@ export class Effects implements NumberSink {
         Math.cos(a) * c * 1.1,
         Math.sin(a) * c * 0.45 - c * 0.15,
         440 + 50 * (i % 2),
-        c * 0.5,
+        c * 0.66,
         tint,
       );
     }
@@ -1513,7 +1579,7 @@ export class Effects implements NumberSink {
       case 'skull':
         this.star('necroStar', x, y, c * 0.75);
         for (let i = 0; i < 3; i++) {
-          this.puff(x, y, (i - 1) * c * 0.6, -c * 0.7, 420, c * 0.34, 0x8df07a);
+          this.puff(x, y, (i - 1) * c * 0.8, -c * 0.7, 420, c * 0.44, 0x8df07a);
         }
         break;
       case 'ice':
@@ -1548,7 +1614,7 @@ export class Effects implements NumberSink {
     p.shade.alpha = 0.45 - 0.15 * high;
     if (t - p.trailed > 0.07) {
       p.trailed = t;
-      this.puff(pt.x, pt.y, 0, 0, 340, c * 0.32, 0xdff0a8);
+      this.puff(pt.x, pt.y, 0, 0, 340, c * 0.42, 0xdff0a8);
     }
     p.mark.alpha = Math.min(1, t * 12) * (0.6 + 0.4 * t);
     if (!this.calm) p.mark.rotation = t * 2.4;
@@ -1632,7 +1698,8 @@ export class Effects implements NumberSink {
       const rise = 1 - (1 - Math.min(1, t * 1.6)) * (1 - Math.min(1, t * 1.6));
       n.text.position.set(n.x, n.y - rise * c * 1.1 - t * c * 0.3);
       let pop = 1;
-      if (!this.calm) pop = t < 0.12 ? 0.6 + (t / 0.12) * 0.8 : 1.4 - Math.min(0.4, (t - 0.12) * 2);
+      if (!this.calm)
+        pop = t < 0.1 ? 0.6 + (t / 0.1) * 0.65 : 1.25 - Math.min(0.25, (t - 0.1) * 1.5);
       // Half the former size (c / 48); the bitmap font stays at 36 px, so it is only scaled down.
       n.text.scale.set((c / 96) * pop * n.size);
       n.text.alpha = t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35;

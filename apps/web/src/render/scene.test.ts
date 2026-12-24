@@ -35,7 +35,19 @@ function build() {
   const layout = computeLayout(412, 915);
   effects.setLayout(layout);
   views.setLayout(layout);
-  return { root, zones, floor, units, fx, numbers, atlas, effects, views, layout, list: new QuadList() };
+  return {
+    root,
+    zones,
+    floor,
+    units,
+    fx,
+    numbers,
+    atlas,
+    effects,
+    views,
+    layout,
+    list: new QuadList(),
+  };
 }
 
 let s: ReturnType<typeof build>;

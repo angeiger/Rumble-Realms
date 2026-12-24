@@ -14,10 +14,18 @@ export function easeOut(t: number): number {
   return 1 - u * u * u;
 }
 
-/** Picture of an animation of `n` pictures at `t` (0..1): the first ones are shorter. */
-export function frameAt(t: number, n: number): number {
-  const u = clamp(t, 0, 1);
-  return Math.min(n - 1, Math.floor(Math.pow(u, 0.8) * n));
+/** Usual haste of an animation, and that of a ball of fire, which hides what is behind it. */
+export const HASTE = 0.8;
+export const BLAST_HASTE = 0.5;
+/** Length of a big explosion; its first three pictures, the solid ones, last 80 ms of it. */
+export const BLAST_MS = 430;
+
+/**
+ * Picture of an animation of `n` pictures at `t` (0..1): the first ones are shorter, the more so
+ * the smaller `haste` is (1 = all the same).
+ */
+export function frameAt(t: number, n: number, haste = HASTE): number {
+  return Math.min(n - 1, Math.floor(Math.pow(clamp(t, 0, 1), haste) * n));
 }
 
 /** Opacity at `t` (0..1): full until `hold`, then down to nothing. */
