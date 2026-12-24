@@ -1159,3 +1159,12 @@ gespeichert im Browser. Gefällt der Klang nicht, lassen sich einzelne Effekte s
 - **Wer sieht es:** nur Spieler mit 0 gespielten Spielen, die es in diesem Browser noch nicht beendet oder übersprungen
   haben. Der Stand liegt je Konto im Browser, nicht in der Datenbank; das spart eine Migration.
 - Unter **Profil** lässt es sich jederzeit wiederholen, dann ohne Pack und ohne Deck-Hinweise.
+
+### D-103 Zwei Lücken aus M5b geschlossen
+
+- **Von beiden verlassenes Match:** Es bleibt nicht mehr offen liegen. Beginnt einer der beiden etwas Neues (Bot-Match,
+  Suche, Einladung), beendet der Server es vorher nach der Regel aus D-099 (Zug mehr als 60 s überfällig: Wer dran war,
+  gibt auf). Braucht keine neue Migration, nur die neue Function.
+- **Einladungscode und Magic Link:** Der Code aus `/join/<code>` liegt jetzt im `localStorage` statt im `sessionStorage`
+  und übersteht so auch eine Anmeldung, die in einem neuen Tab endet. Nach 30 Minuten verfällt er wie der Link selbst.
+  Öffnet der Link einen anderen Browser oder die installierte App auf dem iPhone, geht er weiterhin verloren.

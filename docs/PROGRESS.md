@@ -46,10 +46,7 @@ Zwei-Spieler-Test, zwei Server-Tests ganzer Matches, ein Test der Spielsitzung. 
 Nicht geprüft: echte Handys und das echte Supabase-Projekt. Am Gerät ansehen: Herausforderung, verschickter Link und
 Suche mit zwei Handys, Handy mitten im Match sperren, WLAN kurz ausschalten.
 
-Bekannte Lücken:
-
-- Verlassen beide Spieler ein Match, bleibt es offen, bis einer zurückkommt. So lange können beide kein neues beginnen.
-- Öffnet der Magic Link einen neuen Tab, geht ein Einladungscode aus `/join/<code>` verloren.
+Die zwei bekannten Lücken (von beiden verlassenes Match, Einladungscode nach dem Magic Link) sind in M6 behoben (D-103).
 
 ## M6: Stand
 

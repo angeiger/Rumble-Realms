@@ -22,7 +22,7 @@ const pass = async (ms: number): Promise<void> => {
 beforeEach(async () => {
   vi.useFakeTimers();
   const memory = new Map<string, string>();
-  vi.stubGlobal('sessionStorage', {
+  vi.stubGlobal('localStorage', {
     getItem: (k: string) => memory.get(k) ?? null,
     setItem: (k: string, v: string) => void memory.set(k, v),
     removeItem: (k: string) => void memory.delete(k),
