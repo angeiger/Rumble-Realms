@@ -14,6 +14,7 @@ import {
   INVITE_LINK_TTL_MS,
   matchChannel,
   onlineConfigOf,
+  PAIR_DAILY_MATCHES,
   PICK_GRACE_MS,
   PICK_TIME_MS,
   QUEUE_BOT_AFTER_MS,
@@ -527,8 +528,44 @@ describe.skipIf(!CONFIGURED)('running match', () => {
     expect(winner.games_played).toBe(1);
     expect(quitter).toMatchObject({ games_played: 1, gold: 0 });
     expect(winner.elo).toBeGreaterThan(quitter.elo);
-    expect((await ok(players[0], 'report_match', { matchId, picks: [] })).packId).not.toBeNull();
+    // Less than one round: Elo, but no pack.
+    const report = await ok(players[0], 'report_match', { matchId, picks: [] });
+    expect(report).toMatchObject({ outcome: 'win', packId: null, noReward: 'early_end' });
     expect((await ok(players[1], 'report_match', { matchId, picks: [] })).packId).toBeNull();
+  });
+
+  it('giving up after the first round: the winner gets a pack', async () => {
+    const { players, matchId } = await rankedMatch();
+    await playPicks(players, matchId, 6);
+    await ok(players[1], 'match_forfeit', { matchId });
+    const report = await ok(players[0], 'report_match', { matchId, picks: [] });
+    expect(report.packId).not.toBeNull();
+    expect(report).not.toHaveProperty('noReward');
+  });
+
+  it('the same two players book Elo and packs only so many times a day', async () => {
+    const { players, matchId } = await rankedMatch();
+    await ok(players[1], 'match_forfeit', { matchId });
+    const elo = freshElo();
+    let last = matchId;
+    for (let i = 1; i <= PAIR_DAILY_MATCHES; i++) {
+      for (const p of players) await patchProfile(p.id, { elo });
+      await ok(players[0], 'queue_poll', V);
+      const found = await ok(players[1], 'queue_poll', V);
+      if (found.state !== 'matched') throw new Error(`no match: ${found.state}`);
+      last = found.matchId;
+      if (i === PAIR_DAILY_MATCHES) await playPicks(players, last, 6);
+      await ok(players[1], 'match_forfeit', { matchId: last });
+    }
+    for (const p of players) {
+      expect(await ok(p, 'report_match', { matchId: last, picks: [] })).toMatchObject({
+        eloDelta: 0,
+        elo,
+        packId: null,
+        noReward: 'pair_limit',
+      });
+      expect((await profileOf(p.id)).games_played).toBe(1 + PAIR_DAILY_MATCHES);
+    }
   });
 });
 
@@ -608,7 +645,7 @@ describe.skipIf(!CONFIGURED)('parallel calls of online matches', () => {
     expect(answers[0]?.state.result).toBe(answers[1]?.state.result);
     for (const p of players) expect((await profileOf(p.id)).games_played).toBe(1);
     const packs = await admin().from('packs').select('id').eq('match_id', matchId);
-    expect(packs.data).toHaveLength(1);
+    expect(packs.data).toEqual([]); // no round was played
   });
 });
 

@@ -258,7 +258,7 @@ export function playFor(ticket: MatchTicket, want: MatchOutcome, tries = 40): Pl
 }
 
 /**
- * A new easy match the human can win, and its winning picks. Some bot profiles almost always
+ * A new easy match the human can win, old enough to be reported, and its winning picks. Some bot profiles almost always
  * beat the start deck (e.g. one easy profile wins about 98 % against random picks), and the
  * server chooses the profile. So a match without a winning line is dropped without any booking
  * and a new one is created. The drop goes through the admin client: every way through the API
@@ -273,7 +273,10 @@ export async function winnableMatch(
       engineVersion: ENGINE_VERSION,
     });
     const played = playFor(ticket, 'win');
-    if (played.outcome === 'win') return { ticket, played };
+    if (played.outcome === 'win') {
+      await passPlayTime(ticket.matchId);
+      return { ticket, played };
+    }
     await dropMatch(ticket.matchId);
   }
   throw new Error('winnableMatch: no winnable match in 10 attempts');
@@ -342,11 +345,29 @@ export async function packOf(packId: string): Promise<PackRow & { user_id: strin
   return check(
     await admin()
       .from('packs')
-      .select('id, user_id, kind, match_id, opened, contents')
+      .select('id, user_id, kind, match_id, opened, contents, card_unlocked')
       .eq('id', packId)
       .single(),
     'pack',
   ) as PackRow & { user_id: string };
+}
+
+/** Longer than any bot match takes in the app. */
+const PLAY_MS = 10 * 60_000;
+
+/**
+ * Makes a pending bot match so old that it can have been played: the tests report at once, which
+ * the server refuses with `report_too_early` (see errors.test.ts).
+ */
+export async function passPlayTime(matchId: string): Promise<void> {
+  const r = await admin()
+    .from('matches')
+    .update({ created_at: new Date(Date.now() - PLAY_MS).toISOString() })
+    .eq('id', matchId)
+    .eq('result', 'pending')
+    .select('id');
+  if (r.error !== null) throw new Error(`passPlayTime: ${r.error.message}`);
+  if (r.data?.length !== 1) throw new Error(`passPlayTime: match ${matchId} is not pending`);
 }
 
 /** Closes a pending match as `abandoned` without touching the profile (test setup only). */
