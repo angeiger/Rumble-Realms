@@ -123,8 +123,8 @@ die genannten Branches ansehen und die Aufgabe mit deren Stand neu vergeben. Sch
 10 000 Matches im Robustheitslauf, 1305 SQL-Prüfungen, Deno-Prüfung (39), 61 Backend-Tests, 30 Browser-Tests ohne Server und 12
 mit Server. Die Functions von `main` und M6 bestehen ihre Backend-Tests auch mit der neuen Datenbank.
 
-Drei Browser-Tests waren unterwegs rot, jedes Mal wegen des Tests: Sonderkarten im Angebot, neuer Umschalter im Freunde-Tab,
-zweizeiliger Hinweis. Sie sind berichtigt.
+Vier Browser-Tests waren unterwegs rot, jedes Mal wegen des Tests: Sonderkarten im Angebot, neuer Umschalter im
+Freunde-Tab, zweizeiliger Hinweis, und ein Match, das der Test nur mit Glück gewann. Sie sind berichtigt.
 
 ## Nächster Schritt
 
