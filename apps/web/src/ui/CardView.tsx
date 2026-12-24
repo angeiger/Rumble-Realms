@@ -125,7 +125,7 @@ export function CardView({
     : kind === 'double'
       ? `${t('card.double')}: ${name}`
       : isElite
-        ? `${t('card.elite')}: ${name}. ${championText()}`
+        ? `${t('card.elite')}: ${name}. ${championText(card)}`
         : name;
   return (
     <div
@@ -226,7 +226,7 @@ export function CardView({
           </div>
           {isElite && (
             <p className="card__champion" data-testid="card-champion">
-              {championText()}
+              {championText(card)}
             </p>
           )}
         </>

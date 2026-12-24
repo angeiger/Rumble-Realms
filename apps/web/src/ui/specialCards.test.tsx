@@ -64,8 +64,12 @@ describe('special texts', () => {
   it('derives the percentages and factors from the engine values', () => {
     expect(sourcelessText('drum')).toContain(`${DRUM_ATTACK_SPEED_BPS / 100} %`);
     expect(sourcelessText('reinforce')).toContain(`+${REINFORCE_UNITS}`);
-    expect(championText()).toContain(`×${CHAMPION_HP_BPS / 10000}`);
-    expect(championText()).toContain(`×${CHAMPION_POWER_BPS / 10000}`);
+    for (const card of ['knight', 'healer'] as const) {
+      expect(championText(card)).toContain(`×${CHAMPION_HP_BPS / 10000}`);
+      expect(championText(card)).toContain(`×${CHAMPION_POWER_BPS / 10000}`);
+    }
+    expect(championText('knight')).toContain('Schaden');
+    expect(championText('healer')).toContain('Heilung');
   });
 
   it('knows which kinds have no unit of their own', () => {

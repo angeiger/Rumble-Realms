@@ -1,9 +1,11 @@
 /** Texts and numbers of the special cards (SPEC 4.5), derived from the engine's values. */
 import {
+  CARDS,
   CHAMPION_HP_BPS,
   CHAMPION_POWER_BPS,
   DRUM_ATTACK_SPEED_BPS,
   REINFORCE_UNITS,
+  type CardId,
   type OfferKind,
 } from '@rumble-realms/engine';
 import { t } from '../i18n/index.ts';
@@ -31,9 +33,10 @@ export function sourcelessName(kind: SourcelessKind): string {
   return t(kind === 'drum' ? 'card.drum.name' : 'card.reinforce.name');
 }
 
-/** One line about the champion of an elite card. */
-export function championText(): string {
-  return t('card.elite.text', {
+/** One line about the champion of an elite card; a healer's champion heals more instead. */
+export function championText(card: CardId): string {
+  const heals = CARDS[card].attack.kind === 'heal';
+  return t(heals ? 'card.elite.textHeal' : 'card.elite.text', {
     hp: factorText(CHAMPION_HP_BPS),
     power: factorText(CHAMPION_POWER_BPS),
   });
