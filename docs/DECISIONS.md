@@ -1274,3 +1274,17 @@ direkt ändern. Gegen Skripte und Zweitkonten gelten jetzt einfache Grenzen:
   Supabase-CLI ihr Format liest. Wer laufend neue Gastkonten anlegt und je Match eine Runde spielt, bekommt weiter Packs; das
   ist unter Freunden hinnehmbar.
 - Braucht die Migration `20261224180000_limits.sql`. Reihenfolge: erst Migration, dann Function (`docs/DEPLOY.md`).
+
+### D-112 Nachschliff an Anzeige und Texten
+
+- **Kartentexte** beschreiben nur die Grundfähigkeit (SPEC 5.3); was ein Upgrade kann, steht nur beim Upgrade. Zwölf Upgrades
+  tragen den Hinweis „wächst mit dem Kartenlevel“.
+- **Kampfgeschwindigkeit** steht jetzt auch im Profil (1× oder 2×), wird im Browser gespeichert und gilt als Startwert für jedes
+  Match. Der Knopf im Kampf ändert dieselbe Einstellung.
+- **Startbildschirm:** Statt des Farbverlaufs liegt dort die gezeichnete Kulisse der eigenen Arena, einmal nach dem ersten Bild
+  gezeichnet. Der Farbverlauf bleibt als Rückfall.
+- **Kartenwerte:** Lauf-TNT zeigt die Zündreichweite 2 (D-050), der Berserker die Spanne 1,4 → 0,6 s.
+- **Joker:** Ein zweiter Knopf füllt auf einmal alle fehlenden Kopien, die die Joker bezahlen.
+- **Freunde-Tab:** Umschalter zwischen Freunden und Rangliste, damit die Rangliste auch bei vielen Freunden sofort da ist.
+- **Kleine Handys (360 × 640):** Der Ergebnisbildschirm passt ganz auf den Schirm, Tippflächen sind mindestens 44 px hoch, und
+  bei reduzierter Bewegung fehlt kein Hinweis mehr.
