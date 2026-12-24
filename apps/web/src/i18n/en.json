@@ -463,5 +463,14 @@
   "error.too_early": "Your opponent still has time.",
   "error.match_over": "This match is already over.",
   "error.match_not_found": "This match no longer exists.",
-  "error.engine_mismatch": "Please reload the app, there is a new version."
+  "error.engine_mismatch": "Please reload the app, there is a new version.",
+  "install.title": "Install as an app",
+  "install.promptText": "Rumble Realms then starts right from your home screen, without the browser bar.",
+  "install.button": "Install",
+  "install.dismiss": "Dismiss hint",
+  "install.iosSteps": "In Safari, tap Share, then Add to Home Screen.",
+  "install.iosGuest": "Important: On iPhone the installed app has its own storage, so your guest account from Safari is missing there. Secure it first in Profile, under Account.",
+  "update.ready": "New version ready",
+  "update.button": "Load now",
+  "result.reloadButton": "Reload"
 }

@@ -1,0 +1,81 @@
+/* Install card and update notice (SPEC 15). */
+.install-card {
+  position: relative;
+  display: flex;
+  max-width: 340px;
+  padding: 10px 12px;
+  border: 3px solid var(--outline);
+  border-radius: 14px;
+  background: rgb(9 13 36 / 0.6);
+  text-align: left;
+}
+
+.install-card--menu {
+  padding-right: 52px;
+}
+
+.install-card--profile {
+  max-width: none;
+  background: rgb(9 13 36 / 0.45);
+  border-width: 4px;
+  border-radius: 16px;
+}
+
+.install-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.install-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.1rem;
+}
+
+.install-card__text {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.install-card__warn {
+  color: var(--gold);
+}
+
+.install-card__close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.install-card__close:focus-visible {
+  outline: 3px solid var(--gold);
+  border-radius: 12px;
+}
+
+.update-notice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 4px 12px 10px;
+  border-bottom: 3px solid var(--outline);
+  background: #0f1f55;
+  color: var(--gold);
+  font-weight: 800;
+  font-size: 0.95rem;
+}
