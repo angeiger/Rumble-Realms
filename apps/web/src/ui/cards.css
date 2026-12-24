@@ -521,6 +521,11 @@
   text-align: center;
 }
 
+/* Two buttons below each other: room for the thick bottom edge of the upper one. */
+.detail__action + .detail__action {
+  margin-top: 14px;
+}
+
 .detail__section-title {
   margin: 0 0 6px;
   font-family: var(--font-display);
