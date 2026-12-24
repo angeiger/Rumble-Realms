@@ -5,10 +5,12 @@ import type { PlayerState } from '../backend/types.ts';
 import { currentArena } from '../game/accountStore.ts';
 import { BOT_LEVEL_IDS } from '../game/botStore.ts';
 import type { StartError } from '../game/store.ts';
+import type { OnlineState } from '../game/onlineTypes.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
 import { preloadFigures } from '../render/figureImages.ts';
 import { cardName } from './CardView.tsx';
 import { FigureImage } from './FigureImage.tsx';
+import type { OnlineUi } from './OnlineDialogs.tsx';
 import { maskIndices } from './upgradeText.ts';
 
 function upgradesText(count: number): string {
@@ -90,7 +92,91 @@ export function StartErrorNotice({
   );
 }
 
-/** The unfinished match: resume it, or give up (counts as a loss, asks first). */
+interface OpenMatchBoxProps {
+  title: string;
+  askText: string;
+  resumeLabel: string;
+  forfeitLabel: string;
+  /** Test ids: the box is `<prefix>-match`, its buttons `<prefix>-resume`, `-forfeit` and so on. */
+  prefix: string;
+  disabled: boolean;
+  onResume: () => void;
+  onForfeit: () => void;
+  /** Only for tests. */
+  initialConfirming?: boolean;
+}
+
+/** An unfinished match: resume it, or give up (asks first). */
+function OpenMatchBox({
+  title,
+  askText,
+  resumeLabel,
+  forfeitLabel,
+  prefix,
+  disabled,
+  onResume,
+  onForfeit,
+  initialConfirming = false,
+}: OpenMatchBoxProps): ReactElement {
+  const [confirming, setConfirming] = useState(initialConfirming);
+  return (
+    <div className="pending-match" data-testid={`${prefix}-match`}>
+      <p className="pending-match__title">{title}</p>
+      <button
+        type="button"
+        className="btn btn--big"
+        data-testid={`${prefix}-resume`}
+        disabled={disabled}
+        onClick={onResume}
+      >
+        {resumeLabel}
+      </button>
+      {confirming ? (
+        <div
+          className="pending-match__ask"
+          data-testid={`${prefix}-forfeit-ask`}
+          role="alertdialog"
+        >
+          <p>{askText}</p>
+          <div className="form-buttons">
+            <button
+              type="button"
+              className="btn btn--small"
+              data-testid={`${prefix}-forfeit-yes`}
+              disabled={disabled}
+              onClick={() => {
+                setConfirming(false);
+                onForfeit();
+              }}
+            >
+              {t('pending.forfeitYes')}
+            </button>
+            <button
+              type="button"
+              className="btn btn--small btn--quiet"
+              data-testid={`${prefix}-forfeit-no`}
+              onClick={() => setConfirming(false)}
+            >
+              {t('pending.forfeitNo')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="btn btn--small btn--quiet"
+          data-testid={`${prefix}-forfeit`}
+          disabled={disabled}
+          onClick={() => setConfirming(true)}
+        >
+          {forfeitLabel}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The unfinished bot match: resume it, or give up (counts as a loss, asks first). */
 export function PendingMatchBox({
   botName,
   disabled,
@@ -105,57 +191,51 @@ export function PendingMatchBox({
   /** Only for tests. */
   initialConfirming?: boolean;
 }): ReactElement {
-  const [confirming, setConfirming] = useState(initialConfirming);
   return (
-    <div className="pending-match" data-testid="pending-match">
-      <p className="pending-match__title">{t('pending.title', { name: botName })}</p>
-      <button
-        type="button"
-        className="btn btn--big"
-        data-testid="pending-resume"
-        disabled={disabled}
-        onClick={onResume}
-      >
-        {t('pending.resume')}
-      </button>
-      {confirming ? (
-        <div className="pending-match__ask" data-testid="pending-forfeit-ask" role="alertdialog">
-          <p>{t('pending.forfeitAsk')}</p>
-          <div className="form-buttons">
-            <button
-              type="button"
-              className="btn btn--small"
-              data-testid="pending-forfeit-yes"
-              disabled={disabled}
-              onClick={() => {
-                setConfirming(false);
-                onForfeit();
-              }}
-            >
-              {t('pending.forfeitYes')}
-            </button>
-            <button
-              type="button"
-              className="btn btn--small btn--quiet"
-              data-testid="pending-forfeit-no"
-              onClick={() => setConfirming(false)}
-            >
-              {t('pending.forfeitNo')}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          className="btn btn--small btn--quiet"
-          data-testid="pending-forfeit"
-          disabled={disabled}
-          onClick={() => setConfirming(true)}
-        >
-          {t('pending.forfeit')}
-        </button>
-      )}
-    </div>
+    <OpenMatchBox
+      title={t('pending.title', { name: botName })}
+      askText={t('pending.forfeitAsk')}
+      resumeLabel={t('pending.resume')}
+      forfeitLabel={t('pending.forfeit')}
+      prefix="pending"
+      disabled={disabled}
+      onResume={onResume}
+      onForfeit={onForfeit}
+      initialConfirming={initialConfirming}
+    />
+  );
+}
+
+/** The unfinished online match (against a human or a bot from the queue): resume or give up. */
+export function OnlineOpenMatchBox({
+  match,
+  disabled,
+  onResume,
+  onForfeit,
+  initialConfirming = false,
+}: {
+  match: NonNullable<OnlineState['openMatch']>;
+  disabled: boolean;
+  onResume: () => void;
+  onForfeit: () => void;
+  /** Only for tests. */
+  initialConfirming?: boolean;
+}): ReactElement {
+  const friendly = match.kind === 'friendly';
+  return (
+    <OpenMatchBox
+      title={t(friendly ? 'online.open.friendly' : 'online.open.ranked', {
+        name: match.opponentName,
+      })}
+      askText={t(friendly ? 'online.open.forfeitAskFriendly' : 'online.open.forfeitAsk')}
+      resumeLabel={t('online.open.resume')}
+      forfeitLabel={t('online.open.forfeit')}
+      prefix="online-open"
+      disabled={disabled}
+      onResume={onResume}
+      onForfeit={onForfeit}
+      initialConfirming={initialConfirming}
+    />
   );
 }
 
@@ -173,6 +253,11 @@ export interface TitleScreenProps {
   onReload?: () => void;
   /** Room below the fight button for other packages (e.g. "open packs"). */
   extra?: ReactNode;
+  /**
+   * The online store. With `available` the tab searches opponents ("Kampf!") and moves the bot
+   * into a practice section; without it (local mode) the tab looks as it always did.
+   */
+  online?: OnlineUi;
   /** Only for tests. */
   initialConfirming?: boolean;
 }
@@ -189,6 +274,7 @@ export function TitleScreen({
   onForfeit,
   onReload = () => window.location.reload(),
   extra,
+  online,
   initialConfirming,
 }: TitleScreenProps): ReactElement {
   // Draw the card figures while the player is still on the title screen.
@@ -199,6 +285,30 @@ export function TitleScreen({
   const arena = currentArena(player);
   const pending = player.pendingMatch;
   const botName = pending ? (botProfileOf(pending.botProfile)?.name ?? t('battle.bot')) : '';
+  const onlineOn = online?.available === true;
+  const openMatch = onlineOn ? online.openMatch : null;
+  // Search and practice wait while something online is going on, and while a match is open.
+  const onlineBusy = onlineOn && online.phase !== 'idle';
+  const lockReason: string | null = pending
+    ? t('online.locked.bot', { name: botName })
+    : openMatch
+      ? t('online.locked.online')
+      : null;
+
+  const playButton = (label: string): ReactElement => (
+    <button
+      type="button"
+      className={onlineOn ? 'btn' : 'btn btn--big'}
+      data-testid="play-button"
+      disabled={starting || onlineBusy}
+      aria-busy={starting}
+      onClick={onPlay}
+    >
+      {starting && <span className="spinner" data-testid="starting-spinner" aria-hidden="true" />}
+      {starting ? t('title.starting') : label}
+    </button>
+  );
+
   return (
     <main className="title-screen" data-testid="title-screen" data-arena={arena}>
       <div className="title-center">
@@ -206,32 +316,59 @@ export function TitleScreen({
           {arenaName(arena)}
         </p>
         <h1 className="logo">{t('app.title')}</h1>
-        {pending ? (
+        {pending && (
           <PendingMatchBox
             botName={botName}
-            disabled={starting}
+            disabled={starting || onlineBusy}
             onResume={onResume}
             onForfeit={onForfeit}
             initialConfirming={initialConfirming ?? false}
           />
-        ) : (
+        )}
+        {openMatch && !pending && (
+          <OnlineOpenMatchBox
+            match={openMatch}
+            disabled={onlineBusy}
+            onResume={() => void online?.resume()}
+            onForfeit={() => void online?.giveUp()}
+            initialConfirming={initialConfirming ?? false}
+          />
+        )}
+        {onlineOn && !openMatch && (
           <button
             type="button"
             className="btn btn--big"
-            data-testid="play-button"
-            disabled={starting}
-            aria-busy={starting}
-            onClick={onPlay}
+            data-testid="search-button"
+            disabled={starting || onlineBusy || lockReason !== null}
+            onClick={() => void online.search()}
           >
-            {starting && (
-              <span className="spinner" data-testid="starting-spinner" aria-hidden="true" />
-            )}
-            {starting ? t('title.starting') : t('title.fight')}
+            {t('title.fight')}
           </button>
         )}
+        {onlineOn && pending && (
+          <p className="online-lock" data-testid="search-locked">
+            {lockReason}
+          </p>
+        )}
+        {!onlineOn && !pending && playButton(t('title.fight'))}
         {startError !== null && <StartErrorNotice error={startError} onReload={onReload} />}
         {extra}
-        <BotLevelPicker value={botLevel} onChange={onBotLevel} />
+        {onlineOn ? (
+          <section className="practice" data-testid="practice" aria-labelledby="practice-title">
+            <h2 className="practice__title" id="practice-title">
+              {t('title.practice')}
+            </h2>
+            <BotLevelPicker value={botLevel} onChange={onBotLevel} />
+            {!pending && !openMatch && playButton(t('title.practiceStart'))}
+            {openMatch && !pending && (
+              <p className="online-lock" data-testid="practice-locked">
+                {lockReason}
+              </p>
+            )}
+          </section>
+        ) : (
+          <BotLevelPicker value={botLevel} onChange={onBotLevel} />
+        )}
         <div className="mini-deck" data-testid="mini-deck" aria-label={t('title.yourDeck')}>
           {player.deck.map((card) => (
             <div className="mini-deck__card" key={card} data-card={card}>

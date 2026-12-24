@@ -13,6 +13,8 @@
   right: 0;
   z-index: 4;
   display: flex;
+  /* Online notices form a second row; the field keeps clear of the whole header. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 14px
@@ -670,4 +672,84 @@
   font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.25;
+}
+
+/* Online match: notices under the header and the turn clock in the status line. */
+.battle__notices {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.online-notice {
+  padding: 3px 10px;
+  border: 3px solid var(--outline);
+  border-radius: 12px;
+  background: var(--cream);
+  color: var(--outline);
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.online-notice--warn {
+  background: var(--gold);
+}
+
+.online-notice--offline {
+  background: #ffd0b3;
+}
+
+.turn-clock {
+  flex: none;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px;
+  border: 3px solid var(--outline);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--outline);
+  font-family: var(--font-display);
+  line-height: 1;
+}
+
+.turn-clock--theirs {
+  background: #ffd0b3;
+}
+
+.turn-clock__who {
+  font-size: 0.8rem;
+}
+
+.turn-clock__time {
+  min-width: 1.4em;
+  font-size: 1.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.turn-clock--urgent {
+  border-color: #fff;
+  background: #e5322d;
+  color: #fff;
+  box-shadow: 0 0 0 3px var(--outline);
+  animation: clock-pulse 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes clock-pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-clock--urgent {
+    animation: none;
+  }
 }

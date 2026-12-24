@@ -12,6 +12,8 @@ export interface DraftBarProps {
   onInfo: (card: CardId, upgrade?: number) => void;
   /** Shown at the right end of the status line (the player's lives). */
   trailing?: ReactNode;
+  /** The turn clock of an online match; between the turn note and the lives. */
+  clock?: ReactNode;
 }
 
 /** Time the played card needs to fly away; taps are ignored meanwhile (no accidental double pick). */
@@ -34,7 +36,13 @@ interface Ghost {
  * Status line with turn and remaining picks, and the offer cards. The cards lie over the
  * field (D-043); while the opponent is on turn only the status line stays.
  */
-export function DraftBar({ snapshot, onPlay, onInfo, trailing }: DraftBarProps): ReactElement {
+export function DraftBar({
+  snapshot,
+  onPlay,
+  onInfo,
+  trailing,
+  clock,
+}: DraftBarProps): ReactElement {
   const { me, turn, offer, players, picksLeft } = snapshot;
   const myTurn = turn === me && offer !== null;
   const opponent = players[me === 0 ? 1 : 0];
@@ -90,6 +98,7 @@ export function DraftBar({ snapshot, onPlay, onInfo, trailing }: DraftBarProps):
       {/* Bottom line: only a small note while the opponent chooses, plus the own lives. */}
       <div className="draft__status">
         {!myTurn && statusText}
+        {clock}
         {trailing}
       </div>
       {/* The offer lies in the middle of the field, over the free meadow along the centre line. */}
