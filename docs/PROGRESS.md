@@ -16,11 +16,11 @@ Stand: 24.12.2026, 14:25 UTC. Alle drei Meilensteine sind fertig und warten auf 
 
 ## Übersicht
 
-| Meilenstein                     | Branch                         | Pull Request   | Stand                               |
-| ------------------------------- | ------------------------------ | -------------- | ----------------------------------- |
-| M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8 → `main`     | Selbsttest grün, wartet auf Andreas |
-| M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | 9 → M5a-Branch | Selbsttest grün, wartet auf Andreas |
-| M6 Feinschliff                  | `m6-feinschliff` (auf M5b)     | noch keiner    | in Arbeit (siehe unten)             |
+| Meilenstein                     | Branch                         | Pull Request    | Stand                               |
+| ------------------------------- | ------------------------------ | --------------- | ----------------------------------- |
+| M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8 → `main`      | Selbsttest grün, wartet auf Andreas |
+| M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | 9 → M5a-Branch  | Selbsttest grün, wartet auf Andreas |
+| M6 Feinschliff                  | `m6-feinschliff` (auf M5b)     | 10 → M5b-Branch | Selbsttest grün, wartet auf Andreas |
 
 Die Branches bauen aufeinander auf: erst M5a mergen, dann M5b, dann M6. Nach dem Mergen sind Migration und Function
 von Hand einzuspielen: `docs/DEPLOY.md`.
