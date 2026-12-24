@@ -1,4 +1,5 @@
 /** Pure logic of the reward packs (SPEC 7.4, 9.5): which pack is next, what a reward says. */
+import { CARDS, type CardId } from '@rumble-realms/engine';
 import type { PackReward } from '@rumble-realms/shared';
 import type { PackInfo } from '../backend/types.ts';
 import { t } from '../i18n/index.ts';
@@ -48,4 +49,72 @@ export function rewardLine(reward: PackReward, cardUnlocked: boolean): RewardLin
 
 export function packTitle(kind: PackInfo['kind']): string {
   return kind === 'welcome' ? t('pack.welcomeTitle') : t('pack.title');
+}
+
+/** Colour family of the light show: gold, joker, or the rarity of the card (matches the card frames). */
+export type RewardTone = 'gold' | 'joker' | 'common' | 'rare' | 'epic';
+
+export function rewardTone(reward: PackReward): RewardTone {
+  if (reward.kind === 'gold') return 'gold';
+  if (reward.kind === 'jokers') return 'joker';
+  return CARDS[reward.card as CardId]?.rarity ?? 'common';
+}
+
+/** The number that is counted up: copies, gold or jokers. */
+export function rewardAmount(reward: PackReward): number {
+  switch (reward.kind) {
+    case 'cards':
+      return reward.copies;
+    case 'gold':
+      return reward.gold;
+    case 'jokers':
+      return reward.jokers;
+  }
+}
+
+/** The same reward with another amount (for the count-up). */
+export function withAmount(reward: PackReward, n: number): PackReward {
+  switch (reward.kind) {
+    case 'cards':
+      return { ...reward, copies: n };
+    case 'gold':
+      return { ...reward, gold: n };
+    case 'jokers':
+      return { ...reward, jokers: n };
+  }
+}
+
+/** Value of the count-up after `progress` (0..1): eased, never below 1 and never above the target. */
+export function countUpValue(target: number, progress: number): number {
+  const p = Math.min(1, Math.max(0, progress));
+  const eased = 1 - (1 - p) * (1 - p);
+  return Math.min(target, Math.max(1, Math.round(target * eased)));
+}
+
+export interface Particle {
+  /** End offset in px from the chest centre. */
+  dx: number;
+  dy: number;
+  /** Rotation in degrees while flying. */
+  rot: number;
+  /** Start delay in ms. */
+  delay: number;
+}
+
+/** Sparks and confetti around the burst: a fan to the upper half, at most MAX_PARTICLES. */
+export const MAX_PARTICLES = 16;
+export function burstParticles(count: number): Particle[] {
+  const n = Math.min(MAX_PARTICLES, Math.max(0, Math.floor(count)));
+  const out: Particle[] = [];
+  for (let i = 0; i < n; i++) {
+    const angle = Math.PI * (0.08 + (0.84 * (i + 0.5)) / n); // 0..PI = upwards
+    const dist = i % 2 === 0 ? 100 : 70;
+    out.push({
+      dx: Math.round(Math.cos(angle) * dist * 1.3),
+      dy: -Math.round(Math.sin(angle) * dist),
+      rot: (i % 2 === 0 ? 1 : -1) * (120 + i * 25),
+      delay: (i % 4) * 30,
+    });
+  }
+  return out;
 }

@@ -1,12 +1,31 @@
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PackInfo } from '../backend/types.ts';
 import { AppView } from '../App.tsx';
 import { usePackUi } from '../game/packUi.ts';
 import { fakePlayer, viewProps } from './fakes.ts';
 import { PackButton } from './PackButton.tsx';
 import { PackModal, type PackModalProps } from './PackModal.tsx';
-import { nextPack, pickPack, rewardLine, welcomeToOpen } from './packLogic.ts';
+import {
+  burstParticles,
+  countUpValue,
+  MAX_PARTICLES,
+  nextPack,
+  pickPack,
+  rewardAmount,
+  rewardLine,
+  rewardTone,
+  welcomeToOpen,
+  withAmount,
+} from './packLogic.ts';
+import {
+  BURST_MS,
+  LAND_MS,
+  SHAKE_MIN_MS,
+  createPackSequence,
+  type PackCue,
+  type PackPhase,
+} from './packSequence.ts';
 
 const noop = (): void => undefined;
 const match = (id: string): PackInfo => ({ id, kind: 'match' });
@@ -164,5 +183,152 @@ describe('pack dialog in the app', () => {
     expect(usePackUi.getState()).toMatchObject({ open: true, preferId: 'p9' });
     usePackUi.getState().close();
     expect(usePackUi.getState()).toMatchObject({ open: false, preferId: null });
+  });
+});
+
+describe('pack animation logic', () => {
+  it('tone follows the reward kind and the card rarity', () => {
+    expect(rewardTone({ kind: 'gold', gold: 5 })).toBe('gold');
+    expect(rewardTone({ kind: 'jokers', jokers: 1 })).toBe('joker');
+    expect(['common', 'rare', 'epic']).toContain(
+      rewardTone({ kind: 'cards', card: 'musketeer', copies: 1 }),
+    );
+  });
+
+  it('amount helpers and count-up', () => {
+    const r = { kind: 'cards', card: 'bat', copies: 4 } as const;
+    expect(rewardAmount(r)).toBe(4);
+    expect(withAmount(r, 2)).toEqual({ kind: 'cards', card: 'bat', copies: 2 });
+    expect(withAmount({ kind: 'gold', gold: 80 }, 7)).toEqual({ kind: 'gold', gold: 7 });
+    expect(countUpValue(80, 0)).toBe(1);
+    expect(countUpValue(80, 1)).toBe(80);
+    expect(countUpValue(80, 5)).toBe(80);
+    expect(countUpValue(1, 0.5)).toBe(1);
+    expect(countUpValue(80, 0.5)).toBeLessThan(80);
+  });
+
+  it('limits the particles', () => {
+    expect(burstParticles(100)).toHaveLength(MAX_PARTICLES);
+    expect(burstParticles(10)).toHaveLength(10);
+    expect(burstParticles(-3)).toHaveLength(0);
+  });
+});
+
+describe('pack sequence', () => {
+  let phases: PackPhase[];
+  let cues: PackCue[];
+  const make = (reducedMotion = false) =>
+    createPackSequence({
+      reducedMotion,
+      onPhase: (p) => phases.push(p),
+      onCue: (c) => cues.push(c),
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    phases = [];
+    cues = [];
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('fast answer: shakes at least SHAKE_MIN_MS, bursts, lands, shows the reward', () => {
+    const s = make();
+    s.start();
+    s.resolve();
+    expect(s.phase).toBe('shaking');
+    vi.advanceTimersByTime(SHAKE_MIN_MS - 1);
+    expect(s.phase).toBe('shaking');
+    vi.advanceTimersByTime(1);
+    expect(s.phase).toBe('bursting');
+    expect(cues).toEqual(['packShake', 'packOpen']);
+    vi.advanceTimersByTime(LAND_MS);
+    expect(cues).toEqual(['packShake', 'packOpen', 'packReward']);
+    vi.advanceTimersByTime(BURST_MS - LAND_MS);
+    expect(s.phase).toBe('reward');
+    expect(phases).toEqual(['shaking', 'bursting', 'reward']);
+    expect(cues).toHaveLength(3);
+    expect(SHAKE_MIN_MS + BURST_MS).toBeLessThan(2000);
+  });
+
+  it('slow answer: keeps shaking until the reward is there', () => {
+    const s = make();
+    s.start();
+    vi.advanceTimersByTime(5000);
+    expect(s.phase).toBe('shaking');
+    s.resolve();
+    expect(s.phase).toBe('bursting');
+  });
+
+  it('an error calms the chest and the pack can be opened again', () => {
+    const s = make();
+    s.start();
+    vi.advanceTimersByTime(300);
+    s.fail();
+    vi.advanceTimersByTime(5000);
+    expect(s.phase).toBe('closed');
+    cues.length = 0;
+    s.start();
+    expect(s.phase).toBe('shaking');
+    expect(cues).toEqual(['packShake']);
+  });
+
+  it('a tap skips to the end without doubled sounds', () => {
+    const s = make();
+    s.start();
+    s.resolve();
+    vi.advanceTimersByTime(SHAKE_MIN_MS + 100);
+    expect(s.phase).toBe('bursting');
+    s.skip();
+    expect(s.phase).toBe('reward');
+    vi.advanceTimersByTime(5000);
+    expect(cues).toEqual(['packShake', 'packOpen', 'packReward']);
+  });
+
+  it('a tap while the answer is pending skips the burst once it arrives', () => {
+    const s = make();
+    s.start();
+    s.skip();
+    expect(s.phase).toBe('shaking');
+    s.resolve();
+    expect(s.phase).toBe('reward');
+    expect(cues).toEqual(['packShake', 'packReward']);
+  });
+
+  it('reduced motion: no shaking, straight to the reward', () => {
+    const s = make(true);
+    s.start();
+    s.resolve();
+    expect(s.phase).toBe('reward');
+    expect(cues).toEqual(['packReward']);
+  });
+
+  it('works for several packs in a row and leaves no timers behind', () => {
+    const s = make();
+    for (let i = 0; i < 2; i++) {
+      s.start();
+      s.resolve();
+      vi.advanceTimersByTime(SHAKE_MIN_MS + BURST_MS);
+      expect(s.phase).toBe('reward');
+      s.reset();
+      expect(s.phase).toBe('closed');
+    }
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('dispose stops pending timers (dialog closed)', () => {
+    const s = make();
+    s.start();
+    s.resolve();
+    s.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(5000);
+    expect(phases).toEqual(['shaking']);
+  });
+
+  it('starts directly in the reward phase for a given result', () => {
+    const s = createPackSequence({ initialPhase: 'reward', onPhase: () => {}, onCue: () => {} });
+    expect(s.phase).toBe('reward');
+    s.start();
+    expect(s.phase).toBe('reward');
   });
 });
