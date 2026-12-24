@@ -850,7 +850,7 @@ describe('Pilzlinge: Riesenpilz (rebuildField)', () => {
     const unitIds = Array.from({ length: n }, (_, i) => 1 + i);
     s.army = [
       { player: 0, card: 'shroomling', level: 1, round: 1, double, unitIds },
-      { player: 1, card: 'bat', level: 1, round: 1, double: false, unitIds: [20] },
+      { player: 1, card: 'bat', level: 1, round: 1, kind: 'spawn', unitIds: [20] },
     ];
     s.nextUnitId = 21;
     s.activeUpgrades[0].shroomling = mask;

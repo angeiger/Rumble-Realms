@@ -52,6 +52,7 @@ import {
 } from './deckStats.ts';
 import type { DeckCardResults } from './deckStats.ts';
 import { num, pc, table } from './report.ts';
+import type { SpecialKind } from './specials.ts';
 
 export const DEFAULT_BALANCE_SEED = 20260101;
 /** Marks cards whose mean win rate leaves this corridor (SPEC 12: no card above 60 %). */
@@ -145,7 +146,7 @@ function duelBattle(
         card,
         level,
         round: 1,
-        double: false,
+        kind: 'spawn',
         unitIds: ids,
       };
       state.army.push(entry);
@@ -228,8 +229,8 @@ interface MatchResults {
   comebacks: number;
   matchDraws: number;
   picks: number;
-  doublePicks: number;
-  upgradePicks: number;
+  /** Picks per kind of special card. */
+  specialPicks: Record<SpecialKind, number>;
   activeAtEnd: number;
   perRound: RoundField[];
 }
@@ -295,8 +296,7 @@ function playStats(cfg: MatchConfig, r: MatchResults): MatchState {
       const pick = state.lastPick;
       if (pick !== null) {
         r.picks++;
-        if (pick.kind === 'double') r.doublePicks++;
-        if (pick.kind === 'upgrade') r.upgradePicks++;
+        if (pick.kind !== 'spawn') r.specialPicks[pick.kind]++;
         r.perRound[state.round - 1] ??= newRoundField();
         (r.perRound[state.round - 1] as RoundField).forfeited += pick.forfeited;
       }
@@ -343,6 +343,26 @@ function playStats(cfg: MatchConfig, r: MatchResults): MatchState {
   return state;
 }
 
+/** Picks of all special kinds together. */
+function specialSum(r: MatchResults): number {
+  return Object.values(r.specialPicks).reduce((a, b) => a + b, 0);
+}
+
+const SPECIAL_NAMES: Record<SpecialKind, string> = {
+  double: 'Doppelpack',
+  upgrade: 'Upgrade',
+  elite: 'Elite',
+  drum: 'Kriegstrommel',
+  reinforce: 'Nachschub',
+};
+
+/** "Doppelpack 9,0, Upgrade 11,2, ...": share of every special kind in all picks, in percent. */
+function specialShares(r: MatchResults): string {
+  return (Object.keys(SPECIAL_NAMES) as SpecialKind[])
+    .map((kind) => `${SPECIAL_NAMES[kind]} ${pc(r.specialPicks[kind] / r.picks)}`)
+    .join(', ');
+}
+
 function newMatchResults(): MatchResults {
   return {
     matches: 0,
@@ -356,8 +376,7 @@ function newMatchResults(): MatchResults {
     comebacks: 0,
     matchDraws: 0,
     picks: 0,
-    doublePicks: 0,
-    upgradePicks: 0,
+    specialPicks: { double: 0, upgrade: 0, elite: 0, drum: 0, reinforce: 0 },
     activeAtEnd: 0,
     perRound: [],
   };
@@ -596,10 +615,7 @@ function matchesSection(
         pc(r.timeouts / r.rounds),
       ],
       ['Unentschiedene Kämpfe (%)', pc(r.drawRounds / r.rounds)],
-      [
-        'Sonderkarten an allen Picks (%)',
-        `${pc((r.doublePicks + r.upgradePicks) / r.picks)} (Doppelpack ${pc(r.doublePicks / r.picks)}, Upgrade ${pc(r.upgradePicks / r.picks)})`,
-      ],
+      ['Sonderkarten an allen Picks (%)', `${pc(specialSum(r) / r.picks)} (${specialShares(r)})`],
       ['Aktive Upgrades pro Spieler am Matchende, Mittel', num(r.activeAtEnd / (2 * r.matches), 2)],
     ],
   );
@@ -654,7 +670,7 @@ function matchesSection(
     summary: [
       `Matches: ${r.matches}, rounds/match mean ${num(r.rounds / r.matches)} (max ${r.maxRounds}), battle ${num(r.ticks / r.rounds / TICKS_PER_SECOND)} s, time limit ${pc(r.timeouts / r.rounds)} %, draw rounds ${pc(r.drawRounds / r.rounds)} %`,
       `Round 1 winner wins match: ${pc(rate(r.r1WinnerWins, r.r1Decisive))} %, in ${mirror.matches} mirror matches ${pc(mirrorRate)} % (theory ${pc(theory)} %), comebacks ${pc(rate(r.comebacks, r.r1Decisive))} %`,
-      `Special picks ${pc((r.doublePicks + r.upgradePicks) / r.picks)} %, active upgrades per player ${num(r.activeAtEnd / (2 * r.matches), 2)}, max forfeited units in a round ${first}`,
+      `Special picks ${pc(specialSum(r) / r.picks)} %, active upgrades per player ${num(r.activeAtEnd / (2 * r.matches), 2)}, max forfeited units in a round ${first}`,
       `Most units alive at once: ${peak} (one side ${peakSide}), most summons in one battle ${summons}`,
     ],
   };

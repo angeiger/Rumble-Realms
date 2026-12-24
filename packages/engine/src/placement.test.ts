@@ -21,7 +21,7 @@ function army(cards: [PlayerIndex, CardId][], firstId = 1): ArmyEntry[] {
   return cards.map(([player, card]) => {
     const unitIds: number[] = [];
     for (let i = 0; i < CARDS[card].count; i++) unitIds.push(id++);
-    return { player, card, level: 1, round: 1, double: false, unitIds };
+    return { player, card, level: 1, round: 1, kind: 'spawn', unitIds };
   });
 }
 

@@ -235,7 +235,7 @@ describe('offers', () => {
       card: 'knight',
       level: 1,
       round: 1,
-      double: false,
+      kind: 'spawn',
       unitIds: [900, 901],
     });
     b.nextUnitId = 902;
@@ -672,7 +672,7 @@ describe('growing army (D-046, D-053)', () => {
     for (let i = 0; i < 29; i++) {
       const unitIds = [id, id + 1, id + 2, id + 3, id + 4];
       id += 5;
-      s.army.push({ player: 0, card: 'skeleton', level: 1, round: 1, double: false, unitIds });
+      s.army.push({ player: 0, card: 'skeleton', level: 1, round: 1, kind: 'spawn', unitIds });
     }
     s.nextUnitId = id;
     // More skeletons join the end of the same rank (D-070) and find no row at all.
@@ -700,7 +700,7 @@ describe('growing army (D-046, D-053)', () => {
     for (let i = 0; i < 28; i++) {
       const unitIds = [id, id + 1, id + 2, id + 3, id + 4];
       id += 5;
-      s.army.push({ player: 0, card: 'skeleton', level: 1, round: 1, double: false, unitIds });
+      s.army.push({ player: 0, card: 'skeleton', level: 1, round: 1, kind: 'spawn', unitIds });
     }
     s.nextUnitId = id;
     s.draft.offer = { player: 0, slots: [{ kind: 'spawn', card: 'archer' }] };

@@ -217,7 +217,7 @@ describe('offers with special cards (SPEC 4.3)', () => {
         card: 'knight',
         level: 1,
         round: 1,
-        double: false,
+        kind: 'spawn',
         unitIds: [5000 + 2 * i, 5001 + 2 * i],
       });
     }

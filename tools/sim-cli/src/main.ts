@@ -40,6 +40,8 @@ import {
 import type { DecisionTimes } from './botDuel.ts';
 import { ci95 } from './deckStats.ts';
 import type { BalancePart } from './balance.ts';
+import { SPECIAL_KINDS, runSpecialValue, tallyText } from './specials.ts';
+import type { SpecialKind } from './specials.ts';
 import { DEFAULT_TUNE_SEED, runTune } from './tune.ts';
 import type {
   BattleEvent,
@@ -47,6 +49,7 @@ import type {
   CardId,
   MatchConfig,
   MatchState,
+  OfferKind,
   OfferSlot,
   PlayerConfig,
   UpgradeIndex,
@@ -61,6 +64,7 @@ const DEFAULT_ROBUST_MATCHES = 10000;
 const NAMES = ['A', 'B'] as const;
 const DEFAULT_BOT_MATCHES = 100;
 const DEFAULT_BOT_SEED = 9500;
+const DEFAULT_SPECIAL_MATCHES = 200;
 
 class UsageError extends Error {}
 
@@ -114,6 +118,12 @@ Commands:
             --seed N        seed of the first match, then +1 per match (default ${DEFAULT_BOT_SEED})
             --out PATH      also write the result into the bot section of this Markdown file
                             (e.g. docs/BALANCE.md; \`balance\` keeps that section)
+  specials  Value of the special cards: win rate of a player who takes one against the best other
+          card of the same offer, from the same state (medium bots, random decks, all upgrades)
+            --kind K        ${SPECIAL_KINDS.join(', ')} (default: all)
+            --matches N     offers per kind, two match ends each (default ${DEFAULT_SPECIAL_MATCHES})
+            --level N       level 1..${MAX_LEVEL} of all cards (default 1)
+            --seed N        start seed (default ${DEFAULT_SEED})
   golden  Print the JSON for packages/engine/src/golden/replay.json (use: pnpm --silent sim golden > file)
 
 Default decks: ${START_DECK.join(', ')}
@@ -192,11 +202,20 @@ function upgradeName(card: CardId, index: UpgradeIndex): string {
 }
 
 function slotText(slot: OfferSlot): string {
-  if (slot.kind === 'double') return `double pack ${slot.card}`;
-  if (slot.kind === 'upgrade') {
-    return `upgrade ${slot.card} #${slot.upgrade + 1} ${upgradeName(slot.card, slot.upgrade)}`;
+  switch (slot.kind) {
+    case 'spawn':
+      return slot.card;
+    case 'double':
+      return `double pack ${slot.card}`;
+    case 'elite':
+      return `elite ${slot.card}`;
+    case 'upgrade':
+      return `upgrade ${slot.card} #${slot.upgrade + 1} ${upgradeName(slot.card, slot.upgrade)}`;
+    case 'drum':
+      return 'war drum';
+    case 'reinforce':
+      return 'reinforcements';
   }
-  return slot.card;
 }
 
 /** Active upgrades of one player, e.g. "skeleton.rattle_gang, tnt.short_fuse" or "none". */
@@ -303,7 +322,7 @@ function runMatch(args: string[]): void {
       if (pick !== null && chosen !== undefined) {
         const lost = pick.forfeited > 0 ? `, ${pick.forfeited} forfeited` : '';
         const units =
-          pick.kind === 'upgrade'
+          pick.kind === 'upgrade' || pick.kind === 'reinforce'
             ? `+${pick.spawned.length} units`
             : `${pick.spawned.length} units`;
         draftLines.push(
@@ -320,7 +339,7 @@ function runMatch(args: string[]): void {
     const battle = startBattle(state);
     const count = countArmy(state);
     const cards = [0, 0];
-    for (const entry of state.army) cards[entry.player]!++;
+    for (const entry of state.army) if (entry.kind !== 'reinforce') cards[entry.player]!++;
     console.log(
       `  Army at battle start: ${armyText(count, 0)} from ${cards[0]} cards, ` +
         `${armyText(count, 1)} from ${cards[1]} cards`,
@@ -373,7 +392,14 @@ function runRobust(args: string[]): number {
   let timeouts = 0;
   let drawRounds = 0;
   const wins = { a: 0, b: 0, draw: 0 };
-  const pickKinds = { spawn: 0, double: 0, upgrade: 0 };
+  const pickKinds: Record<OfferKind, number> = {
+    spawn: 0,
+    double: 0,
+    upgrade: 0,
+    elite: 0,
+    drum: 0,
+    reinforce: 0,
+  };
   let activeAtEnd = 0;
   const started = performance.now();
 
@@ -436,10 +462,12 @@ function runRobust(args: string[]): number {
     `Match wins: A ${wins.a} (${pct(wins.a, matches)}), B ${wins.b} (${pct(wins.b, matches)}), ` +
       `draw ${wins.draw} (${pct(wins.draw, matches)})`,
   );
-  const allPicks = pickKinds.spawn + pickKinds.double + pickKinds.upgrade;
+  const allPicks = Object.values(pickKinds).reduce((a, b) => a + b, 0);
   console.log(
-    `Picks: ${allPicks}, special cards ${pct(pickKinds.double + pickKinds.upgrade, allPicks)} ` +
-      `(double packs ${pct(pickKinds.double, allPicks)}, upgrades ${pct(pickKinds.upgrade, allPicks)})`,
+    `Picks: ${allPicks}, special cards ${pct(allPicks - pickKinds.spawn, allPicks)} ` +
+      `(double packs ${pct(pickKinds.double, allPicks)}, upgrades ${pct(pickKinds.upgrade, allPicks)}, ` +
+      `elite ${pct(pickKinds.elite, allPicks)}, war drums ${pct(pickKinds.drum, allPicks)}, ` +
+      `reinforcements ${pct(pickKinds.reinforce, allPicks)})`,
   );
   console.log(
     `Active upgrades per player at match end: mean ${(activeAtEnd / (2 * matches)).toFixed(2)}`,
@@ -706,6 +734,37 @@ function runBotsCommand(args: string[]): number {
   return 0;
 }
 
+// ---------------------------------------------------------------------------
+// specials
+// ---------------------------------------------------------------------------
+
+function runSpecialsCommand(args: string[]): number {
+  const options = parseOptions(args, ['--kind', '--matches', '--level', '--seed'], []);
+  const kind = options.get('--kind');
+  if (kind !== undefined && !(SPECIAL_KINDS as readonly unknown[]).includes(kind)) {
+    throw new UsageError(`--kind must be one of ${SPECIAL_KINDS.join(', ')}.`);
+  }
+  const matches = intOption(options, '--matches', DEFAULT_SPECIAL_MATCHES, 1, 1_000_000);
+  const level = intOption(options, '--level', 1, 1, MAX_LEVEL);
+  const seed = intOption(options, '--seed', DEFAULT_SEED, 0, 1_000_000_000);
+  for (const k of kind === undefined ? SPECIAL_KINDS : [kind as SpecialKind]) {
+    const started = performance.now();
+    const r = runSpecialValue(k, matches, seed, level);
+    console.log(tallyText(k, r.all));
+    r.byRound.forEach((t, i) => console.log(tallyText(`  round ${i + 1}${i === 2 ? '+' : ''}`, t)));
+    if (k !== 'drum' && k !== 'reinforce') {
+      for (const [count, t] of [...r.byCount].sort((a, b) => a[0] - b[0])) {
+        console.log(tallyText(`  card with ${count} unit${count === 1 ? '' : 's'}`, t));
+      }
+    }
+    console.log(
+      `  active upgrades per player at match end ${r.activeUpgrades.toFixed(2)}, ` +
+        `run time ${((performance.now() - started) / 1000).toFixed(1)} s`,
+    );
+  }
+  return 0;
+}
+
 /** docs/BALANCE.md in the repo root, wherever pnpm runs the script from. */
 function defaultBalancePath(): string {
   return fileURLToPath(new URL('../../../docs/BALANCE.md', import.meta.url));
@@ -736,6 +795,8 @@ function main(argv: string[]): number {
         return runTuneCommand(rest);
       case 'bots':
         return runBotsCommand(rest);
+      case 'specials':
+        return runSpecialsCommand(rest);
       case 'golden':
         parseOptions(rest, [], []);
         console.log(JSON.stringify(createGoldenReplay(), null, 2));
