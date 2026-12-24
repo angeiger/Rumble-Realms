@@ -138,6 +138,9 @@ export class SpriteAtlas {
   private resolution = 0;
   private fontScale = 0;
   private target: RenderTexture | null = null;
+  /** Former atlases: Pixi still holds on to the last one until the new one has been drawn. */
+  private retired: RenderTexture[] = [];
+  private retiredFrames = 0;
 
   constructor(renderer: Renderer, font: NumberFont) {
     this.renderer = renderer;
@@ -327,11 +330,22 @@ export class SpriteAtlas {
     copies.destroy({ children: true });
     shader?.destroy();
     smooth.destroy(true);
-    this.target?.destroy(true);
+    if (this.target !== null) this.retired.push(this.target);
+    this.retiredFrames = 0;
     this.target = target;
   }
 
+  /** To be called before every frame; frees former atlases once the new one is in use. */
+  sweep(): void {
+    if (this.retired.length === 0 || this.retiredFrames++ === 0) return;
+    for (const t of this.retired) t.destroy(true);
+    this.retired = [];
+  }
+
+  /** To be called after the renderer is gone. */
   destroy(): void {
+    for (const t of this.retired) t.destroy(true);
+    this.retired = [];
     if (this.rawFx !== null) destroyEffectTextures(this.rawFx);
     this.rawFx = null;
     this.target?.destroy(true);

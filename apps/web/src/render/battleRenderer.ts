@@ -277,6 +277,7 @@ class Scene implements BattleRenderer {
   private readonly tick = (ticker: { deltaMS: number; elapsedMS: number }): void => {
     if (this.destroyed) return;
     if (this.governor.frame(ticker.elapsedMS)) this.applyQuality();
+    this.atlas.sweep();
     const t0 = performance.now();
     const dt = ticker.deltaMS;
     const frame = this.session.advance(dt);
@@ -473,8 +474,9 @@ class Scene implements BattleRenderer {
     this.app.canvas.removeEventListener('webglcontextrestored', this.redrawTextures);
     this.views.destroy();
     this.effects.destroy();
-    this.backdrop.texture.destroy(true);
-    this.atlas.destroy();
+    const backdrop = this.backdrop.texture;
     this.app.destroy(DESTROY_RENDERER, { children: true });
+    backdrop.destroy(true);
+    this.atlas.destroy();
   }
 }
