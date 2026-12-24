@@ -57,13 +57,20 @@ async function myTurn(page: Page): Promise<boolean> {
   return bar.evaluateAll((els) => els[0]?.getAttribute('data-my-turn') === 'true');
 }
 
-/** Plays the first card for whoever is on turn until `done` says stop. */
+/**
+ * Plays the first card for whoever is on turn until `done` says stop. Two software-rendered
+ * battles leave about 8 frames per second, where one click takes 3 s: it gets most of a turn.
+ */
 async function playUntil(pages: readonly Page[], done: () => Promise<boolean>): Promise<void> {
   while (!(await done())) {
+    const over = await Promise.all(pages.map((p) => p.getByTestId('result-title').isVisible()));
+    if (over.every(Boolean) && !(await done())) {
+      throw new Error('The match ended before the test got to the point it was waiting for.');
+    }
     for (const page of pages) {
       if (!(await myTurn(page))) continue;
       const card = page.getByTestId('offer-card-0');
-      if (await card.isVisible()) await card.click({ timeout: 2_000 }).catch(() => undefined);
+      if (await card.isVisible()) await card.click({ timeout: 12_000 }).catch(() => undefined);
     }
     await (pages[0] as Page).waitForTimeout(100);
   }
