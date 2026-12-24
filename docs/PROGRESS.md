@@ -4,7 +4,7 @@
 Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
 in `docs/DECISIONS.md` (D-098, D-099).
 
-Stand: 24.12.2026, 10:52 UTC. Branch im Hauptordner: `m5b-online-kaempfe`.
+Stand: 24.12.2026, 11:20 UTC. Branch im Hauptordner: `m5b-online-kaempfe`.
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
@@ -15,11 +15,11 @@ Stand: 24.12.2026, 10:52 UTC. Branch im Hauptordner: `m5b-online-kaempfe`.
 
 ## Übersicht
 
-| Meilenstein                     | Branch                         | Pull Request | Stand                               |
-| ------------------------------- | ------------------------------ | ------------ | ----------------------------------- |
-| M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8 → `main`   | Selbsttest grün, wartet auf Andreas |
-| M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | noch keiner  | Code vollständig, Gate läuft        |
-| M6 Feinschliff                  | `m6-feinschliff` (auf M5b)     | noch keiner  | angefangen, pausiert (siehe unten)  |
+| Meilenstein                     | Branch                         | Pull Request   | Stand                               |
+| ------------------------------- | ------------------------------ | -------------- | ----------------------------------- |
+| M5a Freunde, Rangliste, Meister | `m5a-freunde-rangliste`        | 8 → `main`     | Selbsttest grün, wartet auf Andreas |
+| M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | 9 → M5a-Branch | Selbsttest grün, wartet auf Andreas |
+| M6 Feinschliff                  | `m6-feinschliff` (auf M5b)     | noch keiner    | angefangen, pausiert (siehe unten)  |
 
 Die Branches bauen aufeinander auf: erst M5a mergen, dann M5b, dann M6. Nach dem Mergen sind Migration und Function
 von Hand einzuspielen: `docs/DEPLOY.md`.
@@ -35,12 +35,16 @@ fünf Agenten die VM auslasteten; einzeln wiederholt ist er grün, in der CI auf
 Alle Pakete sind auf `m5b-online-kaempfe` zusammengeführt: Vertrag, Server-Logik, Datenbank mit Realtime, App-Logik,
 Oberfläche. Regeln und Zeiten stehen in D-099.
 
-- [x] Pakete gemergt, README, `docs/DEPLOY.md` und `docs/M4-BACKEND.md` angepasst
-- [x] Typecheck und Lint über das ganze Repo, Backend-Tests (58) gegen den lokalen Stack
-- [ ] Browser-Tests mit zwei Spielern (`apps/web/e2e/online.server.e2e.ts`), noch nie grün gelaufen
-- [ ] Gesamter Gate-Lauf
-- [ ] Review des Unterschieds zu M5a
-- [ ] Pull Request auf Basis `m5a-freunde-rangliste`, CI grün
+**Selbsttest vom 24.12.2026, alles grün:** Lint, Typecheck, 1336 Unit-Tests (Engine 540, Server-Logik 285, App 479,
+Werkzeuge 32), 1239 SQL-Prüfungen, Deno-Prüfung (36), Robustheitslauf, Build, 58 Backend-Tests mit echtem Realtime und vier
+neue Browser-Tests mit zwei Spielern (`apps/web/e2e/online.server.e2e.ts`). Die älteren Browser-Tests (mit und ohne
+Server) liefen für M5b nur in der CI, dort grün. Ob die CI auf dem letzten Commit grün ist, steht im Pull Request 9.
+
+Vier Tests waren unterwegs rot, jedes Mal wegen zu knapper Zeitgrenzen, nie wegen eines falschen Ergebnisses: Klicks im
+Zwei-Spieler-Test, zwei Server-Tests ganzer Matches, ein Test der Spielsitzung. Sie haben jetzt eigene Grenzen.
+
+Nicht geprüft: echte Handys und das echte Supabase-Projekt. Am Gerät ansehen: Herausforderung, verschickter Link und
+Suche mit zwei Handys, Handy mitten im Match sperren, WLAN kurz ausschalten.
 
 Bekannte Lücken:
 
@@ -99,4 +103,7 @@ Alle unter `.claude/worktrees/`, nur in dieser VM: `gate` (Gate-Läufe), `m5b-�
 
 ## Nächster Schritt
 
-M5b-Gate beenden und den Pull Request öffnen. Danach anhalten.
+1. **Andreas:** M5a (Pull Request 8) testen und mergen. **Dann in Pull Request 9 das Ziel umstellen:** oben neben dem Titel
+   **Edit**, bei **base** `main` wählen. Ohne das landet M5b nur im M5a-Branch und nicht in `main`. Danach 9 testen und
+   mergen, zum Schluss einmal die Schritte in `docs/DEPLOY.md`.
+2. **Neuer Chat:** mit M6 weitermachen, Liste „Offen für M6“ oben, Punkt 1. Es läuft kein Agent mehr.
