@@ -248,6 +248,9 @@ export async function mountPerfHarness(root: HTMLElement): Promise<void> {
 
   // The first frame renders everything once and hands us the application.
   step();
+  // The decks of this battle are unknown: the first frame asks for the figures it needs.
+  await renderer.artReady();
+  step();
   const setupMs = performance.now() - setupStart;
   if (app === null) throw new Error('No application');
   const pixi = app as Application;

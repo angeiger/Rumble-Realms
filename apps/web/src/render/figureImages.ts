@@ -1,10 +1,12 @@
 /**
- * Renders a unit figure once into an image (for cards, dialogs, ...) so that the UI does
+ * Pictures of the figures for cards, dialogs and so on: the rendered portrait where there is one
+ * (`portraitUrl`). Otherwise the old drawing is rendered once into an image, so that the UI does
  * not need its own WebGL canvas. Results are cached per (card, team). Without WebGL or
  * DOM (tests, SSR) the promise resolves to an empty string and the UI shows a placeholder.
  */
 import type { CardId } from '@rumble-realms/engine';
 import { Application, Graphics } from 'pixi.js';
+import { portraitUrl } from './artManifest.ts';
 import { DESTROY_RENDERER } from './destroy.ts';
 import { drawFigure, FIGURE_BOX, type Team } from './figures.ts';
 
@@ -65,7 +67,7 @@ async function renderFigure(card: CardId, team: Team): Promise<string> {
   }
 }
 
-/** Data URL (PNG) of the standing figure without team ring, or '' if it cannot be drawn. */
+/** Data URL (PNG) of the drawing of the standing figure without team ring, or '' if it cannot be drawn. */
 export function getFigureImage(card: CardId, team: Team): Promise<string> {
   const key = `${card}:${team}`;
   const hit = cache.get(key);
@@ -82,7 +84,26 @@ export function getFigureImage(card: CardId, team: Team): Promise<string> {
   return result;
 }
 
-/** Renders all figures of `cards` in the background so that cards show them instantly. */
+/** Prepares the drawings of those `cards` that have no portrait. */
+export function preloadDrawings(cards: readonly CardId[], team: Team = 'own'): void {
+  for (const card of cards) if (portraitUrl(card, team) === null) void getFigureImage(card, team);
+}
+
+/** Portraits fetched in advance; the references keep them in memory. */
+const portraits = new Map<string, HTMLImageElement>();
+
+/** Gets the pictures of all `cards` ready in the background, so that cards show them instantly. */
 export function preloadFigures(cards: readonly CardId[], team: Team = 'own'): void {
-  for (const card of cards) void getFigureImage(card, team);
+  preloadDrawings(cards, team);
+  if (typeof Image === 'undefined') return;
+  for (const card of cards) {
+    const url = portraitUrl(card, team);
+    if (url === null || portraits.has(url)) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    // Without a net: the next time.
+    img.onerror = () => portraits.delete(url);
+    portraits.set(url, img);
+  }
 }

@@ -4,6 +4,9 @@ export function mountHarness(root: HTMLElement, name: string): void {
     case 'figures':
       void import('./figuresHarness.ts').then((m) => m.mountFiguresHarness(root));
       return;
+    case 'clips':
+      void import('./clipsHarness.ts').then((m) => m.mountClipsHarness(root));
+      return;
     case 'canvas':
       void import('./canvasHarness.tsx').then((m) => m.mountCanvasHarness(root));
       return;

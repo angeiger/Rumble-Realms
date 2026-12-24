@@ -59,6 +59,12 @@
   background: rgb(20 23 46 / 0.18);
 }
 
+/* Rendered portraits are square and have some air around the figure, so they are a bit bigger. */
+.card .figure--portrait {
+  height: 84px;
+  aspect-ratio: 1;
+}
+
 .card__level,
 .card__count {
   position: absolute;
@@ -297,6 +303,10 @@
   height: 56px;
 }
 
+.card--upgrade .figure--portrait {
+  height: 62px;
+}
+
 .card__unit {
   padding-top: 4px;
   font-size: 0.7rem;
@@ -365,6 +375,11 @@
   width: auto;
   aspect-ratio: 100 / 110;
   filter: drop-shadow(0 3px 0 rgb(20 23 46 / 0.35));
+}
+
+.detail__art .figure--portrait {
+  height: 142px;
+  aspect-ratio: 1;
 }
 
 .detail__name {

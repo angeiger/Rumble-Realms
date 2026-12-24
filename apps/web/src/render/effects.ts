@@ -525,7 +525,7 @@ export class Effects implements NumberSink {
     }
   }
 
-  /** Starts a projectile of `card`'s kind at the shooter's position. */
+  /** Starts a projectile of `card`'s kind at (`sx`, `sy`), the tip of the weapon. */
   shot(
     id: number,
     card: CardId,
@@ -545,7 +545,7 @@ export class Effects implements NumberSink {
       p.launchTick = launchTick;
       p.impactTick = Math.max(impactTick, launchTick + 1);
       p.x0 = sx;
-      p.y0 = sy - this.cell * 0.55;
+      p.y0 = sy;
       p.x1 = tx;
       p.y1 = ty - this.cell * 0.45;
       p.trailMs = 0;
