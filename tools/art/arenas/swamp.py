@@ -131,6 +131,8 @@ def growth(b):
         if k % 2:
             b.put(tip, "#7a4a2c", c, r, 0.05, 0, 1.0, 0.016)
     for k, (c, r) in enumerate(props.border(rnd, 26, 0.7, 2.6)):
+        if 4.0 < c < 8.0 and r < 0:  # nothing in front of the skull
+            continue
         g = ("#5fe0c0:glow:0.55", "#b48cf0:glow:0.5", "#5fe0c0:glow:0.55")[k % 3]
         s = 0.75 + 0.6 * rnd.rand()
         b.group(mushroom_parts(k % 3, g), c, r, rnd.rand() * 50 - 25, s, 0.08, 0.024)

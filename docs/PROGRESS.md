@@ -13,17 +13,17 @@ STOPPs nicht zu warten, sondern bis zu seinem Stopp durchzuarbeiten**, auch übe
 wird nichts. Bedienung der Pipeline: `tools/art/README.md`; Blender liegt in `~/tools/blender-venv`, Rohbilder in
 `~/.cache/rr-art`.
 
-| Schritt                                                    | Stand                                               |
-| ---------------------------------------------------------- | --------------------------------------------------- |
-| Phase 0: Branch, Worktree, Blender (`bpy` 5.3.1), Testbild | fertig                                              |
-| Pipeline (`tools/art`)                                     | fertig, rund 2 Minuten Rechenzeit je Figur          |
-| Phase 1: `knight`, `archer`, `bat`                         | gerendert, zwei Runden Kritik, im Repo              |
-| Phase 1: Arena 1 (`arenas/meadow.py`)                      | Entwurf fertig, volle Größe in Arbeit               |
-| Phase 1/2: Einbindung (Atlas, Laden, Animationslogik)      | an Subagent, Branch `m8-paket-technik`              |
-| Phase 3: übrige 17 Figuren                                 | `skeleton`, `zombie`, `summoned_skeleton` in Arbeit |
-| Phase 4: Arenen 2 bis 5                                    | offen                                               |
-| Phase 5: Effekte                                           | offen                                               |
-| Phase 6: Abschluss                                         | offen                                               |
+| Schritt                                                    | Stand                                                                                                                 |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Phase 0: Branch, Worktree, Blender (`bpy` 5.3.1), Testbild | fertig                                                                                                                |
+| Pipeline (`tools/art`)                                     | fertig, rund 2 Minuten Rechenzeit je Figur                                                                            |
+| Phase 1: `knight`, `archer`, `bat`                         | gerendert, zwei Runden Kritik, im Repo                                                                                |
+| Phase 1: Arena 1 (`arenas/meadow.py`)                      | fertig, im Repo                                                                                                       |
+| Phase 1/2: Einbindung (Atlas, Laden, Animationslogik)      | Subagent, Branch `m8-paket-technik`, zwei Zwischenstände committet                                                    |
+| Phase 3: übrige 17 Figuren                                 | 9 fertig; golem, mini_golem, beetle, whelp, pyromancer, necromancer, ghost, frost_shaman modelliert und im Vollrender |
+| Phase 4: Arenen 2 bis 5                                    | modelliert, Vorschau gut, Vollrender in der Warteschlange                                                             |
+| Phase 5: Effekte                                           | offen                                                                                                                 |
+| Phase 6: Abschluss                                         | offen                                                                                                                 |
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
