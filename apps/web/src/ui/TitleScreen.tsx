@@ -355,7 +355,6 @@ export function TitleScreen({
         {!onlineOn && !pending && playButton(t('title.fight'))}
         {startError !== null && <StartErrorNotice error={startError} onReload={onReload} />}
         {extra}
-        <InstallCard gamesPlayed={player.gamesPlayed} />
         {onlineOn ? (
           <section className="practice" data-testid="practice" aria-labelledby="practice-title">
             <h2 className="practice__title" id="practice-title">
@@ -383,6 +382,8 @@ export function TitleScreen({
             </div>
           ))}
         </div>
+        {/* Last, so that it never pushes the choice of the opponent off a small screen. */}
+        <InstallCard gamesPlayed={player.gamesPlayed} />
       </div>
     </main>
   );
