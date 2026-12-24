@@ -8,6 +8,9 @@
  * (`createMemoryStore({ data })`); loading checks every row like the table constraints and
  * drops what does not fit, unusable data gives an empty store.
  *
+ * The online part (OnlineStore) is in memoryOnline.ts. Its rows (matches between humans,
+ * invitations, queue) are NOT part of the snapshot: the local mode has only one player.
+ *
  * No runtime dependencies besides the engine; runs in the browser, in Node and in Deno.
  */
 import {
@@ -32,15 +35,19 @@ import type {
   ProfileRow,
 } from '../protocol.ts';
 import { USERNAME_PATTERN } from '../username.ts';
-import type {
-  FinishMatchInput,
-  FinishMatchOutput,
-  MatchResult,
-  MatchRow,
-  Store,
-  StoreErrorCode,
-  StoreResult,
-} from './store.ts';
+import {
+  copySetup,
+  done,
+  fail,
+  INT32_MAX,
+  isEngineVersion,
+  isInt,
+  isPicks,
+  isSeed,
+} from './memoryChecks.ts';
+import { createMemoryOnline } from './memoryOnline.ts';
+import type { OnlineStore, SideBooking } from './onlineStore.ts';
+import type { FinishMatchInput, FinishMatchOutput, MatchResult, MatchRow, Store } from './store.ts';
 
 // ---------------------------------------------------------------------------
 // Limits of the database columns (supabase/migrations, section 1)
@@ -50,8 +57,6 @@ import type {
 const CARD_ID_PATTERN = /^[a-z][a-z0-9_]{0,31}$/;
 /** `matches.bot_profile`. */
 const BOT_PROFILE_PATTERN = /^[a-z][a-z0-9-]{0,47}$/;
-/** Largest value of a SQL `integer` column or parameter. */
-const INT32_MAX = 2147483647;
 const FIRST_ARENA = ARENAS[0]?.id ?? 1;
 const LAST_ARENA = ARENAS[ARENAS.length - 1]?.id ?? FIRST_ARENA;
 const MATCH_RESULTS: readonly MatchResult[] = ['pending', 'a_won', 'b_won', 'draw', 'abandoned'];
@@ -91,7 +96,7 @@ export interface MemoryFriendshipRow {
   status: FriendshipStatus;
 }
 
-/** The whole state as plain JSON (`snapshot`). Rows are in the order they were created. */
+/** The state without the online part as plain JSON (`snapshot`). Rows are in the order they were created. */
 export interface MemoryStoreData {
   format: typeof MEMORY_STORE_FORMAT;
   /** Counter of the default id generator. */
@@ -114,9 +119,14 @@ export interface MemoryStoreOptions {
    * `sequentialId` of a counter that is part of the snapshot (deterministic for tests).
    */
   newId?: () => string;
+  /**
+   * Clock of the online part in milliseconds, must never go back (the database's `now()`).
+   * Tests pass their own to move time forward. Default: `Date.now`.
+   */
+  now?: () => number;
 }
 
-export interface MemoryStore extends Store {
+export interface MemoryStore extends Store, OnlineStore {
   /**
    * Creates an account like the database trigger for new users: profile (Elo `ELO.start`,
    * no gold, no jokers, arena 1, no name), the start cards at level 1 with `STARTER_COPIES`
@@ -130,7 +140,7 @@ export interface MemoryStore extends Store {
   listPacks(user: string): Promise<PackRow[]>;
   /** The `friendships` rows of the player (both directions, both states), oldest first. */
   listFriendships(user: string): Promise<MemoryFriendshipRow[]>;
-  /** The whole state as plain JSON (a fresh copy). */
+  /** The state without the online part (see file comment) as plain JSON (a fresh copy). */
   snapshot(): MemoryStoreData;
   /**
    * TEST HELPER (also for a local cheat menu, never for game logic): overwrites fields of the
@@ -173,10 +183,6 @@ function isPlainObject(value: unknown): value is Obj {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isInt(value: unknown, min: number, max: number): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
-}
-
 function isCardIdFormat(value: unknown): value is string {
   return typeof value === 'string' && CARD_ID_PATTERN.test(value);
 }
@@ -187,18 +193,6 @@ function isBotLevel(value: unknown): value is BotLevelId {
 
 function isBotProfileFormat(value: unknown): value is string {
   return typeof value === 'string' && BOT_PROFILE_PATTERN.test(value);
-}
-
-function isSeed(value: unknown): value is number {
-  return isInt(value, 0, Number.MAX_SAFE_INTEGER);
-}
-
-function isEngineVersion(value: unknown): value is number {
-  return isInt(value, 1, INT32_MAX);
-}
-
-function isPicks(value: unknown): value is number[] {
-  return Array.isArray(value) && (value as unknown[]).every((p) => isInt(p, 0, INT32_MAX));
 }
 
 function lowerName(name: string): string {
@@ -297,12 +291,6 @@ function setupOf(v: unknown): PlayerConfig | null {
     setup.upgrades = upgrades;
   }
   return setup;
-}
-
-function copySetup(s: PlayerConfig): PlayerConfig {
-  const copy: PlayerConfig = { deck: [...s.deck], levels: { ...s.levels } };
-  if (s.upgrades !== undefined) copy.upgrades = { ...s.upgrades };
-  return copy;
 }
 
 /** A match row (table `matches`), or null. */
@@ -569,14 +557,6 @@ interface UserState {
   deck: string[] | null;
 }
 
-function fail<T>(code: StoreErrorCode): StoreResult<T> {
-  return { ok: false, code };
-}
-
-function done<T>(value: T): StoreResult<T> {
-  return { ok: true, value };
-}
-
 export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore {
   const data = loadMemoryStoreData(options.data);
   const users = new Map<string, UserState>();
@@ -597,11 +577,12 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
 
   const generate = options.newId ?? (() => sequentialId(nextId++));
 
-  /** A fresh id that no match and no pack uses yet. */
+  /** A fresh id that no match, pack or invitation uses yet. */
   function freshId(): string {
     for (let i = 0; i < ID_ATTEMPTS; i++) {
       const id = generate();
-      if (typeof id === 'string' && id.length > 0 && !matches.has(id) && !packs.has(id)) return id;
+      const used = matches.has(id) || packs.has(id) || online.hasId(id);
+      if (typeof id === 'string' && id.length > 0 && !used) return id;
     }
     throw new Error('MemoryStore: the id generator gives no unused id');
   }
@@ -653,7 +634,62 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
     return u;
   }
 
+  /** Snapshot of the player's deck for a new match; null if the deck is broken. */
+  function setupOfUser(user: string): PlayerConfig | null {
+    const u = users.get(user);
+    if (u === undefined || u.deck === null) return null;
+    const levels: Partial<Record<CardId, number>> = {};
+    const upgrades: Partial<Record<CardId, number>> = {};
+    for (const id of u.deck) {
+      const c = u.cards.get(id);
+      if (c === undefined) return null;
+      levels[id as CardId] = c.level;
+      upgrades[id as CardId] = c.unlocked_upgrades;
+    }
+    return { deck: [...u.deck] as CardId[], levels, upgrades };
+  }
+
+  /** Books one player's side of a finished match: profile and reward pack. */
+  function book(user: string, matchId: string, side: SideBooking) {
+    const p = userOrThrow(user).profile;
+    const { elo: oldElo, highest_arena: oldArena } = p;
+    p.elo = Math.max(0, p.elo + side.eloDelta);
+    p.games_played++;
+    p.highest_arena = Math.max(p.highest_arena, side.arena);
+    p.gold += side.gold;
+    let packId: string | null = null;
+    if (side.withPack) {
+      packId = freshId();
+      packs.set(packId, {
+        id: packId,
+        user_id: user,
+        kind: 'match',
+        match_id: matchId,
+        opened: false,
+        contents: null,
+      });
+    }
+    return {
+      eloDelta: p.elo - oldElo,
+      gold: side.gold,
+      arenaUnlocked: p.highest_arena > oldArena,
+      packId,
+    };
+  }
+
+  const online = createMemoryOnline({
+    now: options.now ?? (() => Date.now()),
+    freshId,
+    profileOf: (user) => users.get(user)?.profile ?? null,
+    setupOf: setupOfUser,
+    hasOpenBotMatch: (user) => pendingOf(user) !== null,
+    areFriends: (a, b) => friendshipOfPair(a, b)?.status === 'accepted',
+    book,
+  });
+
   const store: MemoryStore = {
+    ...online.store,
+
     // --- Reads ---
 
     async getProfile(user) {
@@ -811,9 +847,9 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
       const u = users.get(user);
       if (u === undefined) return fail('not_found');
       if (u.profile.username === null) return fail('username_missing');
-      if (pendingOf(user) !== null) return fail('match_pending');
-      const deck = u.deck;
-      if (deck === null || !deck.every((c) => u.cards.has(c))) return fail('deck_invalid');
+      if (pendingOf(user) !== null || online.hasOpenMatch(user)) return fail('match_pending');
+      const setup = setupOfUser(user);
+      if (setup === null) return fail('deck_invalid');
       if (
         !isBotLevel(botLevel) ||
         !isBotProfileFormat(botProfile) ||
@@ -822,13 +858,6 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
       ) {
         return fail('bad_request');
       }
-      const levels: Partial<Record<CardId, number>> = {};
-      const upgrades: Partial<Record<CardId, number>> = {};
-      for (const id of deck) {
-        const c = u.cards.get(id) as PlayerCardRow;
-        levels[id as CardId] = c.level;
-        upgrades[id as CardId] = c.unlocked_upgrades;
-      }
       const row: MemoryMatchRow = {
         id: freshId(),
         player_a: user,
@@ -836,12 +865,13 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
         engine_version: engineVersion,
         bot_level: botLevel,
         bot_profile: botProfile,
-        setup: { deck: [...deck] as CardId[], levels, upgrades },
+        setup,
         picks: [],
         result: 'pending',
         elo_delta_a: null,
       };
       matches.set(row.id, row);
+      online.matchStarts([user]);
       return done(copyMatch(row));
     },
 
@@ -881,27 +911,11 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
           packId: null,
         });
       }
-      const oldArena = p.highest_arena;
-      p.elo = Math.max(0, p.elo + eloDelta);
-      p.games_played++;
-      p.highest_arena = Math.max(p.highest_arena, arena);
-      p.gold += gold;
-      let packId: string | null = null;
-      if (withPack) {
-        packId = freshId();
-        packs.set(packId, {
-          id: packId,
-          user_id: user,
-          kind: 'match',
-          match_id: matchId,
-          opened: false,
-          contents: null,
-        });
-      }
+      const { arenaUnlocked, packId } = book(user, matchId, { eloDelta, arena, gold, withPack });
       return done<FinishMatchOutput>({
         elo: p.elo,
         highestArena: p.highest_arena,
-        arenaUnlocked: p.highest_arena > oldArena,
+        arenaUnlocked,
         gold: p.gold,
         packId,
       });
