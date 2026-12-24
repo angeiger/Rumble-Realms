@@ -80,6 +80,7 @@ def lantern_parts():
 def lantern(b, c, r, z, power=90, size=1.0):
     b.group(lantern_parts(), c, r, 20, size, z, 0.02)
     b.light(c, r + 0.12, z + 0.35, "#ffb14a", power, 0.2)
+    b.spot("lantern", c, r, z + 0.18 * size, size)
 
 
 def cart(b, col, row, turn, ore, size=1.0):
@@ -129,6 +130,8 @@ def works(b):
         if 3.6 < c < 8.4 and r < 0:
             continue
         b.put(props.crystals(k % 4), cols[k % 3], c, r, 0.02 + b.ground_height(c, r), rnd.rand() * 360, 0.65 + 0.7 * rnd.rand(), 0.026)
+        if k % 2 == 0:
+            b.spot("twinkle", c, r, b.ground_height(c, r) + 0.7)
         if k % 4 == 0:
             b.light(c, r + 0.1, b.ground_height(c, r) + 1.0, "#a88cff" if k % 3 != 1 else "#6fe0d4", 45, 0.3)
     props.boulders(b, props.border(rnd, 90, 0.55, 3.8), "#6d6186", 0.46, 20, 0.02, 0.8)
