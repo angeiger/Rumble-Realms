@@ -315,7 +315,7 @@
    cards, centred on 50%), so it covers neither base line. The offset is half of that block. */
 .pick-hint {
   position: absolute;
-  bottom: calc(50% + var(--offer-half-height, 138px));
+  bottom: calc(50% + var(--offer-half-height, 134px));
   left: 0;
   right: 0;
   z-index: 3;
