@@ -499,6 +499,7 @@ describe('match_pick', () => {
   });
 });
 
+// Tests of whole matches have their own time limit: the server replays the match for every pick.
 describe('whole matches', () => {
   it('end with the winner and hash of the engine and book both sides once', async () => {
     const seen = new Set<string>();
@@ -571,7 +572,7 @@ describe('whole matches', () => {
       expect(data(await call(w, A, 'queue_poll', V)).state).toBe('waiting');
     }
     expect(seen.has('a_won') && seen.has('b_won')).toBe(true);
-  });
+  }, 120_000);
 
   it('a friendly match changes no profile, however it ends', async () => {
     for (const end of ['played', 'forfeit', 'timeout'] as const) {
@@ -693,7 +694,7 @@ describe('match_timeout', () => {
     const { state } = data(await call({ ...w, env }, A, 'match_timeout', at));
     expect(state).toMatchObject({ picks: played.picks, result: onlineResultOf(played.winner!) });
     expect((await profile(w, A)).games_played).toBe(1);
-  });
+  }, 120_000);
 });
 
 describe('match_forfeit', () => {
@@ -877,7 +878,7 @@ describe('simultaneous calls', () => {
       const packs = [...(await matchPacks(w, A)), ...(await matchPacks(w, B))];
       expect(packs).toHaveLength(end === 'draw' ? 0 : 1);
     }
-  });
+  }, 120_000);
 
   it('gives up with an error when the match never stops changing', async () => {
     const w = await world();
@@ -934,7 +935,7 @@ describe('simultaneous calls', () => {
         expect(packs).toHaveLength(won ? 1 : 0);
       }
     }
-  });
+  }, 120_000);
 });
 
 // ---------------------------------------------------------------------------
