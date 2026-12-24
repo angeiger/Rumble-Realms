@@ -7,6 +7,7 @@ import { chooseLocale, t, type Locale } from '../i18n/index.ts';
 import { useLocale } from '../i18n/useLocale.ts';
 import type { UiErrorCode } from './accountText.ts';
 import { EmailForm } from './EmailForm.tsx';
+import { TutorialCard } from './TutorialCard.tsx';
 import { UsernameForm } from './UsernameForm.tsx';
 import type { AuthMethods } from './WelcomeScreen.tsx';
 import { arenaName } from './TitleScreen.tsx';
@@ -32,6 +33,8 @@ export interface ProfileScreenProps {
   onLinkGoogle: () => Promise<boolean>;
   onLinkEmail: (email: string) => Promise<boolean>;
   onSignOut: () => void;
+  /** Plays the practice fight of the tutorial again (D-102). */
+  onReplayTutorial?: () => void;
   /** Only for tests. */
   initialRenaming?: boolean;
   initialConfirmSignOut?: boolean;
@@ -158,6 +161,7 @@ export function ProfileScreen({
   onLinkGoogle,
   onLinkEmail,
   onSignOut,
+  onReplayTutorial,
   initialRenaming = false,
   initialConfirmSignOut = false,
   initialLinkingEmail = false,
@@ -240,6 +244,8 @@ export function ProfileScreen({
       </section>
 
       <SoundSettings />
+
+      {onReplayTutorial !== undefined && <TutorialCard onReplay={onReplayTutorial} />}
 
       <section className="profile-card" data-testid="account-section">
         <h2 className="profile-card__title">{t('profile.account')}</h2>

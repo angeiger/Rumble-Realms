@@ -810,8 +810,13 @@ export function drawFigure(g: Graphics, card: FigureId, team: Team): void {
 }
 
 /** Draws the team ring with its flag symbol that lies on the ground under a figure. */
-export function drawTeamRing(g: Graphics, team: Team): void {
+export function drawTeamRing(g: Graphics, team: Team, champion = false): void {
   const t = teamColors(team);
+  if (champion) {
+    // A second, golden ring around the team ring marks the champion (SPEC 4.5).
+    g.ellipse(0, 0, 47, 15).stroke({ color: P.outline, width: 9 });
+    g.ellipse(0, 0, 47, 15).stroke({ color: P.gold, width: 5 });
+  }
   g.ellipse(0, 0, 38, 11).fill({ color: t.main, alpha: 0.3 });
   g.ellipse(0, 0, 38, 11).stroke({ color: P.outline, width: 9 });
   g.ellipse(0, 0, 38, 11).stroke({ color: t.main, width: 4 });
@@ -822,4 +827,11 @@ export function drawTeamRing(g: Graphics, team: Team): void {
     g.poly([0, -1, 10, 6.5, 0, 14, -10, 6.5]);
   }
   done(g, t.light, 4);
+}
+
+/** Small crown that floats over a champion; its base centre is the origin. */
+export function drawCrown(g: Graphics): void {
+  g.poly([-15, 0, -17, -17, -8, -9, 0, -22, 8, -9, 17, -17, 15, 0]);
+  done(g, P.gold, 3);
+  g.circle(0, -7, 2.6).fill(0xff5a5a);
 }

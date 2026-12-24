@@ -81,6 +81,8 @@ export class UnitView {
   readonly barBack = new Sprite();
   readonly barFill = new Sprite();
   readonly ring = new Sprite();
+  /** Crown over a champion (SPEC 4.5); hidden for everybody else. */
+  readonly crown = new Sprite();
   readonly shadow = new Sprite();
   /** Assassin: faint mark on the cell the shadow jump aims at (only while charging). */
   readonly marker = new Sprite();
@@ -102,6 +104,8 @@ export class UnitView {
   overlay: StatusOverlay | null = null;
   tintApplied = 0xffffff;
   bodyAlphaWanted = 1;
+  /** Elite champion: bigger, golden ring, crown (also as zombie, ghost or revived). */
+  champion = false;
   /** Zombie: 1 = lying flat, 0 = standing; eases in between while getting up. */
   lie = 0;
 
@@ -146,7 +150,8 @@ export class UnitView {
     this.barBack.alpha = 0.85;
     this.bar.addChild(this.barBack, this.barFill);
     this.bar.visible = false;
-    this.root.addChild(this.body, this.bar);
+    this.crown.visible = false;
+    this.root.addChild(this.body, this.bar, this.crown);
     this.shadow.tint = 0x000000;
     this.shadow.anchor.set(0.5);
     this.marker.anchor.set(0.5);
@@ -310,8 +315,9 @@ export class UnitViews {
       }
       v.seen = frameNo;
       const figure = figureFor(u);
-      if (v.texGen !== gen || v.figure !== figure) {
+      if (v.texGen !== gen || v.figure !== figure || v.champion !== u.champion) {
         v.figure = figure;
+        v.champion = u.champion;
         this.applyTextures(v);
       }
       if (v.air !== (u.layer === AIR)) this.setAir(v, u.layer === AIR);
@@ -423,6 +429,7 @@ export class UnitViews {
     v.figure = card;
     v.size = 0;
     v.sizeTarget = 1;
+    v.champion = false;
     v.fxFlags = 0;
     v.overlay?.reset();
     v.fig.tint = 0xffffff;
@@ -524,7 +531,11 @@ export class UnitViews {
 
   private applyTextures(v: UnitView): void {
     const fig: AnchoredTexture = this.atlas.figure(v.figure, v.team);
-    const ring: AnchoredTexture = this.atlas.ring(v.team);
+    const ring: AnchoredTexture = this.atlas.ring(v.team, v.champion);
+    const crown: AnchoredTexture = this.atlas.crown();
+    v.crown.texture = crown.texture;
+    v.crown.anchor.set(crown.anchorX, crown.anchorY);
+    v.crown.visible = v.champion;
     v.fig.texture = fig.texture;
     v.fig.anchor.set(fig.anchorX, fig.anchorY);
     v.flash.texture = fig.texture;
@@ -737,6 +748,12 @@ export class UnitViews {
     }
     v.flash.visible = flash > 0.01;
     v.flash.alpha = flash;
-    v.bar.position.set(0, -(v.topPx + v.lift + cell * 0.18));
+    if (v.champion) {
+      // The crown sits on the head, the hit point bar above it.
+      v.crown.visible = v.lie < 0.5;
+      v.crown.position.set(0, -(v.topPx + v.lift - cell * 0.05));
+      v.crown.scale.set(k * (0.95 + 0.3 * v.size));
+    }
+    v.bar.position.set(0, -(v.topPx + v.lift + cell * (v.champion ? 0.5 : 0.18)));
   }
 }

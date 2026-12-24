@@ -107,17 +107,37 @@ async function abandon(store: ServerStore, user: string, row: OnlineMatchRow): P
 }
 
 /**
- * The open match between humans of `user`. One of another engine version is closed first: it
- * would block every new match.
+ * Ends a match that both players have left (its pick is overdue by more than STALE_MATCH_MS),
+ * exactly as `match_timeout` would: the player whose pick is due gives up. Returns the match
+ * that is still open afterwards: null, or the one somebody has just come back to.
+ */
+async function settleLeft(
+  store: ServerStore,
+  user: string,
+  row: OnlineMatchRow,
+): Promise<OnlineMatchRow | null> {
+  const late = getOffer(stateAfter(row, row.picks.length)).player;
+  const missed = withMissed(row.missed, late, row.missed[late] + 1);
+  const r = await giveUp(store, user, row, late, missed);
+  return r.ok ? null : store.getOpenOnlineMatch(user);
+}
+
+/**
+ * The open match between humans of `user`, if it is still being played. One of another engine
+ * version and one that both players have left are closed first: they would block every new match.
  */
 export async function openOnlineMatch(
   store: ServerStore,
   user: string,
 ): Promise<OnlineMatchRow | null> {
   const row = await store.getOpenOnlineMatch(user);
-  if (row === null || row.engine_version === ENGINE_VERSION) return row;
-  await abandon(store, user, row);
-  return null;
+  if (row === null) return null;
+  if (row.engine_version !== ENGINE_VERSION) {
+    await abandon(store, user, row);
+    return null;
+  }
+  const left = row.deadline_ms !== null && -row.deadline_ms > STALE_MATCH_MS;
+  return left ? settleLeft(store, user, row) : row;
 }
 
 // ---------------------------------------------------------------------------

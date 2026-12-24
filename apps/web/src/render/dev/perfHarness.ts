@@ -7,7 +7,8 @@
  * outside; nothing of this is in the shipped code. The VM has no GPU: with `gl=0` draw calls
  * are counted but not executed, so that the times are pure JavaScript.
  *
- * Query: units=<n> (180), seed=<n> (1), arena=1..5, gl=0|1 (1), audio=1, speed=1|2.
+ * Query: units=<n> (180), seed=<n> (1), arena=1..5, gl=0|1 (1), audio=1, speed=1|2,
+ * champion=1 (the first ground and air unit of each side look like elite champions).
  */
 import { stepTick, type BattleEvent } from '@rumble-realms/engine';
 import { Application, Ticker, type Container } from 'pixi.js';
@@ -148,6 +149,14 @@ export async function mountPerfHarness(root: HTMLElement): Promise<void> {
   };
 
   const battle = createPerfBattle(int('units', 180), int('seed', 1));
+  if (params.get('champion') === '1') {
+    const seen = new Set<string>();
+    for (const u of battle.units) {
+      const key = `${u.owner}:${u.layer}`;
+      if (!seen.has(key)) u.champion = true;
+      seen.add(key);
+    }
+  }
   const description = describeBattle(battle);
   const snapshot: SessionSnapshot = {
     phase: 'battle',
@@ -166,6 +175,7 @@ export async function mountPerfHarness(root: HTMLElement): Promise<void> {
     winner: null,
     speed,
     activeUpgrades: [{}, {}],
+    drums: [0, 0],
   };
   const events: BattleEvent[] = [];
   const info = { events, ticks: 0, alpha: 0, fieldReset: false };

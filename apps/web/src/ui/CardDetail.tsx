@@ -22,7 +22,8 @@ import {
   type UpgradeState,
 } from './collection.ts';
 import { FigureImage } from './FigureImage.tsx';
-import { CloseIcon, CoinIcon, JokerIcon } from './icons.tsx';
+import { CloseIcon, CoinIcon, CrownIcon, JokerIcon } from './icons.tsx';
+import { championNote } from './specialCards.ts';
 import { upgradeName, upgradeText } from './upgradeText.ts';
 
 /** Deck tab only: the player's state and the actions of the collection (all go to the server). */
@@ -45,6 +46,8 @@ export interface CardDetailProps {
   onClose: () => void;
   /** Upgrade (0..2) to highlight, e.g. the one of the tapped upgrade card. */
   highlightUpgrade?: number | undefined;
+  /** Battle, elite card: adds a note about the champion. */
+  elite?: boolean;
   /** Deck tab: shows costs, level-up, upgrade unlocking and jokers. Without it: values only. */
   collection?: CollectionDetail;
 }
@@ -252,6 +255,7 @@ export function CardDetail({
   level,
   onClose,
   highlightUpgrade,
+  elite = false,
   collection,
 }: CardDetailProps): ReactElement {
   const def = CARDS[card];
@@ -294,6 +298,11 @@ export function CardDetail({
           <FigureImage card={card} />
         </div>
         <h2 className="detail__name">{cardName(card)}</h2>
+        {elite && (
+          <p className="detail__elite" data-testid="detail-elite">
+            <CrownIcon size={18} /> <strong>{t('card.elite')}</strong> {championNote()}
+          </p>
+        )}
         <div className="detail__tags">
           <span className="tag tag--rarity">{t(`rarity.${def.rarity}` as MessageKey)}</span>
           <span className="tag">{t(`role.${def.role}` as MessageKey)}</span>

@@ -19,7 +19,14 @@ import {
   Texture,
   type Renderer,
 } from 'pixi.js';
-import { FIGURE_IDS, drawFigure, drawTeamRing, type FigureId, type Team } from './figures.ts';
+import {
+  FIGURE_IDS,
+  drawCrown,
+  drawFigure,
+  drawTeamRing,
+  type FigureId,
+  type Team,
+} from './figures.ts';
 import { NUMBER_CHARS, drawGlyph, glyphBox, type NumberFont } from './numberFont.ts';
 import { packShelves, type Size } from './packing.ts';
 import type { QuadTexture } from './quads.ts';
@@ -49,10 +56,11 @@ const GAP = 4;
 const TEAMS: readonly Team[] = ['own', 'enemy'];
 
 /** All drawings of the atlas that belong to units, by key; the origin is the anchor. */
-const DRAWINGS = new Map<string, (g: Graphics) => void>();
+export const UNIT_DRAWINGS = new Map<string, (g: Graphics) => void>([['crown', drawCrown]]);
 for (const team of TEAMS) {
-  DRAWINGS.set(`ring:${team}`, (g) => drawTeamRing(g, team));
-  for (const id of FIGURE_IDS) DRAWINGS.set(`${id}:${team}`, (g) => drawFigure(g, id, team));
+  UNIT_DRAWINGS.set(`ring:${team}`, (g) => drawTeamRing(g, team));
+  UNIT_DRAWINGS.set(`championRing:${team}`, (g) => drawTeamRing(g, team, true));
+  for (const id of FIGURE_IDS) UNIT_DRAWINGS.set(`${id}:${team}`, (g) => drawFigure(g, id, team));
 }
 const MAX_SIZE = 4096;
 
@@ -138,7 +146,7 @@ export class SpriteAtlas {
     const fx: Partial<Record<keyof EffectTextures, AtlasTexture>> = {};
     for (const key of Object.keys(this.rawFx) as (keyof EffectTextures)[]) fx[key] = emptyTexture();
     this.fx = fx as EffectTextures<AtlasTexture>;
-    for (const key of DRAWINGS.keys()) {
+    for (const key of UNIT_DRAWINGS.keys()) {
       this.figures.set(key, { texture: emptyTexture(), anchorX: 0, anchorY: 0 });
     }
     for (const char of NUMBER_CHARS) {
@@ -163,8 +171,13 @@ export class SpriteAtlas {
     return this.figures.get(`${id}:${team}`) as AnchoredTexture;
   }
 
-  ring(team: Team): AnchoredTexture {
-    return this.figures.get(`ring:${team}`) as AnchoredTexture;
+  ring(team: Team, champion = false): AnchoredTexture {
+    return this.figures.get(`${champion ? 'championRing' : 'ring'}:${team}`) as AnchoredTexture;
+  }
+
+  /** The crown over a champion; the anchor is the middle of its base. */
+  crown(): AnchoredTexture {
+    return this.figures.get('crown') as AnchoredTexture;
   }
 
   /** The picture of a digit or sign, anchored at its place on the middle line of the text. */
@@ -178,7 +191,7 @@ export class SpriteAtlas {
     const garbage: Texture[] = [];
     for (const [key, entry] of this.figures) {
       const g = new Graphics();
-      DRAWINGS.get(key)?.(g);
+      UNIT_DRAWINGS.get(key)?.(g);
       parts.push(this.figurePart(g, entry));
     }
     for (const [char, entry] of this.glyphs) {

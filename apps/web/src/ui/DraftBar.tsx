@@ -8,8 +8,8 @@ export interface DraftBarProps {
   snapshot: SessionSnapshot;
   /** One tap plays the card at once (D-044). */
   onPlay: (slot: number) => void;
-  /** `upgrade` is set for an upgrade card: the detail view highlights that upgrade. */
-  onInfo: (card: CardId, upgrade?: number) => void;
+  /** Asks for the details of an offer card (long press or info button). */
+  onInfo: (target: InfoTarget) => void;
   /** Shown at the right end of the status line (the player's lives). */
   trailing?: ReactNode;
   /** The turn clock of an online match; between the turn note and the lives. */
@@ -18,6 +18,13 @@ export interface DraftBarProps {
 
 /** Time the played card needs to fly away; taps are ignored meanwhile (no accidental double pick). */
 export const PLAY_FEEDBACK_MS = 380;
+
+/** What the details of an offer card are about; `upgrade` is only set for an upgrade card. */
+export interface InfoTarget {
+  card: CardId;
+  kind: OfferKind;
+  upgrade?: number | undefined;
+}
 
 function picksText(count: number): string {
   return count === 1 ? t('draft.picksLeftOne') : t('draft.picksLeftMany', { count });
@@ -118,7 +125,11 @@ export function DraftBar({
                     testId={`offer-card-${i}`}
                     onTap={() => play(i)}
                     onInfo={() =>
-                      onInfo(slot.card, slot.kind === 'upgrade' ? slot.upgrade : undefined)
+                      onInfo({
+                        card: slot.card,
+                        kind: slot.kind,
+                        upgrade: slot.kind === 'upgrade' ? slot.upgrade : undefined,
+                      })
                     }
                   />
                 </div>

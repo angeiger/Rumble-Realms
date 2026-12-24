@@ -6,7 +6,9 @@ import {
   stepTick,
   type BattleEvent,
 } from '@rumble-realms/engine';
+import { Graphics } from 'pixi.js';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { UNIT_DRAWINGS } from './atlas.ts';
 import { Effects } from './effects.ts';
 import { FAKE_FONT, fakeAtlas } from './fakeAtlas.ts';
 import { computeLayout } from './layout.ts';
@@ -105,6 +107,87 @@ describe('UnitViews', () => {
     }
     expect(s.list.quads).toBe(quads);
     expect(s.views.count).toBeLessThanOrEqual(96);
+  });
+});
+
+describe('champions', () => {
+  const crown = () => s.atlas.crown().texture;
+  const show = (b: ReturnType<typeof battle>, frames = 60) => {
+    for (let i = 0; i < frames; i++) s.views.update(b, 0, s.layout, 0, FRAME, i * FRAME);
+    s.list.flatten(s.root);
+    return s.list.quads.map((q) => q.texture);
+  };
+
+  it('has the crown and a golden ring for both sides in the atlas', () => {
+    for (const key of ['crown', 'championRing:own', 'championRing:enemy']) {
+      const g = new Graphics();
+      UNIT_DRAWINGS.get(key)?.(g);
+      expect(g.getLocalBounds().width, key).toBeGreaterThan(20);
+    }
+  });
+
+  it('draws the golden ring below and the crown above the figure', () => {
+    const b = battle();
+    const mine = spawnUnit(b, 0, 'knight', 1, 3, 2);
+    const other = spawnUnit(b, 1, 'bat', 1, 3, 20);
+    spawnUnit(b, 0, 'knight', 1, 8, 2);
+    mine.champion = true;
+    other.champion = true;
+    const drawn = show(b);
+    expect(drawn.filter((t) => t === crown())).toHaveLength(2);
+    expect(drawn).toContain(s.atlas.ring('own', true).texture);
+    expect(drawn).toContain(s.atlas.ring('own').texture);
+    expect(drawn).toContain(s.atlas.ring('enemy', true).texture);
+    // Each crown follows its own figure directly in depth: figure, crown, then the next unit.
+    for (const [figure, team] of [
+      ['knight', 'own'],
+      ['bat', 'enemy'],
+    ] as const) {
+      const at = drawn.lastIndexOf(s.atlas.figure(figure, team).texture);
+      expect(drawn.indexOf(crown(), at)).toBeGreaterThan(at);
+    }
+    expect(drawn.indexOf(s.atlas.ring('own', true).texture)).toBeLessThan(
+      drawn.indexOf(s.atlas.figure('knight', 'own').texture),
+    );
+  });
+
+  it('notices a unit that becomes a champion later', () => {
+    const b = battle();
+    const u = spawnUnit(b, 0, 'knight', 1, 3, 2);
+    expect(show(b)).not.toContain(crown());
+    u.champion = true;
+    expect(show(b, 1)).toContain(crown());
+  });
+
+  it('hides the crown of a champion that lies on the ground', () => {
+    const b = battle();
+    const u = spawnUnit(b, 0, 'knight', 1, 3, 2);
+    u.champion = true;
+    show(b);
+    const view = s.views.get(u.id);
+    expect(view?.crown.visible).toBe(true);
+    u.variant = 'zombie';
+    u.stunUntil = u.invulnUntil = b.tick + 100;
+    show(b);
+    expect(view?.lie).toBeGreaterThan(0.5);
+    expect(view?.crown.visible).toBe(false);
+    expect(s.list.quads.map((q) => q.texture)).not.toContain(crown());
+  });
+
+  it('gives a reused view back its plain look', () => {
+    const b = battle();
+    const u = spawnUnit(b, 0, 'knight', 1, 3, 2);
+    u.champion = true;
+    show(b);
+    const view = s.views.get(u.id);
+    b.units.length = 0;
+    b.occ.fill(0);
+    show(b);
+    const next = spawnUnit(b, 0, 'knight', 1, 5, 5);
+    const drawn = show(b);
+    expect(s.views.get(next.id)).toBe(view);
+    expect(drawn).not.toContain(crown());
+    expect(drawn).not.toContain(s.atlas.ring('own', true).texture);
   });
 });
 

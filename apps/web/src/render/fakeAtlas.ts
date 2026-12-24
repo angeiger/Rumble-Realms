@@ -24,7 +24,8 @@ export function fakeAtlas(): SpriteAtlas {
     generation: 1,
     fx: new Proxy({}, { get: (_, key) => get(`fx:${String(key)}`, texture) }),
     figure: (id: string, team: string) => get(`${id}:${team}`, anchored),
-    ring: (team: string) => get(`ring:${team}`, anchored),
+    ring: (team: string, champion = false) => get(`ring:${team}:${champion}`, anchored),
+    crown: () => get('crown', anchored),
     glyph: (char: string) =>
       NUMBER_CHARS.includes(char) ? get(`glyph:${char}`, anchored) : undefined,
   };
