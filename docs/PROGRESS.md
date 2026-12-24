@@ -49,11 +49,13 @@ Bekannte Lücken:
 
 ## M6: was schon da ist
 
-| Paket | Inhalt                                                          | Branch                      | Stand                                                                           |
-| ----- | --------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------- |
-| K     | Kulisse je Arena                                                | in `m6-feinschliff` gemergt | fertig, aber noch nicht eingeschaltet                                           |
-| E     | Sonderkarten Elite, Kriegstrommel, Nachschub (Engine-Version 6) | `m6-paket-sonderkarten`     | Agent läuft, nicht geprüft, nicht gemergt                                       |
-| T     | Ton: Effekte, Musik, Einstellungen                              | `m6-paket-ton`              | Agent fertig (59 neue Tests grün), vom Koordinator nicht geprüft, nicht gemergt |
+| Paket | Inhalt                                                          | Branch                      | Stand                                                                              |
+| ----- | --------------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------- |
+| K     | Kulisse je Arena                                                | in `m6-feinschliff` gemergt | fertig, aber noch nicht eingeschaltet                                              |
+| E     | Sonderkarten Elite, Kriegstrommel, Nachschub (Engine-Version 6) | `m6-paket-sonderkarten`     | Agent fertig (577 Engine-Tests grün), vom Koordinator nicht geprüft, nicht gemergt |
+| T     | Ton: Effekte, Musik, Einstellungen                              | `m6-paket-ton`              | Agent fertig (59 neue Tests grün), vom Koordinator nicht geprüft, nicht gemergt    |
+
+Beide Agenten haben alles committet; die Paket-Branches sind nur in dieser VM, nicht auf GitHub.
 
 Offen für M6, in dieser Reihenfolge sinnvoll:
 
@@ -62,7 +64,22 @@ Offen für M6, in dieser Reihenfolge sinnvoll:
    das Elo zu Kampfbeginn festhalten, sonst wechselt die Kulisse hinter dem Ergebnis.
 3. Oberfläche und Effekte für die drei neuen Sonderkarten, `BALANCE.md` neu erzeugen.
 4. Tutorial (SPEC 9.4 und 9.6), Pack-Animation, Leistung bei 100 bis 180 Einheiten.
-5. Gate und Pull Request.
+5. Kleinigkeit: Wer wegen verpasster Züge oder durch Aufgeben verliert, sieht „Niederlage“ ohne Begründung.
+6. Gate und Pull Request.
+
+Zu den Sonderkarten (Paket E) noch wichtig:
+
+- **Die App zeigt die neuen Karten noch falsch:** Trommel und Nachschub sehen im Angebot und im Hinweis wie die normale
+  Karte aus. Deshalb Paket E nie ohne die Darstellung (Punkt 3) ausliefern.
+- Für die Darstellung: `OfferSlot` hat `elite`, `drum` und `reinforce`, jeweils mit `card` (bei Trommel und Nachschub ist
+  das nur die ersetzte Karte, ohne Wirkung). `Unit.champion` markiert den Champion. `BattleState.drums[spieler]` zählt
+  die Trommeln der Runde. In `PickInfo.spawned` ist bei Elite die kleinste ID der Champion, bei Nachschub steht je Art
+  eine neue ID, bei der Trommel nichts. Neue Kampfereignisse gibt es nicht. `ArmyEntry.kind` ersetzt `double`.
+- Balance (`pnpm sim specials`), Siegquote mit Karte gegenüber der besten anderen Wahl: Elite +5,0 ± 4,8 Punkte, Nachschub
+  +4,0 ± 4,8, Trommel −7,1 ± 3,1. Die Trommel ist früh schwach und spät brauchbar; ihre Werte sind unverändert.
+- **Alter Fehler in der Engine, noch nicht behoben:** `lichForm` in `packages/engine/src/battle/sim.ts` trägt den Lich-Geist als
+  seinen eigenen Beschwörer ein (im Code nachgesehen). Er zählt sich mit und hält nur 3 statt 4 Skelette. Abhilfe laut Agent: in der Schleife
+  `o !== g` prüfen. Das ändert Kampfergebnisse, gehört also in Engine-Version 6, bevor sie ausgeliefert wird.
 
 Zum Ton (Paket T) noch wichtig:
 
