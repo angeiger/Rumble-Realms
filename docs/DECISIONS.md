@@ -1204,3 +1204,10 @@ gespeichert im Browser. Gefällt der Klang nicht, lassen sich einzelne Effekte s
   Die Schwellen sind geschätzt, nicht an einem Handy gemessen.
 - **Nicht geändert:** Die Bots rechnen weiter im selben Prozess wie die Darstellung. Auf langsamen Handys kann das Bild
   stocken, während „Schwer“ oder „Meister“ überlegt. Abhilfe wäre ein eigener Rechenprozess (Web Worker), falls es stört.
+
+## Abschluss (24.12.2026)
+
+### D-107 Keine Push-Nachrichten, keine Verpackung mit Capacitor
+
+Die SPEC nennt beides nur als freiwillig (Abschnitt 13, M6). Andreas hat am 24.12.2026 entschieden, beides wegzulassen. Die
+App bleibt eine installierbare Web-App.

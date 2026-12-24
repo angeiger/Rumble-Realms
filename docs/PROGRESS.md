@@ -88,7 +88,7 @@ Punkte, Nachschub +4,0 ± 4,8, Trommel −7,1 ± 3,1. Die Trommel ist früh schw
 
 Nach Änderungen an Regeln oder Kartenwerten kann `tutorialSession.test.ts` einen neuen Seed für den Übungskampf verlangen.
 
-Push-Nachrichten und Capacitor sind freiwillig und brauchen vorher eine Entscheidung von Andreas.
+Push-Nachrichten und Capacitor lässt Andreas weg (D-107).
 
 ## Arbeitsordner
 
@@ -109,7 +109,12 @@ Andreas mit `pnpm dev:stack`. Vor eigenen Läufen mit dem lokalen Stack prüfen,
 | Befunde beheben                                                                   | offen     |
 | Selbsttest, Robustheitslauf mit 10 000 Matches, Pull Request auf `m6-feinschliff` | offen     |
 
-Push-Nachrichten und Capacitor (App-Verpackung) sind laut SPEC freiwillig und warten auf Andreas' Entscheidung.
+Push-Nachrichten und Capacitor (App-Verpackung) lässt Andreas weg (D-107).
+
+**Unterbrochen am 24.12.2026 durch das Nutzungslimit.** Die vier Agenten sind angehalten, keiner hat bisher einen Bericht
+geliefert. In derselben Sitzung lassen sie sich mit ihrem Wissen fortsetzen (`SendMessage`), in einer neuen Sitzung die drei
+Prüfungen neu starten. Der Web Worker liegt als Zwischenstand auf dem lokalen Branch `abschluss-paket-worker` (Ordner
+`.claude/worktrees/abschluss-worker`): Lint und Typecheck laut Agent grün, Unit-Tests, Browser-Tests und Messung fehlen noch.
 
 ## Nächster Schritt
 
