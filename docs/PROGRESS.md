@@ -24,7 +24,7 @@ Meilenstein weiter (D-098); Andreas testet abends. Bis zu 5 Subagenten, benannt 
 | S     | Server-Logik: Aktionen, MemoryStore, Tests                                     | Opus high   | fertig, gemergt |
 | D     | Datenbank: Migration, SupabaseStore, SQL- und Backend-Tests, Realtime im Stack | Opus high   | läuft           |
 | C     | App-Logik: Online-Sitzung, onlineStore, Supabase-Anbindung                     | Opus high   | läuft           |
-| U     | Oberfläche: Suche, Herausfordern, Link, Uhr, Ergebnis                          | Sonnet high | läuft           |
+| U     | Oberfläche: Suche, Herausfordern, Link, Uhr, Ergebnis                          | Sonnet high | fertig, gemergt |
 | Z     | Zusammenführen, Browser-Test mit zwei Spielern, Review, Gate, Pull Request     | Koordinator | offen           |
 
 Die Pakete arbeiten in eigenen Worktrees unter `.claude/worktrees/` auf den Branches `m5b-paket-…` (nur lokal). Der
