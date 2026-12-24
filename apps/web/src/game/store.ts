@@ -3,6 +3,7 @@ import type { ApiErrorCode, ApiResponseOf, MatchTicket } from '@rumble-realms/sh
 import { create } from 'zustand';
 import { currentArena, useAccountStore } from './accountStore.ts';
 import { useBotStore } from './botStore.ts';
+import { createBotThinker, type BotThinker } from './botThinker.ts';
 import { clearPendingMatch, loadPendingMatch, savePendingMatch } from './pendingMatch.ts';
 import { createLocalSession } from './session.ts';
 import type { BattleSpeed, GameSession, SessionSnapshot } from './types.ts';
@@ -87,10 +88,14 @@ const IDLE_REPORT: MatchReport = { state: 'idle', result: null, error: null };
 let unsubscribe: (() => void) | null = null;
 /** The online match on the screen; null for a bot match. */
 let onlineScreen: OnlineScreen | null = null;
+/** Belongs to the bot match on the screen, if its bot thinks in a worker. */
+let botThinker: BotThinker | null = null;
 
 function detach(): void {
   if (unsubscribe !== null) unsubscribe();
   unsubscribe = null;
+  botThinker?.dispose();
+  botThinker = null;
   const left = onlineScreen;
   onlineScreen = null;
   left?.onLeave();
@@ -189,6 +194,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
   /** Opens a bot match with the picks made so far. */
   function openTicket(ticket: MatchTicket, picks: readonly number[]): void {
     savePendingMatch(ticket, picks);
+    const thinker = createBotThinker(ticket);
     let session: GameSession;
     try {
       session = createLocalSession({
@@ -196,12 +202,16 @@ export const useGameStore = create<GameStore>()((set, get) => {
         playerName: useAccountStore.getState().player?.username ?? '',
         picks,
         onPick: (all) => savePendingMatch(ticket, all),
+        thinker,
       });
     } catch {
+      thinker?.dispose();
       set({ starting: false, startError: 'internal' });
       return;
     }
     show(session, ticket.matchId, null);
+    // Only now: `show` takes the match before off the screen, with its thinker.
+    botThinker = thinker;
   }
 
   return {

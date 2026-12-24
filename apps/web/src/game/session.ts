@@ -13,6 +13,7 @@ import {
   nextBotPick,
   type MatchTicket,
 } from '@rumble-realms/shared';
+import type { BotThinker } from './botThinker.ts';
 import { BOT_THINK_MS } from './config.ts';
 import { createSessionCore, infoOf, replayPicks } from './sessionCore.ts';
 import type { GameSession } from './types.ts';
@@ -29,6 +30,8 @@ export interface LocalSessionOptions {
   picks?: readonly number[];
   /** Called after every pick (human and bot) with all picks of the match so far. */
   onPick?: (picks: readonly number[]) => void;
+  /** Calculates the bot's picks off the main thread (botThinker.ts). Without it: right here. */
+  thinker?: BotThinker | null;
 }
 
 /** The session plus access to the engine state, for tests (not part of the contract). */
@@ -40,6 +43,7 @@ export interface LocalSessionHandle {
 /** Like `createLocalSession`, but also returns the engine state (for tests). */
 export function createLocalSessionHandle(options: LocalSessionOptions): LocalSessionHandle {
   const { ticket, onPick } = options;
+  const thinker = options.thinker ?? null;
   const config = matchConfigOf(ticket);
   if (config === null) {
     throw new Error(
@@ -63,8 +67,9 @@ export function createLocalSessionHandle(options: LocalSessionOptions): LocalSes
     me: HUMAN,
     auto: {
       due: (state) => currentPlayer(state) === BOT,
-      slot: (state) => nextBotPick(state, ticket),
+      slot: (state) => thinker?.slot(state) ?? nextBotPick(state, ticket),
       delayMs: BOT_THINK_MS,
+      ...(thinker === null ? {} : { ready: thinker.ready }),
     },
     ...(onPick === undefined ? {} : { onPick: (picks: readonly number[]) => onPick(picks) }),
   });

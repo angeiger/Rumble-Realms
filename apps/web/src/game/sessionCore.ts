@@ -45,6 +45,12 @@ export interface SessionCoreOptions {
     slot(match: MatchState): number;
     /** Time since the pick before (or the start of the draft) until it is played. */
     delayMs: number;
+    /**
+     * Whether `slot` can be called; without it, always. Asked in every `advance` while the pick
+     * is due, also before `delayMs` is over, so that a calculation can start early. `waitedMs`
+     * is the time counted towards `delayMs`. The pick is played once both are fulfilled.
+     */
+    ready?(match: MatchState, waitedMs: number): boolean;
   };
   /** Called after every pick with all picks of the match so far. `own`: made by `play`. */
   onPick?: (picks: readonly number[], own: boolean) => void;
@@ -261,7 +267,9 @@ export function createSessionCore(options: SessionCoreOptions): SessionCore {
       switch (phase) {
         case 'draft': {
           timerMs += dt;
-          if (timerMs >= auto.delayMs && auto.due(match)) {
+          if (!auto.due(match)) break;
+          const ready = auto.ready?.(match, timerMs) ?? true;
+          if (ready && timerMs >= auto.delayMs) {
             playSlot(auto.slot(match));
             options.onPick?.([...match.picks], false);
             changed = true;
