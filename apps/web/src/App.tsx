@@ -1,14 +1,17 @@
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useCallback, useEffect, useLayoutEffect, type ReactElement } from 'react';
 import { getBackend } from './backend/index.ts';
 import type { PlayerState } from './backend/types.ts';
 import { type AccountStatus, useAccountStore } from './game/accountStore.ts';
 import { useBotStore } from './game/botStore.ts';
+import { START_DECK } from './game/config.ts';
 import { useFriendsStore } from './game/friendsStore.ts';
 import { useOnlineStore } from './game/onlineStore.ts';
 import { usePackUi } from './game/packUi.ts';
 import { type Screen, type Tab, useGameStore } from './game/store.ts';
+import { onlineBusy, tutorialDue, useTutorialStore } from './game/tutorialStore.ts';
 import { useLocale } from './i18n/useLocale.ts';
 import { t } from './i18n/index.ts';
+import { preloadFigures } from './render/figureImages.ts';
 import { uiErrorOf } from './ui/accountText.ts';
 import { PackButton } from './ui/PackButton.tsx';
 import { PackModal, type OpenOutcome } from './ui/PackModal.tsx';
@@ -16,6 +19,7 @@ import { welcomeToOpen } from './ui/packLogic.ts';
 import { BattleScreen } from './ui/BattleScreen.tsx';
 import { DeckScreen } from './ui/DeckScreen.tsx';
 import { FriendsScreen } from './ui/FriendsScreen.tsx';
+import { MenuHints } from './ui/MenuHints.tsx';
 import { OnlineBars, OnlineOverlays, type OnlineUi } from './ui/OnlineDialogs.tsx';
 import { ProfileScreen, type ProfileScreenProps } from './ui/ProfileScreen.tsx';
 import { StatBar } from './ui/StatBar.tsx';
@@ -23,6 +27,7 @@ import { TabBar } from './ui/TabBar.tsx';
 import { TabPager } from './ui/TabPager.tsx';
 import { UpdateNotice } from './ui/UpdateNotice.tsx';
 import { TitleScreen, type TitleScreenProps } from './ui/TitleScreen.tsx';
+import { TutorialScreen } from './ui/TutorialScreen.tsx';
 import { UsernameScreen } from './ui/UsernameScreen.tsx';
 import type { UsernameFormProps } from './ui/UsernameForm.tsx';
 import { LoadingScreen, WelcomeScreen, type WelcomeScreenProps } from './ui/WelcomeScreen.tsx';
@@ -52,6 +57,11 @@ export interface AppViewProps {
     onOpen: (packId: string) => Promise<OpenOutcome>;
     onClose: () => void;
   };
+  /**
+   * Tutorial (D-102). `due`: the practice fight opens in a moment, the menu is not shown before
+   * it; `active`: it is on the screen; `hints`: the hints in the menu are shown.
+   */
+  tutorial?: { due: boolean; active: boolean; hints: boolean; onHintsDone: () => void };
 }
 
 function Menu({
@@ -117,13 +127,15 @@ export function AppView({
   profile,
   online,
   pack,
+  tutorial,
 }: AppViewProps): ReactElement {
   let content: ReactElement;
   if (status === 'loading') content = <LoadingScreen />;
   else if (status === 'signedOut') content = <WelcomeScreen {...welcome} />;
   else if (status === 'onboarding') content = <UsernameScreen {...username} />;
-  else if (screen === 'battle') content = <BattleScreen />;
-  else if (player === null) content = <LoadingScreen />;
+  else if (screen === 'battle') {
+    content = tutorial?.active === true ? <TutorialScreen /> : <BattleScreen />;
+  } else if (player === null || tutorial?.due === true) content = <LoadingScreen />;
   else {
     content = (
       <Menu
@@ -141,6 +153,9 @@ export function AppView({
     <div className="app-shell">
       <div className="app-column">
         {content}
+        {status === 'ready' && player !== null && screen === 'menu' && tutorial?.hints === true && (
+          <MenuHints player={player} tab={tab} onTab={onTab} onDone={tutorial.onHintsDone} />
+        )}
         {status === 'ready' && player !== null && pack.open && (
           <PackModal
             key={pack.preferId ?? 'oldest'}
@@ -183,18 +198,42 @@ export function App(): ReactElement {
   const setBotLevel = useBotStore((s) => s.setLevel);
   const packUi = usePackUi();
   const online = useOnlineStore();
-  const welcomeShown = useRef(false);
-  const packs = account.player?.packs ?? null;
-  // The guaranteed first pack opens by itself once the player is in the menu (SPEC 9.5).
+  const { player } = account;
+  const inMenu = account.status === 'ready' && screen === 'menu';
+
+  // New players first play the practice fight (SPEC 9.4). An invitation goes before it.
+  const inTutorial = useGameStore((s) => s.tutorial);
+  const stage = useTutorialStore((s) => (player === null ? undefined : s.stages[player.userId]));
+  const inviteOpen = onlineBusy(online);
+  const due = inMenu && player !== null && tutorialDue(player, stage, inviteOpen);
+  useLayoutEffect(() => {
+    if (due && player !== null) useTutorialStore.getState().start(player);
+  }, [due, player]);
+  // Its first offer comes at once: draw the cards while the player still chooses a name.
+  const soonTutorial = account.status === 'onboarding' || due;
   useEffect(() => {
-    if (account.status !== 'ready' || screen !== 'menu' || packs === null) return;
-    const welcome = welcomeToOpen(packs, welcomeShown.current);
-    if (welcome === null) return;
-    welcomeShown.current = true;
-    usePackUi.getState().show(welcome.id);
-  }, [account.status, screen, packs]);
+    if (soonTutorial) preloadFigures(START_DECK);
+  }, [soonTutorial]);
+  // Whoever goes into a real match does not need the tutorial any more.
+  const userId = player?.userId ?? null;
+  const inRealMatch = screen === 'battle' && !inTutorial;
+  useEffect(() => {
+    if (inRealMatch && userId !== null) useTutorialStore.getState().finish(userId);
+  }, [inRealMatch, userId]);
+  const onHintsDone = useCallback(() => {
+    if (userId !== null) useTutorialStore.getState().finish(userId);
+  }, [userId]);
+
+  // The guaranteed first pack opens by itself once the player is in the menu (SPEC 9.5).
+  const welcome = player === null ? null : welcomeToOpen(player.packs, false);
+  const welcomeId = welcome === null || welcome.id === packUi.welcomeShown ? null : welcome.id;
+  useEffect(() => {
+    if (inMenu && !due && welcomeId !== null) usePackUi.getState().showWelcome(welcomeId);
+  }, [inMenu, due, welcomeId]);
+  const hints = inMenu && stage === 'fight' && welcomeId === null && !packUi.open && !inviteOpen;
+
   // Open match and challenges are read and followed while the signed-in player is in the menu.
-  const lobbyOpen = account.status === 'ready' && screen === 'menu';
+  const lobbyOpen = inMenu && !due;
   useEffect(() => {
     if (!lobbyOpen) return;
     return useOnlineStore.getState().watchLobby();
@@ -228,6 +267,7 @@ export function App(): ReactElement {
         onForfeit: () => void startMatch('forfeit'),
       }}
       online={online}
+      tutorial={{ due, active: inTutorial, hints, onHintsDone }}
       pack={{
         open: packUi.open,
         preferId: packUi.preferId,
@@ -248,6 +288,9 @@ export function App(): ReactElement {
         onRename: setName,
         onLinkGoogle: account.linkGoogle,
         onLinkEmail: account.linkEmail,
+        onReplayTutorial: () => {
+          if (player !== null) useTutorialStore.getState().start(player, true);
+        },
         onSignOut: () => {
           setTab('battle');
           useFriendsStore.getState().reset();

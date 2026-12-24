@@ -204,6 +204,8 @@ describe('online match', () => {
       winner: match.me === 0 ? 1 : 0,
     });
     expect(onOver).toHaveBeenCalledTimes(1);
+    // The missed picks reached the limit: the reason is known for sure.
+    expect(app.status.ending).toEqual({ reason: 'missed', who: 'me' });
   });
 
   it('claims the turn of an opponent who is away, again after too_early', async () => {
@@ -269,6 +271,13 @@ describe('online match', () => {
       winner: match.me === 0 ? 1 : 0,
     });
     expect(app.over).toBe(true);
+    expect(app.status.ending).toEqual({ reason: 'gaveUp', who: 'me' });
+  });
+
+  it('no ending is shown while the match runs', async () => {
+    open(create(true));
+    await run(500);
+    expect(app.status.ending).toBeNull();
   });
 
   it('forfeit while the last battle is shown goes to the result', async () => {
@@ -323,6 +332,8 @@ describe('online match', () => {
     open(match);
     expect(app.over).toBe(true);
     expect(app.session.getSnapshot()).toMatchObject({ phase: 'finished', winner: 0 });
+    // Ended before it was played out and the app does not know why: careful wording.
+    expect(app.status.ending).toEqual({ reason: 'early', who: 'me' });
     expect(vi.getTimerCount()).toBe(0);
   });
 });

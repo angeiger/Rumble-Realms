@@ -9,6 +9,7 @@ import {
   openTab,
   reloadToMenu,
   signUp,
+  skipPracticeFight,
   startMatch,
   stat,
   uniqueName,
@@ -435,6 +436,7 @@ test('PWA: Manifest, Service Worker, Offline-Shell', async ({ page, context }) =
 
   // The local mode needs no server: signed in, the menu comes up without a network too.
   await signUp(page, uniqueName('pwa'));
+  await skipPracticeFight(page);
   await handleWelcomePack(page, 'open');
   await context.setOffline(true);
   await page.reload();

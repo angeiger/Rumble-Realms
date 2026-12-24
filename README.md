@@ -4,7 +4,7 @@ Rumble Realms ist ein rundenbasiertes Auto-Battler-Kartenspiel für das Handy im
 
 Es läuft als Progressive Web App (PWA) im Browser und soll auf Android und iOS installierbar sein.
 
-Stand: Meilenstein M5b – Konten, Sammlung, Packs, Rangliste und Freunde, Kämpfe gegen vier Bot-Stufen und online gegen andere Spieler (Rangliste, Herausforderung, Einladungslink). Der laufende Stand steht in [docs/PROGRESS.md](docs/PROGRESS.md).
+Stand: Meilenstein M6 – Konten, Sammlung, Packs, Rangliste und Freunde, Kämpfe gegen vier Bot-Stufen und online gegen andere Spieler (Rangliste, Herausforderung, Einladungslink), dazu Tutorial, Sonderkarten, Ton und Kulissen pro Arena. Der laufende Stand steht in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Voraussetzungen
 
@@ -61,7 +61,7 @@ Stand: Meilenstein M5b – Konten, Sammlung, Packs, Rangliste und Freunde, Kämp
 | M4  | Konten und Fortschritt | fertig     |
 | M5a | Freunde und Rangliste  | in Abnahme |
 | M5b | Online gegen Freunde   | in Abnahme |
-| M6  | Feinschliff            | in Arbeit  |
+| M6  | Feinschliff            | in Abnahme |
 
 ## Hinweise
 

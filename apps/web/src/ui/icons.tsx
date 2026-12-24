@@ -263,3 +263,75 @@ export function JokerIcon({ size = 18 }: IconProps): ReactElement {
     </svg>
   );
 }
+
+/** Elite card and champion: a gold crown. */
+export function CrownIcon({ size = 16 }: IconProps): ReactElement {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M3 8.5 7.6 12 12 4.5 16.4 12 21 8.5 19 19H5L3 8.5Z"
+        fill="#ffc83a"
+        stroke={STROKE}
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="14.2" r="1.7" fill="#ff5a5a" stroke={STROKE} strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+/** War drum: red barrel with a cream skin, two sticks and a few lacing zig-zags. */
+export function DrumIcon({ size = 16 }: IconProps): ReactElement {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m4 2.5 7.5 6.2" stroke={STROKE} strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M20 2.5 12.5 8.7" stroke={STROKE} strokeWidth="2.6" strokeLinecap="round" />
+      <path
+        d="m4 2.5 7.5 6.2M20 2.5l-7.5 6.2"
+        stroke="#ffc83a"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M3.2 11v6.2c0 2 4.1 3.6 8.8 3.6s8.8-1.6 8.8-3.6V11H3.2Z"
+        fill="#ff5a5a"
+        stroke={STROKE}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <ellipse cx="12" cy="11" rx="8.8" ry="3.6" fill="#fff6d6" stroke={STROKE} strokeWidth="2.2" />
+      <path
+        d="m6.4 14.6 2.4 5 2.4-5 2.4 5 2.4-5"
+        fill="none"
+        stroke={STROKE}
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** Reinforcements: a banner on a pole with a plus sign. */
+export function ReinforceIcon({ size = 16 }: IconProps): ReactElement {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 2.5v19" stroke={STROKE} strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M5 2.5v19" stroke="#c9a56b" strokeWidth="1.3" strokeLinecap="round" />
+      <path
+        d="M5.5 3.5h14.5l-2.6 4.6 2.6 4.6H5.5V3.5Z"
+        fill="#3f8cff"
+        stroke={STROKE}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M11.7 5.9h2.2v1.9h1.9V10h-1.9v1.9h-2.2V10H9.8V7.8h1.9V5.9Z"
+        fill="#fff6d6"
+        stroke={STROKE}
+        strokeWidth="0.9"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

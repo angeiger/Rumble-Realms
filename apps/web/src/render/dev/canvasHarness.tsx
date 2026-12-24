@@ -21,6 +21,7 @@ function Harness() {
   const seed = Number.parseInt(params.get('seed') ?? '1', 10) || 1;
   const speed = params.get('speed') === '2' ? 2 : 1;
   const deckParam = params.get('deck');
+  const champion = params.get('champion') !== null;
   const arena = Number.parseInt(params.get('arena') ?? '1', 10) || 1;
 
   const session = useMemo(() => {
@@ -42,6 +43,21 @@ function Harness() {
     s.setSpeed(speed);
     return s;
   }, [seed, speed, deckParam]);
+
+  // champion=1: the first unit of each side is drawn as an elite champion (look only, dev harness).
+  useEffect(() => {
+    if (!champion) return;
+    const id = window.setInterval(() => {
+      const seen = new Set<number>();
+      for (const u of session.battle.units) {
+        if (!seen.has(u.owner)) {
+          seen.add(u.owner);
+          u.champion = true;
+        }
+      }
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [session, champion]);
 
   useEffect(() => {
     const autoPick = () => {

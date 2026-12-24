@@ -4,7 +4,7 @@
  * `figures.ts` and then used as sprites. Effect textures are generated once.
  */
 import { Graphics, Rectangle, Texture, type Renderer } from 'pixi.js';
-import { drawFigure, drawTeamRing, type FigureId, type Team } from './figures.ts';
+import { drawCrown, drawFigure, drawTeamRing, type FigureId, type Team } from './figures.ts';
 import { PALETTE } from './palette.ts';
 
 /** A texture plus where the unit's ground point lies in it (fractions of its size). */
@@ -31,7 +31,8 @@ export class FigureTextures {
   /** Counts rebuilds; views compare it to know when to fetch their textures again. */
   generation = 0;
   private readonly figures = new Map<string, AnchoredTexture>();
-  private readonly rings = new Map<Team, AnchoredTexture>();
+  private readonly rings = new Map<string, AnchoredTexture>();
+  private crownEntry: AnchoredTexture | null = null;
 
   private readonly renderer: Renderer;
 
@@ -61,15 +62,26 @@ export class FigureTextures {
     return entry;
   }
 
-  ring(team: Team): AnchoredTexture {
-    let entry = this.rings.get(team);
+  ring(team: Team, champion = false): AnchoredTexture {
+    const key = champion ? `${team}:champion` : team;
+    let entry = this.rings.get(key);
     if (entry === undefined) {
       const g = new Graphics();
-      drawTeamRing(g, team);
+      drawTeamRing(g, team, champion);
       entry = this.bake(g);
-      this.rings.set(team, entry);
+      this.rings.set(key, entry);
     }
     return entry;
+  }
+
+  /** The crown over a champion; the anchor is the middle of its base. */
+  crown(): AnchoredTexture {
+    if (this.crownEntry === null) {
+      const g = new Graphics();
+      drawCrown(g);
+      this.crownEntry = this.bake(g);
+    }
+    return this.crownEntry;
   }
 
   private bake(g: Graphics): AnchoredTexture {
@@ -99,6 +111,8 @@ export class FigureTextures {
     for (const e of this.rings.values()) e.texture.destroy(true);
     this.figures.clear();
     this.rings.clear();
+    this.crownEntry?.texture.destroy(true);
+    this.crownEntry = null;
   }
 
   destroy(): void {

@@ -1,7 +1,7 @@
 /** App state outside React: current screen, the running game session and its report. */
 import type { ApiErrorCode, ApiResponseOf, MatchTicket } from '@rumble-realms/shared';
 import { create } from 'zustand';
-import { useAccountStore } from './accountStore.ts';
+import { currentArena, useAccountStore } from './accountStore.ts';
 import { useBotStore } from './botStore.ts';
 import { clearPendingMatch, loadPendingMatch, savePendingMatch } from './pendingMatch.ts';
 import { createLocalSession } from './session.ts';
@@ -28,11 +28,18 @@ export interface GameStore {
   tab: Tab;
   session: GameSession | null;
   snapshot: SessionSnapshot | null;
+  /** The session is the practice fight of the tutorial (D-102): nothing is saved or reported. */
+  tutorial: boolean;
   /** `create_match` is running. */
   starting: boolean;
   /** The last failure to start a match; cleared by the next start. */
   startError: StartError | null;
   report: MatchReport;
+  /**
+   * Arena (backdrop) of the match on the screen: fixed when the match opens from the player's Elo
+   * at that time, so that the backdrop does not change when the server books the new Elo.
+   */
+  arena: number;
   /**
    * Asks the server for a ticket and opens the battle. `pending` says what to do with an
    * unfinished match: 'resume' (default) or 'forfeit' (counts as a loss).
@@ -42,6 +49,8 @@ export interface GameStore {
   openBotMatch: (ticket: MatchTicket) => void;
   /** Opens a running online match (called by onlineStore.ts only). */
   openOnlineMatch: (match: OnlineScreen) => void;
+  /** Opens the practice fight of the tutorial (called by tutorialStore.ts only). */
+  openTutorial: (session: GameSession) => void;
   /** Reports the finished match again after it failed (no network). */
   retryReport: () => Promise<void>;
   play: (slot: number) => void;
@@ -85,6 +94,12 @@ function detach(): void {
   const left = onlineScreen;
   onlineScreen = null;
   left?.onLeave();
+}
+
+/** The arena of the player's current Elo; arena 1 while the profile is not loaded. */
+function matchArena(): number {
+  const player = useAccountStore.getState().player;
+  return player === null ? 1 : currentArena(player);
 }
 
 /** Maps a failed API response to what the UI distinguishes ("no network" vs. a code). */
@@ -137,15 +152,16 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
   /**
    * Puts the session on the screen, copies its snapshots and reports the match once when it is
-   * finished (online: when the server knows the result as well).
+   * finished (online: when the server knows the result as well). Without a `matchId` it is the
+   * practice fight, which nobody hears of.
    */
-  function show(session: GameSession, matchId: string, online: OnlineScreen | null): void {
+  function show(session: GameSession, matchId: string | null, online: OnlineScreen | null): void {
     detach();
     currentMatchId = matchId;
     onlineScreen = online;
     let reported = false;
     const reportIfFinished = (): void => {
-      if (reported || get().session !== session) return;
+      if (matchId === null || reported || get().session !== session) return;
       if (session.getSnapshot().phase !== 'finished' || online?.isOver() === false) return;
       reported = true;
       void sendReport(session, matchId);
@@ -160,9 +176,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
       screen: 'battle',
       session,
       snapshot: session.getSnapshot(),
+      tutorial: matchId === null,
       starting: false,
       startError: null,
       report: IDLE_REPORT,
+      arena: matchArena(),
     });
     // Resumed into a match that was already over (nothing left to play).
     reportIfFinished();
@@ -191,9 +209,11 @@ export const useGameStore = create<GameStore>()((set, get) => {
     tab: 'battle',
     session: null,
     snapshot: null,
+    tutorial: false,
     starting: false,
     startError: null,
     report: IDLE_REPORT,
+    arena: 1,
 
     async startMatch(pending) {
       if (get().starting || get().report.state === 'sending') return;
@@ -220,6 +240,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
 
     openBotMatch: (ticket) => openTicket(ticket, []),
     openOnlineMatch: (match) => show(match.session, match.matchId, match),
+    openTutorial: (session) => show(session, null, null),
 
     async retryReport() {
       const { session, report } = get();
@@ -238,6 +259,7 @@ export const useGameStore = create<GameStore>()((set, get) => {
         tab: 'battle',
         session: null,
         snapshot: null,
+        tutorial: false,
         startError: null,
         report: IDLE_REPORT,
       });

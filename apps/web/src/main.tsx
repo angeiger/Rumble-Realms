@@ -10,6 +10,7 @@ import './ui/cards.css';
 import './ui/battle.css';
 import './ui/sound.css';
 import './ui/pwa.css';
+import './ui/tutorial.css';
 import { startAudio } from './audio/index.ts';
 import { startAppUpdates } from './game/appUpdate.ts';
 import { startInstallPrompt } from './game/installPrompt.ts';

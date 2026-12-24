@@ -8,7 +8,8 @@ Stand: 24.12.2026, 12:40 UTC. Gearbeitet wird in `.claude/worktrees/m6` (Branch 
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
-- **Weiterarbeiten, bis er stoppt**, auch über einen Reset des 5-Stunden-Limits hinweg. Die 90-%-Regel gilt nicht mehr.
+- **Nach dem M6-Gate ist erst einmal Schluss** (neueste Vorgabe): laufende Pakete, Selbsttest und Pull Request von M6 noch
+  fertigstellen, danach nichts Neues anfangen.
 - Er testet am Abend **mehrere Gates auf einmal** (M5a, M5b, M6). Der Koordinator prüft jedes Gate vorher selbst (D-098).
   Gemergt wird nichts.
 - Bis zu 5 Subagenten, benannt mit Modell und Aufgabe („Opus high · M6 Ton“).
@@ -59,10 +60,17 @@ Laufende Pakete, je ein eigener Arbeitsordner `.claude/worktrees/m6-<name>` und 
 | ----------- | ---------------------------------------------------------------------------- | --------- |
 | `karten-ui` | Sonderkarten in der Oberfläche, Champion, Kulisse einschalten, Grund am Ende | in Arbeit |
 | `tutorial`  | Übungskampf mit Sprechblasen, Hinweise in Deck und Sammlung (D-102)          | in Arbeit |
-| `packs`     | Pack-Animation                                                               | in Arbeit |
+| `packs`     | Pack-Animation                                                               | gemergt   |
 | `leistung`  | Messung und Beschleunigung bei 100 bis 180 Einheiten                         | in Arbeit |
+| `pwa`       | Installationshinweis (SPEC 15) und sicheres Laden neuer Versionen            | in Arbeit |
 
-Danach: Pakete prüfen und mergen, `BALANCE.md` neu erzeugen, Selbsttest, Pull Request auf `m5b-online-kaempfe`.
+Danach: Pakete prüfen und mergen, Selbsttest, Pull Request auf `m5b-online-kaempfe`.
+
+`BALANCE.md` ist für Engine-Version 6 neu erzeugt: alle Karten zwischen 44 und 55 %, im Mittel 1,8 Upgrades pro Spieler.
+**Vor dem Gate noch offen:** Die Rechenzeiten der Bots darin (bis 4,3 s) stammen aus einem Lauf mit niedrigster Priorität
+auf der ausgelasteten VM und sagen nichts aus. Auf der ruhigen VM neu messen:
+`pnpm sim bots --first master --second hard --matches 100 --seed 9500 --out docs/BALANCE.md`. Grenzen aus D-095: rund 0,8 s pro
+Entscheidung, Server 2 s für Nachspielen plus eine Entscheidung. Werden sie gerissen, weniger Simulationen für „Meister“.
 
 Zu den Sonderkarten (Paket E) noch wichtig:
 

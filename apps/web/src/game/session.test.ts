@@ -441,6 +441,38 @@ describe('battle clock', () => {
   });
 });
 
+describe('war drums in the snapshot', () => {
+  it('counts the drums of this round per player and clears them with the next round', () => {
+    let found = false;
+    for (let seed = 1; seed <= 400 && !found; seed++) {
+      const s = createLocalSession(opts(seed));
+      for (let i = 0; i < 60 && !found; i++) {
+        const snap = s.getSnapshot();
+        if (snap.phase === 'finished') break;
+        if (snap.phase === 'draft' && snap.turn === 0 && snap.offer !== null) {
+          const slot = snap.offer.findIndex((o) => o.kind === 'drum');
+          if (slot >= 0) {
+            expect(snap.drums).toEqual([0, 0]);
+            s.play(slot);
+            expect(s.getSnapshot().drums[0]).toBe(1);
+            // The battle of this round still has it; the next round starts without.
+            stepUntil(s, (n) => n.phase === 'roundEnd' || n.phase === 'finished');
+            expect(s.getSnapshot().drums[0]).toBe(1);
+            stepUntil(s, (n) => n.phase === 'draft' || n.phase === 'finished');
+            if (s.getSnapshot().phase === 'draft') expect(s.getSnapshot().drums).toEqual([0, 0]);
+            found = true;
+          } else s.play(0);
+        } else s.advance(100);
+      }
+    }
+    expect(found).toBe(true);
+  });
+
+  it('is zero without drums', () => {
+    expect(createLocalSession(opts(1)).getSnapshot().drums).toEqual([0, 0]);
+  });
+});
+
 describe('snapshot and listeners', () => {
   it('keeps the same snapshot when nothing visible changes', () => {
     const s = toBattleSession();

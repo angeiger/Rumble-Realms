@@ -166,6 +166,7 @@ describe('battle wiring', () => {
     winner: null,
     speed: 1,
     activeUpgrades: [{}, {}],
+    drums: [0, 0],
   };
 
   it('gives up or goes back to the menu from the leave dialog', () => {
