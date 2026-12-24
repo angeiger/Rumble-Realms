@@ -190,7 +190,8 @@ export type UnitMode = 'attack' | 'heal' | 'follow';
  * - `daughter`: small TNT left by an explosion (Tochter-TNT)
  * - `mini`: mini golem (Geröll)
  * - `revived`: brought back by a healer (Wiederbelebung)
- * Giants and ghosts have their own flags (`giant`, `ghost`), which the rules do read.
+ * Giants, champions and ghosts have their own flags (`giant`, `champion`, `ghost`), which the
+ * rules do read.
  */
 export type UnitVariant = 'normal' | 'zombie' | 'daughter' | 'mini' | 'revived';
 
@@ -309,7 +310,11 @@ export interface UnitState {
   unstoppableLeft: number;
   /** True after a step was started, until the next melee attack (knight charge). */
   moved: boolean;
-  /** Factor on all own damage, basis points (10000 = normal; daughter TNT, mini golems). */
+  /**
+   * Factor on the damage of own attacks, abilities and blasts and on own healing, basis points
+   * (10000 = normal; daughter TNT, mini golems, giants, champions). Burn, poison, thorns, bone
+   * hail and lingering zones ignore it.
+   */
   powerBps: number;
   /** Remaining revives of a healer in this round (Wiederbelebung). */
   reviveLeft: number;
@@ -321,6 +326,11 @@ export interface UnitState {
   jumpReadyTick: number;
   /** Riesenpilz: this shroomling is the giant of its group (3x HP and damage). */
   giant: boolean;
+  /**
+   * Elite: this unit is the champion of its card (2x HP, damage and healing), also after it
+   * has returned as a zombie, ghost or revived unit.
+   */
+  champion: boolean;
   /** Lich-Form: the necromancer has returned as a flying ghost (this round only). */
   ghost: boolean;
   /**
@@ -408,6 +418,11 @@ export interface BattleState {
    * the field is set up. `spawnUnit` resolves every new unit's stats from it (also summons).
    */
   upgrades: [Partial<Record<CardId, number>>, Partial<Record<CardId, number>>];
+  /**
+   * War drums per player played in this round: each one makes all units of the player attack
+   * and heal DRUM_ATTACK_SPEED_BPS faster. Every round starts with a new field, so at 0.
+   */
+  drums: [number, number];
   result: BattleResult | null;
 }
 
@@ -487,13 +502,23 @@ export interface MatchConfig {
 export type UpgradeIndex = 0 | 1 | 2;
 
 /**
- * One of the three cards on offer (SPEC 4.3, 4.5): a normal card, a double pack (twice the
- * units, also in later rounds) or an upgrade card (activates upgrade `upgrade` of `card`).
+ * One of the three cards on offer (SPEC 4.3, 4.5). `card` is always the deck card whose slot it
+ * is.
+ * - `spawn`: normal card.
+ * - `double`: double pack, twice the units (also in later rounds).
+ * - `upgrade`: activates upgrade `upgrade` of `card`.
+ * - `elite`: the normal number of units, the first of them is a champion.
+ * - `drum`: war drum, all own units attack faster in this round. `card` has no effect.
+ * - `reinforce`: one more unit of every own card in the army, for the rest of the match.
+ *   `card` has no effect.
  */
 export type OfferSlot =
   | { kind: 'spawn'; card: CardId }
   | { kind: 'double'; card: CardId }
-  | { kind: 'upgrade'; card: CardId; upgrade: UpgradeIndex };
+  | { kind: 'upgrade'; card: CardId; upgrade: UpgradeIndex }
+  | { kind: 'elite'; card: CardId }
+  | { kind: 'drum'; card: CardId }
+  | { kind: 'reinforce'; card: CardId };
 
 export type OfferKind = OfferSlot['kind'];
 
@@ -506,12 +531,15 @@ export interface PickInfo {
   player: PlayerIndex;
   slot: number;
   kind: OfferKind;
+  /** Deck card of the slot; for 'drum' and 'reinforce' it has no effect. */
   card: CardId;
   /** Only for kind 'upgrade': the activated upgrade. */
   upgrade?: UpgradeIndex;
   /**
-   * Ids of the new units that got a cell on the field: the units of the played card, or for
-   * an upgrade the units the army gained through it (e.g. two more skeletons per card).
+   * Ids of the new units that got a cell on the field: the units of the played card (elite: the
+   * lowest id of the card is the champion), for an upgrade the units the army gained through it
+   * (e.g. two more skeletons per card), for reinforcements one unit per own card, for a war
+   * drum none.
    */
   spawned: number[];
   /** New units that found no row in the player's half (D-055, D-070). */
@@ -519,7 +547,14 @@ export interface PickInfo {
 }
 
 /**
- * One card played in this match (D-046, D-053). The whole army is set up again on the
+ * How the units of an army entry came into the army: by a normal card, a double pack, an elite
+ * card (its first unit is a champion) or as reinforcements (REINFORCE_UNITS units, whatever the
+ * upgrades; never a giant).
+ */
+export type ArmyKind = 'spawn' | 'double' | 'elite' | 'reinforce';
+
+/**
+ * One card played in this match (D-046, D-053), or the reinforcements of one card. The whole army is set up again on the
  * field after every pick and at the start of every round (D-070).
  */
 export interface ArmyEntry {
@@ -528,11 +563,11 @@ export interface ArmyEntry {
   level: number;
   /** Round in which the card was played (1-based). */
   round: number;
-  /** Played as double pack: twice the units, in this and every later round (SPEC 4.5). */
-  double: boolean;
+  /** Holds for this and every later round (SPEC 4.5). */
+  kind: ArmyKind;
   /**
    * Unit ids reserved for this card, kept for the whole match. Their number is
-   * `unitCount(card, active upgrades, double)`; when an upgrade raises it, fresh ids are
+   * `entryUnitCount(card, active upgrades, kind)`; when an upgrade raises it, fresh ids are
    * appended (so the ids of one entry need not be contiguous).
    */
   unitIds: number[];

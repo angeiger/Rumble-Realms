@@ -85,9 +85,9 @@ describe('createMatch validates unlocked upgrades', () => {
 });
 
 describe('offers with special cards (SPEC 4.3)', () => {
-  it('turns slots into double packs (12 %) and upgrade cards (20 %), at most one per offer', () => {
+  it('turns slots into double packs (12 %), upgrade (20 %) and elite cards (6 %), at most one per offer', () => {
     const n = 3000;
-    const firstSlot = { spawn: 0, double: 0, upgrade: 0 };
+    const firstSlot = { spawn: 0, double: 0, upgrade: 0, elite: 0, drum: 0, reinforce: 0 };
     let withSpecial = 0;
     for (let seed = 0; seed < n; seed++) {
       const offer = getOffer(createMatch(config(seed, ALL, ALL)));
@@ -102,9 +102,13 @@ describe('offers with special cards (SPEC 4.3)', () => {
     expect(firstSlot.double / n).toBeLessThan(0.14);
     expect(firstSlot.upgrade / n).toBeGreaterThan(0.175);
     expect(firstSlot.upgrade / n).toBeLessThan(0.225);
-    // 1 - 0.68^3 = 68.6 % of the offers contain a special card.
-    expect(withSpecial / n).toBeGreaterThan(0.65);
-    expect(withSpecial / n).toBeLessThan(0.72);
+    expect(firstSlot.elite / n).toBeGreaterThan(0.045);
+    expect(firstSlot.elite / n).toBeLessThan(0.075);
+    // Without an army there are no war drums and no reinforcements.
+    expect([firstSlot.drum, firstSlot.reinforce]).toEqual([0, 0]);
+    // 1 - 0.62^3 = 76.2 % of the offers contain a special card.
+    expect(withSpecial / n).toBeGreaterThan(0.73);
+    expect(withSpecial / n).toBeLessThan(0.79);
   });
 
   it('chooses every selectable upgrade about equally often', () => {
@@ -211,13 +215,20 @@ describe('offers with special cards (SPEC 4.3)', () => {
   it('do not depend on the field', () => {
     const a = createMatch(config(9, ALL, ALL));
     const b = createMatch(config(9, ALL, ALL));
+    // Both players have an army in both matches (war drums and reinforcements need one).
+    for (const s of [a, b]) {
+      forceOffer(s, [{ kind: 'spawn', card: 'bat' }]);
+      applyPick(s, 0);
+      forceOffer(s, [{ kind: 'spawn', card: 'bat' }]);
+      applyPick(s, 0);
+    }
     for (let i = 0; i < 30; i++) {
       b.army.push({
         player: 0,
         card: 'knight',
         level: 1,
         round: 1,
-        double: false,
+        kind: 'spawn',
         unitIds: [5000 + 2 * i, 5001 + 2 * i],
       });
     }
@@ -237,7 +248,7 @@ describe('double pack (SPEC 4.5, D-046)', () => {
     forceOffer(s, [{ kind: 'double', card: 'skeleton' }]);
     applyPick(s, 0);
     const entry = s.army[0]!;
-    expect(entry.double).toBe(true);
+    expect(entry.kind).toBe('double');
     expect(entry.unitIds).toHaveLength(10);
     expect(s.lastPick).toMatchObject({ kind: 'double', card: 'skeleton', forfeited: 0 });
     expect(s.lastPick?.spawned).toEqual(entry.unitIds);

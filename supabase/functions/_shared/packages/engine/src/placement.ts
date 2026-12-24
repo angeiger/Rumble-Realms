@@ -10,7 +10,7 @@
  */
 import { GRID_COLS, GRID_ROWS, HALF_ROWS } from './data/balance.ts';
 import { CARDS, FORMATION_RANKS } from './data/cards.ts';
-import { makeGiant, spawnUnit } from './battle/state.ts';
+import { makeChampion, makeGiant, spawnUnit } from './battle/state.ts';
 import { hasUpgrade, refParam, upgradeRef } from './upgrades.ts';
 import type { ArmyEntry, MatchState, PlayerIndex } from './types.ts';
 
@@ -119,11 +119,14 @@ export function rebuildField(state: MatchState): number[] {
     // Riesenpilz: the first unit of every group of the card's base count in the entry.
     if (
       entry.card === GIANT.card &&
+      entry.kind !== 'reinforce' &&
       hasUpgrade(b.upgrades[entry.player][entry.card] ?? 0, GIANT.index) &&
       entry.unitIds.indexOf(cell.id) % CARDS[entry.card].count === 0
     ) {
       makeGiant(unit, refParam(GIANT, 'hpBps'), refParam(GIANT, 'damageBps'));
     }
+    // Elite: the first unit of the card, on top of a giant if it is one.
+    if (entry.kind === 'elite' && entry.unitIds[0] === cell.id) makeChampion(unit);
   }
   b.nextUnitId = state.nextUnitId;
   const forfeited = [...layouts[0].forfeited, ...layouts[1].forfeited];
