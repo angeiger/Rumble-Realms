@@ -73,12 +73,20 @@ class Board:
         self.rnd = np.random.RandomState(seed)
         self.mats, self.outline = {}, look.outline_material()
         self.ground_height = lambda c, r: 0.0
+        #: places where the app lets something move: [kind, x, y, size] in cells of the picture
+        self.life = []
 
     # ---- places -----------------------------------------------------------------------
 
     @staticmethod
     def at(col, row, z=0.0):
         return (col - COLS / 2, (ROWS / 2 - row) * DEPTH, z)
+
+    def spot(self, kind, col, row, z=0.0, size=1.0, dx=0.0, dy=0.0, turn=0.0):
+        """Remembers where a chimney, a lantern ... appears in the picture (see ambient.ts)."""
+        a = math.radians(turn)
+        x, y = dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
+        self.life.append([kind, round(col + x, 2), round(row - y / DEPTH - z * math.cos(math.radians(ELEV)), 2), round(size, 2)])
 
     def mat(self, name):
         if name not in self.mats:

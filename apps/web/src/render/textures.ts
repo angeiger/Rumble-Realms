@@ -4,13 +4,13 @@
  * `EffectTextures`, and the battle draws from there. The pictures themselves are in effectArt.ts.
  */
 import { Texture } from 'pixi.js';
+import { AMBIENT_STILLS } from './ambientArt.ts';
 import {
   ANIMATIONS,
   FRAMES,
-  STILLS,
+  STILLS as EFFECT_STILLS,
   type Drawing,
   type FrameName,
-  type StillName,
 } from './effectArt.ts';
 import type { QuadTexture } from './quads.ts';
 
@@ -22,6 +22,10 @@ const RES_STEP = 0.25;
 export function quantizeResolution(pxPerUnit: number): number {
   return Math.max(MIN_RES, Math.ceil(pxPerUnit / RES_STEP) * RES_STEP);
 }
+
+/** Pictures that stand alone: those of the effects and of the life around the field. */
+const STILLS = { ...EFFECT_STILLS, ...AMBIENT_STILLS };
+type StillName = keyof typeof STILLS;
 
 /** The numbers of the pictures of an animation, by how many it has. */
 interface Numbers {

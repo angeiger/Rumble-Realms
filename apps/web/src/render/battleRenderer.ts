@@ -14,6 +14,7 @@ import {
 } from '@rumble-realms/engine';
 import { Application, Container, ParticleContainer, type IParticle } from 'pixi.js';
 import type { GameSession, SessionPhase } from '../game/types.ts';
+import { Ambient } from './ambient.ts';
 import { arenaTheme } from './arenaThemes.ts';
 import { fetchSheet, matchSheets, releaseSheets } from './artLoader.ts';
 import { plateOf } from './artManifest.ts';
@@ -131,6 +132,7 @@ class Scene implements BattleRenderer {
   private readonly atlas: SpriteAtlas;
   private readonly views: UnitViews;
   private readonly effects: Effects;
+  private readonly ambient: Ambient;
   private readonly observer: ResizeObserver;
   private layout: FieldLayout;
   private edge: EdgeInsets;
@@ -163,17 +165,19 @@ class Scene implements BattleRenderer {
     this.app = app;
     this.host = host;
     this.session = session;
+    const life = new Group();
     const zones = new Group();
     const floor = new Group();
     const units = new Group();
     const fx = new Group();
     const numbers = new Group();
-    this.scene.addChild(zones, floor, units, fx, numbers);
+    this.scene.addChild(life, zones, floor, units, fx, numbers);
 
     const font = measureNumberFont();
     this.atlas = new SpriteAtlas(app.renderer, font);
     this.effects = new Effects({ zones, fx, numbers }, this.atlas, font);
     this.views = new UnitViews({ floor, units }, this.atlas, this.effects);
+    this.ambient = new Ambient(life, this.atlas.fx);
 
     const shader = createBattleShader(app.renderer);
     // Pixi's type asks for whole textures, but its particles only read what `AtlasTexture` has.
@@ -197,6 +201,7 @@ class Scene implements BattleRenderer {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.views.calm = this.reducedMotion;
     this.effects.calm = this.reducedMotion;
+    this.ambient.calm = this.reducedMotion;
     this.views.drafting = this.phase === 'draft';
     this.battle = session.battle;
     this.layout = computeLayout(app.screen.width, app.screen.height, this.edge);
@@ -256,6 +261,7 @@ class Scene implements BattleRenderer {
     const quality = this.governor.settings;
     this.stats.quality = this.governor.level;
     this.effects.setQuality(quality);
+    this.ambient.setShare(quality.particles);
     this.views.shadows = quality.shadows;
     const { renderer, screen } = this.app;
     const resolution = screenResolution(quality.maxResolution);
@@ -267,6 +273,7 @@ class Scene implements BattleRenderer {
 
   private redrawBackdrop(): void {
     this.backdrop.show(this.layout, this.me, this.arena);
+    this.ambient.show(plateOf(arenaTheme(this.arena).kind));
   }
 
   private relayout(): void {
@@ -340,6 +347,7 @@ class Scene implements BattleRenderer {
     this.views.drafting = this.phase === 'draft';
     this.views.update(battle, this.me, this.layout, frame.alpha, dt, this.now);
     this.effects.update(battle, this.views, frame.alpha, dt, this.now);
+    this.ambient.update(this.layout, this.now);
     if (!this.reducedMotion) this.world.position.set(this.effects.shakeX, this.effects.shakeY);
     this.list.flatten(this.scene);
 

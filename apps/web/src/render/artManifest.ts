@@ -41,6 +41,25 @@ export interface RawUnit {
   clips: Readonly<Partial<Record<ClipName, RawClip>>>;
 }
 
+/** What moves at a place of a plate, see ambientMotion.ts. */
+export type LifeKind =
+  | 'smoke'
+  | 'pennant'
+  | 'butterfly'
+  | 'bubbles'
+  | 'firefly'
+  | 'mist'
+  | 'lantern'
+  | 'rune'
+  | 'twinkle'
+  | 'snow'
+  | 'aurora'
+  | 'lava'
+  | 'embers';
+
+/** Place in cells from the upper left corner of the field. */
+export type LifeSpot = readonly [kind: LifeKind, x: number, y: number, size: number];
+
 /** One arena of `art/arenas.json`: the field of 12 x 24 cells lies in the middle of the plate. */
 export interface ArenaPlate {
   file: string;
@@ -52,6 +71,7 @@ export interface ArenaPlate {
   rows: number;
   /** Colour around the plate, `#rrggbb`. */
   canvas: string;
+  life: readonly LifeSpot[];
 }
 
 export const UNIT_MANIFEST = unitsJson as unknown as Readonly<Partial<Record<FigureId, RawUnit>>>;

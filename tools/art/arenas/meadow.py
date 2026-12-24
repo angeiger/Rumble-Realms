@@ -151,6 +151,7 @@ def house(b, col, row, turn=0, w=2.2, d=1.7, h=1.15, tiles="#c8553d", size=1.0, 
     if chimney:
         parts += [(geo.box(0.3, 0.3, 0.9, 0.04, (w * 0.28, 0.25, h + 0.85)), "#9a8f86:stone"),
                   (geo.box(0.38, 0.38, 0.12, 0.03, (w * 0.28, 0.25, h + 1.3)), "#7d736c:stone")]
+        b.spot("smoke", col, row, (h + 1.36) * size, size, w * 0.28 * size, 0.25 * size, turn)
     b.group(parts, col, row, turn, size)
 
 
@@ -235,6 +236,10 @@ def village(b):
     fence(b, 7.4, -0.45, 12.45, -0.45)
     fence(b, -0.45, 24.75, 4.6, 24.75)
     fence(b, 7.4, 24.75, 12.45, 24.75)
+    for c, r in ((-0.45, -0.45), (4.6, -0.45), (7.4, -0.45), (12.45, -0.45), (-0.45, 11.0), (12.45, 13.0), (-0.45, 24.75), (4.6, 24.75), (7.4, 24.75), (12.45, 24.75)):
+        b.spot("pennant", c, r, 0.6)
+    for c, r in ((-1.2, 6.0), (13.0, 9.6), (-1.0, 18.6), (13.1, 21.6), (3.0, 25.6), (9.4, 25.5), (2.0, -1.0), (10.6, -0.9)):
+        b.spot("butterfly", c, r, 0.7)
     rnd = b.rnd
     colors = (None, "#ffd64a", None, "#f48ab0", "cream", None)
     for k in range(46):

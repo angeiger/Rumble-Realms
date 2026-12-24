@@ -71,6 +71,9 @@ def lava(b):
         b.put(crust[k % 4], "#3a2a33:stone", c, crack(np.array(c)) + 0.10 * rnd.normal(), -0.17, rnd.rand() * 360, 0.7 + 0.5 * rnd.rand(), 0)
     for k in range(9):
         b.light(-3 + 2.25 * k, 12, 0.35, "#ff8a3a", 14, 0.5)
+        b.spot("lava", -3 + 2.25 * k, 12)
+    for c in (-3.0, -1.9, -0.8, 12.8, 13.9, 15.0):
+        b.spot("embers", c, 12)
 
 
 def ornaments(b):
@@ -140,6 +143,7 @@ def dragon(b, col, row, size):
     z = b.ground_height(col, row) - 0.03
     b.group([(skull, "#d8cdb0:bone"), (jaw, "#c9bc9c:bone"), (holes, "#1b1220"), (glow, "#ff9a3a:glow:2.0"), (teeth, "#f2ead2:bone"), (horns, "#9a8a78:bone")], col, row, 4, size, z, 0.034)
     b.light(col, row + 0.9, 0.9, "#ff9a4a", 40, 0.3)
+    b.spot("lantern", col, row, z + 0.8 * size, 1.5)
     for i in range(4):
         for k in (0, 1):
             b.put(props.rib(2.1 - 0.25 * i, 1.05, 0.13), "#c9bc9c:bone", col + (-1.35 - 0.05 * i if k == 0 else 1.35 + 0.05 * i), row - 1.35 - 0.75 * i, z, 0 if k == 0 else 180, size, 0.032)

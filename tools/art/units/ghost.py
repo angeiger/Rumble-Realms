@@ -27,15 +27,15 @@ class Unit(Necromancer):
             q = (u - 0.5) / 0.5
             r = 0.38 * (1 - q) ** 0.65 + 0.028 + 0.05 * math.sin(math.tau * (q * 1.4 - ph)) * (1 - q)
         k = u ** 2.2
-        cx = 0.16 * math.sin(math.tau * (0.9 * u - ph)) * k + s.get("sx", 0.0) * k
-        cy = 0.10 * k + s.get("sy", 0.0) * 1.4 * k + 0.06 * math.cos(math.tau * (0.8 * u - ph)) * k
+        cx = 0.26 * math.sin(math.tau * (0.9 * u - ph)) * k + s.get("sx", 0.0) * k
+        cy = -0.10 * k + s.get("sy", 0.0) * 0.45 * k + 0.06 * math.cos(math.tau * (0.8 * u - ph)) * k
         fold = 1 + 0.06 * math.sin(math.pi * min(1, u * 1.6)) * math.cos(6 * a + 2 * ph)
         return (math.sin(a) * r * fold + cx, -math.cos(a) * r * 0.93 * fold + cy, 0.62 - 1.24 * u + 0.12 * u ** 6)
 
     def cloak(self, d):
         super().cloak(d)
         # Shreds of fog that come off the tail.
-        for i, (x, y, z, r) in enumerate(((0.30, 0.18, -0.24, 0.075), (-0.28, 0.26, -0.34, 0.06), (0.12, 0.42, -0.40, 0.05))):
+        for i, (x, y, z, r) in enumerate(((0.36, -0.20, -0.34, 0.10), (-0.34, -0.12, -0.46, 0.085), (0.16, -0.34, -0.52, 0.07))):
             d.joint(f"wisp{i}", "body", (x, y, z))
             d.part(f"wisp{i}", geo.ball(r, r, r * 1.25), self.ROBE, 0.014)
 
