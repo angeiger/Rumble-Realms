@@ -236,8 +236,9 @@ begin
   perform tests.ok(pack.user_id = q and pack.kind = 'match' and not pack.opened, 'the winner B gets an unopened pack');
   perform tests.eq(m -> 'bookings',
                    jsonb_build_array(
-                     '{"eloDelta": -1200, "gold": 10, "arenaUnlocked": false, "packId": null}'::jsonb,
-                     jsonb_build_object('eloDelta', 25, 'gold', 0, 'arenaUnlocked', true, 'packId', pack.id)),
+                     '{"eloDelta": -1200, "gold": 10, "arenaUnlocked": false, "packId": null, "pairLimit": false}'::jsonb,
+                     jsonb_build_object('eloDelta', 25, 'gold', 0, 'arenaUnlocked', true, 'packId', pack.id,
+                                        'pairLimit', false)),
                    'the bookings of both sides');
   perform tests.ok(m ->> 'result' = 'b_won' and m -> 'picks' = '[2, 0, 1, 1]'::jsonb and m -> 'deadline_ms' = 'null'::jsonb,
                    'the finished match has all picks and no clock');

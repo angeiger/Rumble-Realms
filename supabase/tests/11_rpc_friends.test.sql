@@ -170,7 +170,7 @@ begin
 end;
 $$;
 
--- ---- Limit: all rows of both players ------------------------------------------------
+-- ---- Limit: friends plus sent requests of both players; received ones apart -----------
 -- Now: F3 -> F1 accepted. F1 has 1 row, F3 has 1, F2 and F5 have none.
 do $$
 declare
@@ -187,7 +187,7 @@ begin
   select * into r from public.rr_friend_request(f5, 'Frida_f3', 2);
   perform tests.eq(r.status, 'pending', 'below the limit of both: the request is stored');
   perform tests.throws_rr(format('select * from public.rr_friend_request(%L, %L, 1)', f5, 'Felix_f2'),
-                          'friend_limit', 'a pending row counts as well');
+                          'friend_limit', 'an own open request counts as well');
   -- Accepting an open request adds no row, so the limit does not apply.
   select * into r from public.rr_friend_request(f3, 'fritz_F5', 0);
   perform tests.eq(r.status, 'accepted', 'the request back is accepted even at the limit');

@@ -19,10 +19,11 @@ begin
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.proname like 'rr\_%'),
     array['rr_append_pick(uuid,uuid,integer,integer,integer[],integer,integer)',
+          'rr_count_call(uuid,integer)',
           'rr_create_match(uuid,text,text,bigint,integer)',
           'rr_deck_setup(uuid)',
-          'rr_finish_match(uuid,uuid,text,jsonb,integer,integer,integer,boolean)',
-          'rr_finish_online(uuid,uuid,integer,jsonb,text,integer[],integer[],integer[],integer[],boolean[])',
+          'rr_finish_match(uuid,uuid,text,jsonb,integer,integer,integer,boolean,integer)',
+          'rr_finish_online(uuid,uuid,integer,jsonb,text,integer[],integer[],integer[],integer[],boolean[],integer)',
           'rr_friend_remove(uuid,uuid)',
           'rr_friend_request(uuid,text,integer)',
           'rr_friend_respond(uuid,uuid,boolean)',
