@@ -27,6 +27,18 @@ Meilenstein weiter (D-098); Andreas testet abends. Bis zu 5 Subagenten, benannt 
 | U     | Oberfläche: Suche, Herausfordern, Link, Uhr, Ergebnis                          | Sonnet high | läuft  |
 | Z     | Zusammenführen, Browser-Test mit zwei Spielern, Review, Gate, Pull Request     | Koordinator | offen  |
 
+Die Pakete arbeiten in eigenen Worktrees unter `.claude/worktrees/` auf den Branches `m5b-paket-…` (nur lokal). Der
+Worktree `.claude/worktrees/gate` dient den Gate-Läufen.
+
+## Vorgezogen aus M6
+
+| Paket | Inhalt                                 | Wer         | Stand |
+| ----- | -------------------------------------- | ----------- | ----- |
+| K     | Kulisse je Arena (`m6-paket-kulissen`) | Sonnet high | läuft |
+
+Geplant für M6: Tutorial, Ton, Pack-Animation, Leistung, weitere Sonderkarten (Elite, Kriegstrommel, Nachschub). Push
+und Capacitor sind freiwillig und brauchen vorher eine Entscheidung von Andreas.
+
 ## Nächster Schritt
 
 Ergebnisse der Pakete S, D, C und U prüfen und in `m5b-online-kaempfe` zusammenführen, danach Paket Z.
