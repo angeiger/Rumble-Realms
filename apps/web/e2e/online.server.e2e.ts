@@ -204,7 +204,7 @@ test('Rangliste: zwei Spieler finden sich, ganzes Match, Elo und Pack auf beiden
   browser,
   baseURL,
 }) => {
-  test.setTimeout(12 * 60_000);
+  test.setTimeout(20 * 60_000); // up to 7 rounds; 11 min in the VM, much less in the CI
   const contextB = await newContext(browser, baseURL);
   try {
     const a = await enterAs(page, 'erste');
