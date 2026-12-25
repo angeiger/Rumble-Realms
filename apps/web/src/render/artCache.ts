@@ -72,15 +72,18 @@ let warming = false;
  */
 export function warmArtStore(): void {
   if (warming) return;
-  const opened = store();
+  // No access to the store (private mode): nothing can be kept, and that is no error.
+  const opened = store()?.catch(() => null) ?? null;
   if (opened === null) return;
   const { connection } = navigator as { connection?: { saveData?: boolean } };
   if (connection?.saveData === true) return;
   warming = true;
   void (async () => {
     await new Promise((resolve) => window.setTimeout(resolve, WARM_DELAY_MS));
+    const cache = await opened;
+    if (cache === null) return;
     let failed = 0;
-    for (const url of await tidyStore(await opened, allArtUrls())) {
+    for (const url of await tidyStore(cache, allArtUrls())) {
       await whenIdle();
       if ((await cachedArt(url)) === null && ++failed >= 3) break;
     }

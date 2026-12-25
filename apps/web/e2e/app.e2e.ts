@@ -477,7 +477,7 @@ test('Bot „Schwer“ rechnet im Web Worker, auch offline', async ({ page, cont
     await navigator.serviceWorker.ready;
   });
   // Figures and arenas are not in the precache, but fetched in the background; without them the
-  // match would fall back to the old drawings and the failed requests would be errors.
+  // match would show simple stand-ins and the failed requests would be errors.
   await allPicturesStored(page);
   await context.setOffline(true);
   const cdp = await context.newCDPSession(page);

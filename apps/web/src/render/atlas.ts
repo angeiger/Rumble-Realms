@@ -350,8 +350,10 @@ export class SpriteAtlas {
         entries.map(async (entry) => files.set(entry, await fetchSheet(entry.key))),
       );
       await Promise.race([all, wait(PATIENCE_MS)]);
+      // Counted before building: a sheet that arrives meanwhile is not in this build.
+      const complete = files.size === entries.length;
       await this.buildWith(files);
-      if (files.size === entries.length) continue;
+      if (complete) continue;
       await all;
       await this.buildWith(files);
     }

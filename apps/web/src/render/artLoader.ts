@@ -1,6 +1,6 @@
 /**
  * Loads the sprite sheets of the figures. Only what can appear in the match is fetched; a figure
- * without a (loaded) sheet is drawn the old way, so nothing in here can stop the game.
+ * without a (loaded) sheet is replaced by a simple one, so nothing in here can stop the game.
  *
  * The compressed files are kept (at most 200 KB each), the decoded pictures are not: the atlas
  * holds a copy, and for the rare second build they are decoded again.

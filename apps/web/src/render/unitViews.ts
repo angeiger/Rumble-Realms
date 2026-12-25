@@ -1,7 +1,7 @@
 /**
  * Unit views: one pooled bundle of sprites per living (or just dying) unit. The engine
- * state is only read. A figure with rendered pictures shows them as `animation.ts` says; the old
- * drawing that stands in for a missing one is moved as a whole (D-037).
+ * state is only read. A figure with rendered pictures shows them as `animation.ts` says; the simple
+ * figure that stands in for a missing one is moved as a whole.
  */
 import {
   AIR,
