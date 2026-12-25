@@ -20,12 +20,12 @@ Anleitung und Stil: `tools/art/GUIDE.md`. Vorschau: `tools/art/look.py`, Endfass
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | Baukasten `tools/art/hero` (Anatomie, Rüstung, Stoffsimulation, Posen)            | fertig                                                                      |
 | `knight` (Maßstab)                                                                | überarbeitet und abgenommen, Endfassung wird am Schluss mit allen gerendert |
-| Krieger: `assassin`, `archer`, `berserker`, `musketeer`                           | Subagent arbeitet                                                           |
-| Magier: `healer`, `necromancer`, `ghost`, `pyromancer`, `frost_shaman`            | Subagent arbeitet                                                           |
-| Untote: `skeleton`, `summoned_skeleton`, `zombie`, `tnt`                          | Subagent arbeitet                                                           |
+| Krieger: `assassin`, `archer`, `berserker`, `musketeer`                           | `assassin` fertig, die anderen im Feinschliff (Subagent arbeitet)           |
+| Magier: `healer`, `necromancer`, `ghost`, `pyromancer`, `frost_shaman`            | `healer` fertig, `necromancer` in Arbeit (Subagent arbeitet)                |
+| Untote: `skeleton`, `summoned_skeleton`, `zombie`, `tnt`                          | alle bis auf `tnt` fertig (Subagent arbeitet)                               |
 | Kreaturen: `whelp`, `bat`, `beetle`                                               | Subagent arbeitet                                                           |
-| Stein und Pilz: `golem`, `mini_golem`, `shroomling`                               | offen (startet, sobald ein Platz frei ist)                                  |
-| Filmmusik (Entscheidung D-117)                                                    | Subagent arbeitet                                                           |
+| Stein und Pilz: `golem`, `mini_golem`, `shroomling`                               | Subagent arbeitet (seit 16:20 Uhr)                                          |
+| Filmmusik (Entscheidung D-117)                                                    | fertig und eingebaut; Andreas muss sie anhören                              |
 | Endfassung rendern, ins Spiel übernehmen, Größen und Zeiten in der App            | offen                                                                       |
 | Prüfung: Gesamtbogen, Blindtest, Farbenblindheit, Aufnahmen aus dem Kampf         | offen                                                                       |
 | Alte Figurenskripte entfernt, README, D-116, Namen „Bogenschützin“ und „Heilerin“ | fertig                                                                      |
