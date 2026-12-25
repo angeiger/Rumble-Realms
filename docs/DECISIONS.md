@@ -1329,3 +1329,22 @@ direkt ändern. Gegen Skripte und Zweitkonten gelten jetzt einfache Grenzen:
 - **Meteor:** Der Warnkreis erscheint erst mit dem Ereignis, weil die Engine das Ziel erst dann wählt. Der Fall (240 ms) ist reine
   Anzeige.
 - **Reduzierte Bewegung** halbiert die Teilchen und lässt den weißen Blitz weg.
+
+### D-117 Orchestrale Musik aus Dateien (ändert D-100, weicht von SPEC 11 ab)
+
+Andreas: Die Effekte gefallen, die Musik klingt zu sehr nach Arcade-Spiel; Vorbild soll epische Filmmusik sein.
+
+- **Musik kommt jetzt aus Dateien,** die Effekte entstehen weiter im Browser und sind unverändert. Eigene Kompositionen, vorab von
+  `tools/music` gespielt und gemischt: Menü (105 s), Kampf (93 s), Sieg und Niederlage (je 6 s). Alle vier tragen dasselbe Leitmotiv.
+- **Klangquellen** nur gemeinfrei (CC0): VSCO 2 Community Edition und VCSL. Der Chor und der Hall sind berechnet. Keine Musik-KI. Die
+  Rohsamples liegen nicht im Repo.
+- **Letztes Leben:** Hat ein Spieler nur noch ein Leben, kommt eine zweite Tonspur mit Chor-Rufen, schnellen Geigen und Amboss dazu. Sie
+  läuft im Takt der Kampfmusik mit. Der Zustand kommt aus der Anzeige, die Engine ist nicht beteiligt.
+- **MP3 statt AAC:** Jeder Browser kann es dekodieren, auch das Chromium der Tests, das kein AAC kann.
+- **Ohne Lücke:** Die Datei enthält vor und nach der Schleife je 0,25 s Überhang. Die Schleifenpunkte liegen darin, damit ist die Stille
+  egal, die MP3 am Anfang einfügt.
+- **Laden:** erst nach der ersten Berührung und nur das Stück, das gerade gebraucht wird. Etwa zehn Sekunden nach dem Menü holt die App den
+  Rest (zusammen unter 4 MB) in einen eigenen Zwischenspeicher, außer im Datensparmodus oder bei ausgeschalteter Musik. Danach klingt
+  sie auch ohne Netz. Fehlt eine Datei, bleibt es still.
+- **Arbeitsspeicher:** Eine dekodierte Schleife braucht etwa 35 MB. Im Speicher bleibt nur, was gerade gespielt wird.
+- **Sieg und Niederlage** folgen dem Regler für Effekte, wie bisher. Sind die Dateien nicht da, erklingt der alte kurze Jingle.
