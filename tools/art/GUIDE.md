@@ -73,3 +73,22 @@ Rahmen: Ein Bild ist 4 × 4 Einheiten groß, der Boden liegt 1,12 Einheiten übe
     $PY tools/art/look.py knight --poses attack:6 attack:6:back --out datei.png
 
 Der Befehl druckt den Pfad des Bildes. Ohne Blick auf das Bild ist nichts fertig.
+
+## Arbeitsweise je Figur
+
+1. Vorlagenbild ansehen (falls genannt), `figures/knight.py` lesen, dann in Spielgröße denken: Welche Silhouette, welche drei großen
+   Farbflächen, welche Haltung?
+2. Form bauen und bemalen, `look.py <id>` ansehen, schriftlich kritisieren (Proportionen, Silhouette, Teamfarbe vorn **und** hinten,
+   Material, Bedrohlichkeit, Durchdringungen, Löcher, Ausfransungen), verbessern. **Mindestens drei echte Runden**, auch `--zoom`.
+3. Clips bauen, jeden als `--strip` ansehen: Lesbarkeit der Posen, Gewicht, Durchdringungen, Stoff, Schleifennaht, nichts abgeschnitten.
+   **Mindestens zwei Runden.**
+4. Pose der Karte (`portrait()`, `PORTRAIT`): Das Bild ist quadratisch und die Figur wird auf Karten 50 bis 140 Pixel groß gezeigt. Breite,
+   heroische Pose mit Waffe und Stoff, die das Quadrat füllt; Gesicht zur Kamera.
+5. Gegnerfarbe prüfen: `--team enemy`.
+6. Frage dich: Würde Andreas, der diese Miniaturen als Vorbild geschickt hat, das Bild cool finden? Wenn nicht, weiter.
+
+Rechner: 4 Kerne, 3,4 GB. `look.py` wartet von selbst auf einen freien Platz. Nie mehr als zwei Vorschauen gleichzeitig starten, zum
+Ausprobieren `--samples 6`. Keine vollständigen Läufe von `build.py`, die macht der Koordinator.
+
+Ändere nur deine Figurendateien. Eigene Helfer gehören in die Figurendatei. Fehler im Baukasten `hero/` nur beheben, wenn er dich
+aufhält, klein und verträglich (alle anderen benutzen ihn gleichzeitig), und im Abschlussbericht nennen.
