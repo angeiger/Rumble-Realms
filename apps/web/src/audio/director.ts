@@ -5,10 +5,10 @@
  */
 import { useGameStore, type GameStore } from '../game/store.ts';
 import type { SessionSnapshot } from '../game/types.ts';
-import { cuesForSnapshot, musicFor } from './events.ts';
+import { cuesForSnapshot, isFinalPhase, jingleFor, musicFor } from './events.ts';
 import { getAudio, type Audio } from './instance.ts';
 import { useAudioSettings, type AudioSettings } from './settings.ts';
-import type { TrackId } from './musicData.ts';
+import type { TrackId } from './musicFiles.ts';
 
 /** What the director needs of `document`. */
 export interface DocumentLike {
@@ -95,9 +95,14 @@ export function startAudio(options: DirectorOptions = {}): () => void {
       if (screen !== 'battle') {
         lastSnapshot = null;
       } else if (snapshot !== null && snapshot !== lastSnapshot) {
-        for (const r of cuesForSnapshot(lastSnapshot, snapshot)) audio.sfx.play(r.cue, r.delay);
+        for (const { cue, delay } of cuesForSnapshot(lastSnapshot, snapshot)) {
+          const jingle = jingleFor(cue);
+          if (jingle === null || !audio.music.playJingle(jingle, delay)) audio.sfx.play(cue, delay);
+        }
         lastSnapshot = snapshot;
       }
+      audio.music.setJinglesReady(screen === 'battle');
+      audio.music.setFinal(screen === 'battle' && isFinalPhase(snapshot));
       const track = musicFor(screen, screen === 'battle' ? (snapshot?.phase ?? null) : null);
       if (track !== lastTrack) {
         lastTrack = track;

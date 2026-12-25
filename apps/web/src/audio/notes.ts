@@ -1,4 +1,4 @@
-/** Note names and the tiny pattern language of the music data. */
+/** Note names. */
 
 const SEMITONES: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
@@ -13,32 +13,4 @@ export function noteToMidi(name: string): number {
 
 export function midiToHz(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12);
-}
-
-export interface PatternNote {
-  /** Step within the bar (16th notes). */
-  step: number;
-  /** MIDI note; 0 stands for a rest. */
-  midi: number;
-  len: number;
-}
-
-/**
- * One bar of notes: "E5/2 G5/2 r/4 ..." (note or `r` for a rest, `/` and the length in 16th
- * notes). The lengths have to add up to `steps`.
- */
-export function parseBar(bar: string, steps = 16): PatternNote[] {
-  const out: PatternNote[] = [];
-  let cursor = 0;
-  for (const token of bar.trim().split(/\s+/)) {
-    const [name, lenText] = token.split('/');
-    const len = Number(lenText);
-    if (name === undefined || !Number.isInteger(len) || len < 1) {
-      throw new Error(`Bad token "${token}" in bar "${bar}"`);
-    }
-    out.push({ step: cursor, midi: name === 'r' ? 0 : noteToMidi(name), len });
-    cursor += len;
-  }
-  if (cursor !== steps) throw new Error(`Bar "${bar}" has ${cursor} steps, not ${steps}`);
-  return out;
 }

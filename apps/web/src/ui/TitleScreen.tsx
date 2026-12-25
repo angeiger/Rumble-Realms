@@ -8,6 +8,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { warmMusicStore } from '../audio/musicFiles.ts';
 import type { PlayerState } from '../backend/types.ts';
 import { currentArena } from '../game/accountStore.ts';
 import { BOT_LEVEL_IDS } from '../game/botStore.ts';
@@ -330,6 +331,7 @@ export function TitleScreen({
   useEffect(() => {
     const late = window.setTimeout(() => preloadFigures(CARD_IDS), PRELOAD_MS);
     warmArtStore();
+    warmMusicStore();
     return () => window.clearTimeout(late);
   }, []);
   const arena = currentArena(player);

@@ -3,7 +3,7 @@ import type { BattleEvent, CardId, ImpactKind } from '@rumble-realms/engine';
 import type { Screen } from '../game/store.ts';
 import type { SessionPhase, SessionSnapshot } from '../game/types.ts';
 import type { CueId } from './cues.ts';
-import type { TrackId } from './musicData.ts';
+import type { JingleId, TrackId } from './musicFiles.ts';
 
 const IMPACT_CUES: Record<ImpactKind, CueId> = {
   shell: 'blast',
@@ -114,6 +114,17 @@ export function cuesForSnapshot(prev: SessionSnapshot | null, next: SessionSnaps
     out.push({ cue: 'lifeLost', delay: 0.7 });
   }
   return out;
+}
+
+/** The orchestral jingle that replaces a cue, if it is loaded. */
+export function jingleFor(cue: CueId): JingleId | null {
+  return cue === 'matchWin' ? 'win' : cue === 'matchLose' ? 'lose' : null;
+}
+
+/** The deciding phase: at least one player has only one life left. */
+export function isFinalPhase(snapshot: SessionSnapshot | null): boolean {
+  if (snapshot === null || snapshot.phase === 'finished') return false;
+  return Math.min(...snapshot.lives) <= 1;
 }
 
 /** The loop that fits the screen: the battle loop all through a match, none on the result. */

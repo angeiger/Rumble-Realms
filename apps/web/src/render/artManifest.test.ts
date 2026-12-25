@@ -83,7 +83,9 @@ describe('arenas', () => {
 describe('all files', () => {
   const present = readdirSync(`${PUBLIC}assets`, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile() && f.name !== '.gitkeep')
-    .map((f) => `${f.parentPath}/${f.name}`.slice(PUBLIC.length - 1));
+    .map((f) => `${f.parentPath}/${f.name}`.slice(PUBLIC.length - 1))
+    // The music has a list and a test of its own (musicFiles.test.ts).
+    .filter((path) => !path.startsWith('/assets/music/'));
 
   it('are listed, and nothing else lies there', () => {
     expect(present.sort()).toEqual(allArtUrls().sort());

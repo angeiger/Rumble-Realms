@@ -1,0 +1,30 @@
+{
+  "menu": {
+    "file": "menu.064a3bfb.mp3",
+    "bytes": 1381806,
+    "seconds": 105.0,
+    "start": 0.25
+  },
+  "battle": {
+    "file": "battle.cd3c12e0.mp3",
+    "bytes": 1297724,
+    "seconds": 93.333333,
+    "start": 0.25
+  },
+  "final": {
+    "file": "final.e6809244.mp3",
+    "bytes": 985154,
+    "seconds": 93.333333,
+    "start": 0.25
+  },
+  "win": {
+    "file": "win.85ee5747.mp3",
+    "bytes": 78959,
+    "seconds": 6.0
+  },
+  "lose": {
+    "file": "lose.49efe89f.mp3",
+    "bytes": 78127,
+    "seconds": 6.0
+  }
+}

@@ -71,12 +71,17 @@ export class FakeBufferSource extends FakeNode {
   loop = false;
   startedAt: number | null = null;
   offset: number | null = null;
+  loopStart = 0;
+  loopEnd = 0;
+  stoppedAt: number | null = null;
   onended: (() => void) | null = null;
   start(t: number, offset?: number): void {
     this.startedAt = t;
     this.offset = offset ?? null;
   }
-  stop(): void {}
+  stop(t = 0): void {
+    this.stoppedAt = t;
+  }
 }
 
 export class FakeContext {
@@ -148,6 +153,15 @@ export class FakeContext {
   ): { duration: number; getChannelData: () => Float32Array } {
     const data = new Float32Array(length);
     return { duration: length / this.sampleRate, getChannelData: () => data };
+  }
+
+  /** Files handed over for decoding; a file named `broken` fails. */
+  readonly decoded: string[] = [];
+  decodeAudioData(data: ArrayBuffer): Promise<unknown> {
+    const name = new TextDecoder().decode(data);
+    if (name === 'broken') return Promise.reject(new Error('cannot decode'));
+    this.decoded.push(name);
+    return Promise.resolve({ name });
   }
 
   /** Oscillators and noise sources started so far. */

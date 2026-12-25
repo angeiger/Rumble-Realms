@@ -15,12 +15,17 @@ export function collectErrors(page: Page): string[] {
 }
 
 /** Waits until the app has stored all pictures of figures and arenas for matches without a net. */
-export async function allPicturesStored(page: Page): Promise<void> {
+export async function allFilesStored(page: Page): Promise<void> {
   const files = readdirSync(new URL('../public/assets/', import.meta.url), { recursive: true });
-  const total = files.filter((f) => String(f).endsWith('.webp')).length;
-  const stored = () =>
-    page.evaluate(async () => (await (await caches.open('rr-art')).keys()).length);
-  await expect.poll(stored, { timeout: 60_000 }).toBe(total);
+  for (const [cache, ending] of [
+    ['rr-art', '.webp'],
+    ['rr-music', '.mp3'],
+  ] as const) {
+    const total = files.filter((f) => String(f).endsWith(ending)).length;
+    const stored = () =>
+      page.evaluate(async (name) => (await (await caches.open(name)).keys()).length, cache);
+    await expect.poll(stored, { timeout: 60_000 }).toBe(total);
+  }
 }
 
 let nameCounter = 0;
