@@ -12,7 +12,7 @@ from hero.cloth import pleats
 from hero.dress import Hood, hug, robe
 from hero.figure import Clip
 from hero.motion import Track, add, wave
-from hero.sdf import F, ball, cap, chain, ell, noise, step, union
+from hero.sdf import ball, cap, chain, ell, noise, step, union
 
 PALE = "#c9f5d2:bone:0.30"
 MIST = "#a8ffc0:glow:0.55"

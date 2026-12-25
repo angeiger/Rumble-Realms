@@ -12,7 +12,7 @@ from hero.dress import Hood, hug, robe, robe_hold
 from hero.figure import Clip, Figure
 from hero.motion import Track, add, breathe, wave
 from hero.rig import put
-from hero.sdf import F, ball, cap, chain, ell, field, noise, smax, step, torus, union
+from hero.sdf import F, ball, cap, chain, ell, field, noise, step, union
 
 FLESH = "#8f9282:skin"
 NIGHT = "#24222e:cloth"
