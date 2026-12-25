@@ -678,6 +678,24 @@ test('Tabs: Deck | Kampf | Freunde | Profil, Wechsel per Tippen und per Wischen'
     await expect(pager).toHaveAttribute('data-tab', 'battle');
   }
 
+  // Two taps in a row: the last one wins, even if the scroll of the first has not moved yet
+  await page.getByTestId('tab-deck').click();
+  await expect.poll(scrollLeft).toBeLessThan(2);
+  for (const pause of [0, 60]) {
+    await page.waitForTimeout(400);
+    await page.evaluate((ms) => {
+      const tap = (id: string): void =>
+        document.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.click();
+      tap('tab-battle');
+      window.setTimeout(() => tap('tab-deck'), ms);
+    }, pause);
+    await page.waitForTimeout(1300);
+    await expect.poll(scrollLeft).toBeLessThan(2);
+    await page.waitForTimeout(300);
+    await expect(pager).toHaveAttribute('data-tab', 'deck');
+    expect(await scrollLeft()).toBeLessThan(2);
+  }
+
   // With the detail dialog open nothing swipes
   await page.getByTestId('tab-deck').click();
   await expect(pager).toHaveAttribute('data-tab', 'deck');
