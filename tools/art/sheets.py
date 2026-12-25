@@ -21,6 +21,8 @@ CELL = 100 / 1.45
 SEEN = 0.68
 #: bytes per sheet: 40 sheets, 40 card pictures and the arenas have to stay below 8 MB together (GRAFIK.md 9)
 LIMIT = 150 * 1024
+#: The golem fills its pictures far more than any other figure and gets more.
+LIMITS = {"golem": 195 * 1024}
 #: Figures with much cloth, long weapons or wings would only fit with ugly compression. They get fewer pixels instead,
 #: down to the last of these shares, before the quality falls below `FAIR`.
 SHARES, FAIR = (1.0, 0.94, 0.88, 0.82, 0.76), 40
@@ -103,11 +105,11 @@ def lay_out(name, clips, size):
     return sheets, boxes, places
 
 
-def fitting(sheet, quality):
+def fitting(sheet, quality, limit):
     """The largest of `SHARES` at which the sheet stays within the limit in fair quality."""
     for share in SHARES[:-1]:
         small = sheet.resize((round(sheet.width * share), round(sheet.height * share)), Image.BICUBIC)
-        if len(sprites.webp(small, min(quality, FAIR), 20)) <= LIMIT:
+        if len(sprites.webp(small, min(quality, FAIR), 20)) <= limit:
             return share
     return SHARES[-1]
 
@@ -116,9 +118,9 @@ def publish(name):
     """Sheets of both teams plus the entry for the manifest."""
     clips = clips_of(name)
     first = next(iter(clips.values()))
-    full = int(FRAME * PPU)
+    full, limit = int(FRAME * PPU), LIMITS.get(name, LIMIT)
     sheets, boxes, places = lay_out(name, clips, full)
-    size = round(full * min(fitting(sheets[t], first["quality"]) for t in TEAMS))
+    size = round(full * min(fitting(sheets[t], first["quality"], limit) for t in TEAMS))
     if size != full:
         sheets, boxes, places = lay_out(name, clips, size)
     width, height = sheets["own"].size
@@ -128,7 +130,7 @@ def publish(name):
         # As good as possible within the limit; the alpha channel stands more compression than the colours.
         for q in range(first["quality"], 28, -4):
             raw = sprites.webp(sheets[t], q, 20)
-            if len(raw) <= LIMIT:
+            if len(raw) <= limit:
                 break
         card = sprites.webp(sprites.portrait(CACHE / name / t / "portrait.png", 448), 80)
         files[t] = f"{t}.{sprites.digest(raw)}.webp"

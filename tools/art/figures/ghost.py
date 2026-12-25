@@ -121,7 +121,7 @@ class Unit(Necromancer):
         if k > 0:
             c = np.array([0, 0.02, 1.35])
             m = np.diag([1 - 0.82 * k, 1 - 0.82 * k, 1 + 0.10 * k, 1.0])
-            m[:3, 3] = c - m[:3, :3] @ c + np.array([0, 0.05, 0.55]) * k
+            m[:3, 3] = c - m[:3, :3] @ c + np.array([0, 0.05, 0.40]) * k
             a = m @ a
             self.sunk = 0.85 * k
         return a
