@@ -18,6 +18,7 @@ import {
   type CardStatus,
 } from './collection.ts';
 import { FigureImage } from './FigureImage.tsx';
+import { CheckIcon } from './icons.tsx';
 import { maskIndices } from './upgradeText.ts';
 
 function LockIcon(): ReactElement {
@@ -124,7 +125,9 @@ function Tile({
         )}
         {slotNumber !== undefined && <span className="tile__slot">{slotNumber}</span>}
         {inDeck && slotNumber === undefined && (
-          <span className="tile__mark">{t('deck.inDeck')}</span>
+          <span className="tile__mark" role="img" aria-label={t('deck.inDeck')}>
+            <CheckIcon size={12} />
+          </span>
         )}
         {progress?.canLevel === true && (
           <span

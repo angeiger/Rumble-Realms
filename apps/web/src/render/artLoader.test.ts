@@ -1,6 +1,7 @@
 import { CARD_IDS, type CardId } from '@rumble-realms/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cachedArt, isPicture, tidyStore } from './artCache.ts';
+import { isFileOf, tidyStore } from '../fileCache.ts';
+import { ART_STORE, cachedArt } from './artCache.ts';
 import { fetchSheet, figuresOf, matchSheets, releaseSheets } from './artLoader.ts';
 import { artOf } from './artManifest.ts';
 
@@ -74,7 +75,7 @@ describe('loading', () => {
 
   it('does not take the page that is sent for a missing file for a picture', async () => {
     const page = () => new Response('<html>', { headers: { 'content-type': 'text/html' } });
-    expect(isPicture(page())).toBe(false);
+    expect(isFileOf(ART_STORE, page())).toBe(false);
     vi.stubGlobal('fetch', () => Promise.resolve(page()));
     expect(await cachedArt('/assets/x.webp')).toBeNull();
   });

@@ -30,8 +30,11 @@ export function volumeToGain(volume: number): number {
   return v * v;
 }
 
-/** Gain of the music relative to the effects at the same slider position. */
-const MUSIC_TRIM = 0.55;
+/**
+ * Gain of the music relative to the effects at the same slider position: the files are mastered
+ * loud (about -17 LUFS), and battle sounds have to stay in front.
+ */
+const MUSIC_TRIM = 0.4;
 
 /** tanh curve: nothing that passes can exceed full scale. */
 function softClipCurve(): Float32Array<ArrayBuffer> {

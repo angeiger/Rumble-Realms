@@ -13,6 +13,7 @@ import {
   VIEW_BACK,
   VIEW_FRONT,
   artOf,
+  frameBox,
   rawFrames,
   type ClipId,
   type UnitArt,
@@ -69,8 +70,9 @@ export function drawClip(
   c.clearRect(0, 0, canvas.width, canvas.height);
   if (frame === undefined) return;
   c.setTransform(scale, 0, 0, scale, ROOM.left * scale, ROOM.top * scale);
-  const [x, y, w, h, left, top, headX, headY, tipX, tipY] = frame;
-  c.drawImage(sheet.picture, x, y, w, h, left, top, w, h);
+  const [x, y, w, h] = frame;
+  const { width, height, left, top, headX, headY, tipX, tipY } = frameBox(sheet.art.raw, frame);
+  c.drawImage(sheet.picture, x, y, w, h, left, top, width, height);
   if (!anchors) return;
   if (clip === CLIP_ATTACK && index === sheet.art.hit) {
     c.strokeStyle = '#ff3030';

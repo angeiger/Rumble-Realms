@@ -167,7 +167,7 @@ describe('CardView', () => {
   it('uses rarity frames, level scaling and healing for the healer', () => {
     const healer = renderToString(<CardView card="healer" level={1} />);
     expect(healer).toContain('card--rare');
-    expect(healer).toContain('Heiler');
+    expect(healer).toContain('Heilerin');
     const berserker = renderToString(<CardView card="berserker" level={1} />);
     expect(berserker).toContain('card--epic');
     expect(renderToString(<CardView card="knight" level={3} />)).toContain(String(KNIGHT_HP_L3));
@@ -366,7 +366,7 @@ describe('result: report to the server', () => {
     expect(html).toMatch(
       /data-testid="result-arena-cards">Neue Karten: [^<]*Assassine[^<]*Berserker/,
     );
-    expect(html).not.toContain('Bogenschütze');
+    expect(html).not.toContain('Bogenschützin');
     expect(html).not.toContain('result-gold');
     expect(html).not.toMatch(/<button[^>]*data-testid="play-again"[^>]*disabled/);
   });

@@ -5,8 +5,9 @@ import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const THEME_COLOR = '#1d3f9c';
-/** Also in src/render/artCache.ts. */
+/** Also in src/render/artCache.ts and src/audio/musicFiles.ts. */
 const ART_CACHE = 'rr-art';
+const MUSIC_CACHE = 'rr-music';
 
 /** Short commit id: Vercel env first, then local git; empty string if neither is available. */
 function buildId(): string {
@@ -95,10 +96,21 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,webmanifest}'],
         navigateFallback: 'index.html',
-        // The rendered figures and arenas (several MB) are not installed in advance: they are kept
-        // when they are first used, and the app fetches the rest when it is idle (artCache.ts).
+        // The music and the rendered figures and arenas (several MB) are not installed in advance:
+        // they are kept when they are first used, and the app fetches the rest when it is idle
+        // (fileCache.ts).
         // Their names contain a checksum, so what is stored never gets old.
         runtimeCaching: [
+          {
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin && url.pathname.startsWith('/assets/music/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: MUSIC_CACHE,
+              cacheableResponse: { statuses: [200], headers: { 'Content-Type': 'audio/mpeg' } },
+              expiration: { maxEntries: 12, purgeOnQuotaError: true },
+            },
+          },
           {
             urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/assets/'),
             handler: 'CacheFirst',

@@ -77,8 +77,9 @@
   line-height: 1.1;
 }
 
+/* At the bottom: the heads of the figures are at the top. */
 .card__level {
-  top: 3px;
+  bottom: 3px;
   left: 3px;
 }
 
@@ -135,7 +136,7 @@
   padding-top: 4px;
   border-top: 2px dashed rgb(20 23 46 / 0.25);
   justify-content: space-between;
-  gap: 4px;
+  gap: 3px;
   padding-inline: 2px;
   font-size: 0.7rem;
   opacity: 0.85;
@@ -149,10 +150,23 @@
   .card__stats--more {
     font-size: 0.64rem;
   }
+}
 
+@media (max-width: 440px) {
   .card__stats--more .chip svg {
     width: 11px;
     height: 11px;
+  }
+}
+
+@media (max-width: 370px) {
+  .card__stats--more {
+    font-size: 0.6rem;
+  }
+
+  .card__stats--more .chip svg {
+    width: 10px;
+    height: 10px;
   }
 }
 

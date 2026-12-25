@@ -133,6 +133,7 @@
   "card.whelp.name": "Dragon Whelp",
   "card.whelp.text": "Flies and spits fireballs with area damage at short range.",
   "detail.rangeField": "Whole field",
+  "card.rangeField": "Global",
   "title.botLevel": "Opponent",
   "botLevel.easy": "Easy",
   "botLevel.medium": "Medium",

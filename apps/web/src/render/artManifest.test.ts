@@ -10,6 +10,8 @@ import {
   UNIT_MANIFEST,
   allArtUrls,
   artOf,
+  frameBox,
+  unitArt,
   type RawFrame,
   type RawUnit,
 } from './artManifest.ts';
@@ -66,6 +68,28 @@ describe('figures', () => {
     expect(unit.stride).toBeGreaterThan(0.1);
   });
 
+  it('sheets with fewer pixels show the figure in the same size', () => {
+    const raw = (px: number | undefined, k: number): RawUnit => ({
+      files: { own: '', enemy: '', ownCard: '', enemyCard: '' },
+      size: [200 * k, 200 * k],
+      ...(px === undefined ? {} : { px }),
+      hit: 1,
+      stride: 1,
+      clips: { idle: { front: [[2, 2, 60 * k, 100 * k, -30 * k, -95 * k, 0, -80 * k, 5 * k, 0]] } },
+    });
+    const full = raw(undefined, 1);
+    const small = raw(75, 0.75);
+    const box = (u: RawUnit) => frameBox(u, u.clips.idle?.front[0] as RawFrame);
+    const [a, b] = [box(full), box(small)];
+    for (const key of Object.keys(a) as (keyof typeof a)[]) expect(b[key]).toBeCloseTo(a[key], 6);
+    expect(unitArt(small).headTop).toBeCloseTo(unitArt(full).headTop, 6);
+  });
+
+  it.each(units)('%s: has enough pixels for a phone', (_, unit) => {
+    expect(unit.px ?? 100).toBeGreaterThanOrEqual(75);
+    expect(unit.px ?? 100).toBeLessThanOrEqual(100);
+  });
+
   it('the bars sit above the head', () => {
     for (const [id] of units) expect(artOf(id as 'knight')?.headTop).toBeGreaterThan(20);
   });
@@ -83,7 +107,9 @@ describe('arenas', () => {
 describe('all files', () => {
   const present = readdirSync(`${PUBLIC}assets`, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile() && f.name !== '.gitkeep')
-    .map((f) => `${f.parentPath}/${f.name}`.slice(PUBLIC.length - 1));
+    .map((f) => `${f.parentPath}/${f.name}`.slice(PUBLIC.length - 1))
+    // The music has a list and a test of its own (musicFiles.test.ts).
+    .filter((path) => !path.startsWith('/assets/music/'));
 
   it('are listed, and nothing else lies there', () => {
     expect(present.sort()).toEqual(allArtUrls().sort());

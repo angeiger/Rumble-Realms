@@ -40,11 +40,21 @@ export function rangeText(s: CardStats): string {
   return formatNumber(s.range);
 }
 
+/** The same on the small card, where the row has room for about twelve characters. */
+function shortRange(s: CardStats): string {
+  return s.rangeKind === 'field' ? t('card.rangeField') : rangeText(s);
+}
+
 /** Seconds between attacks; with rage the slowest and the fastest value, e.g. "1,4 → 0,6". */
 export function intervalText(s: CardStats): string {
   if (s.interval === null) return '–';
   if (s.intervalFastest === null) return formatNumber(s.interval);
   return `${formatNumber(s.interval)} → ${formatNumber(s.intervalFastest)}`;
+}
+
+/** The same on the small card: without the rage, which has no room there. */
+function shortInterval(s: CardStats): string {
+  return intervalText({ ...s, intervalFastest: null });
 }
 
 /** Long press without a tap afterwards: `consumeClick()` tells the click handler to ignore it. */
@@ -219,12 +229,13 @@ export function CardView({
           </div>
           <div className="card__stats card__stats--more">
             <span className="chip">
-              <RangeIcon />
-              {rangeText(s)}
+              {/* A word speaks for itself; without the symbol it has enough room. */}
+              {s.rangeKind === 'ranged' && <RangeIcon />}
+              {shortRange(s)}
             </span>
             <span className="chip">
               <ClockIcon />
-              {intervalText(s)}
+              {shortInterval(s)}
             </span>
             <span className="chip">
               <SpeedIcon />

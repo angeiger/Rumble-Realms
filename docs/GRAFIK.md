@@ -54,6 +54,12 @@ Die Figuren werden **als 3D-Modelle per Python-Skript in Blender gebaut, animier
 
 ## 4. Stil
 
+> **Seit M9 (25.12.2026, Entscheidung D-116) gilt für die Figuren ein neues Leitbild.** Andreas hat Beispielbilder realistischer
+> Tabletop-Miniaturen geschickt: düster, detailreich, cool, gern leicht bedrohlich, keine übergroßen Köpfe und Augen. Verbindlich ist jetzt
+> `tools/art/GUIDE.md`. Aus diesem Abschnitt gelten für Figuren nur noch Licht, Material, Teamfarbe und die Regel zur Größe; das alte
+> Leitbild, die Proportionen, die Augen und die Spalte „Gestaltung“ in Abschnitt 5 gelten nicht mehr. Für Spielfelder und Effekte
+> bleibt alles, wie es ist.
+
 **Leitbild:** hochwertige Sammelfiguren aus einer verspielten Fantasywelt. Rund, plastisch, warm beleuchtet, mit Charakter und etwas Humor.
 
 | Merkmal      | Vorgabe                                                                                                                   |

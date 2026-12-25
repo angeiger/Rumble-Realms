@@ -2,13 +2,17 @@
 """Finished plates of the battlefields for the app: rim blended into the canvas colour, WebP."""
 import importlib
 import json
+import os
+import pathlib
 
 import numpy as np
 from PIL import Image
 
-from build import CACHE, HERE
 from rr import sprites
 from rr.board import HIGH, WIDE
+
+HERE = pathlib.Path(__file__).resolve().parent
+CACHE = pathlib.Path(os.environ.get("RR_ARENA_CACHE", pathlib.Path.home() / ".cache" / "rr-art"))
 
 APP = HERE.parents[1] / "apps" / "web"
 FOLDER = APP / "public" / "assets" / "arenas"

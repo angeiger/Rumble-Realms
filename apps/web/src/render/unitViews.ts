@@ -32,6 +32,7 @@ import {
   CLIP_ATTACK,
   CLIP_DEATH,
   CLIP_SPECIAL,
+  SHEET_FIGURE,
   VIEW_FRONT,
   artOf,
   devParam,
@@ -56,8 +57,6 @@ import {
 
 /** Height and width of a stand-in in field widths (SPEC 10). */
 export const FIGURE_CELLS = 1.3;
-/** Pixels of the sprite sheets per figure width. */
-const SHEET_FIGURE = 100;
 /** The same for a rendered figure; `?figure=1.3` tries other sizes during development. */
 export const SPRITE_CELLS = clamp(Number.parseFloat(devParam('figure') ?? '') || 1.45, 1, 2);
 const SPAWN_MS = 380;

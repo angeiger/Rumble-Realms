@@ -117,7 +117,9 @@ describe('a rendered figure', () => {
         const v = s.views.get(u.id);
         if (v === undefined || !events.some((e) => e.type === 'shot' && e.unit === u.id)) return;
         shots++;
-        const tip = s.sheets.get('archer')?.frames[CLIP_ATTACK]?.[VIEW_BACK]?.[4] as SpriteFrame;
+        const sheet = s.sheets.get('archer');
+        const hit = sheet?.art.hit ?? -1;
+        const tip = sheet?.frames[CLIP_ATTACK]?.[VIEW_BACK]?.[hit] as SpriteFrame;
         expect(v.frame?.texture).toBe(tip.texture);
         const at = { x: 0, y: 0 };
         expect(s.views.muzzle(u.id, at)).toBe(true);

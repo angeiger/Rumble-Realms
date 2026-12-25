@@ -4,7 +4,7 @@ import { useGameStore } from '../game/store.ts';
 import type { GameSession, SessionPhase, SessionSnapshot } from '../game/types.ts';
 import { UNLOCK_EVENTS, isSoundButton, startAudio, type DocumentLike } from './director.ts';
 import { AudioEngine } from './engine.ts';
-import { cuesForSnapshot, musicFor } from './events.ts';
+import { cuesForSnapshot, isFinalPhase, jingleFor, musicFor } from './events.ts';
 import { FakeContext, fakeFactory } from './fakes.ts';
 import type { Audio } from './instance.ts';
 import { MusicPlayer } from './music.ts';
@@ -113,6 +113,21 @@ describe('sounds for the match', () => {
     expect(musicFor('battle', null)).toBe('battle');
     expect(musicFor('battle', 'finished')).toBeNull();
   });
+
+  it('knows the deciding phase: somebody has one life left', () => {
+    expect(isFinalPhase(null)).toBe(false);
+    expect(isFinalPhase(snap({ lives: [3, 2] }))).toBe(false);
+    expect(isFinalPhase(snap({ lives: [3, 1] }))).toBe(true);
+    expect(isFinalPhase(snap({ phase: 'battle', lives: [1, 1] }))).toBe(true);
+    expect(isFinalPhase(snap({ phase: 'finished', lives: [1, 0] }))).toBe(false);
+  });
+
+  it('has an orchestral jingle for the end of the match only', () => {
+    expect(jingleFor('matchWin')).toBe('win');
+    expect(jingleFor('matchLose')).toBe('lose');
+    expect(jingleFor('roundWin')).toBeNull();
+    expect(jingleFor('click')).toBeNull();
+  });
 });
 
 describe('buttons', () => {
@@ -157,6 +172,11 @@ function fakeDoc(): DocumentLike & {
   };
 }
 
+/** Lets the promises of loading and decoding settle. */
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+const loader = (id: string): Promise<ArrayBuffer> =>
+  Promise.resolve(new TextEncoder().encode(id).buffer as ArrayBuffer);
+
 describe('director', () => {
   let ctxs: FakeContext[];
   let audio: Audio;
@@ -168,7 +188,11 @@ describe('director', () => {
     const f = fakeFactory(false);
     ctxs = f.contexts;
     const engine = new AudioEngine(f.factory, () => 0.5);
-    audio = { engine, sfx: new SfxPlayer(engine, () => 0.5), music: new MusicPlayer(engine) };
+    audio = {
+      engine,
+      sfx: new SfxPlayer(engine, () => 0.5),
+      music: new MusicPlayer(engine, loader),
+    };
     doc = fakeDoc();
     deferred = [];
     useAudioSettings.setState({ ...DEFAULT_AUDIO_SETTINGS });
@@ -186,7 +210,7 @@ describe('director', () => {
   it('unlocks with each kind of first touch and starts the menu music', async () => {
     for (const type of UNLOCK_EVENTS) expect(doc.count(type)).toBeGreaterThanOrEqual(1);
     doc.fire('pointerup');
-    await Promise.resolve();
+    await settle();
     expect(ctxs).toHaveLength(1);
     expect(audio.engine.ready).toBe(true);
     expect(audio.music.playingTrack).toBe('menu');
@@ -194,11 +218,15 @@ describe('director', () => {
 
   it('changes the music with the screen', async () => {
     doc.fire('touchend');
-    await Promise.resolve();
+    await settle();
     useGameStore.setState({ screen: 'battle' });
+    await settle();
     expect(audio.music.playingTrack).toBe('battle');
+    expect(audio.music.loaded.sort()).toEqual(['battle', 'lose', 'win']);
     useGameStore.setState({ screen: 'menu' });
+    await settle();
     expect(audio.music.playingTrack).toBe('menu');
+    expect(audio.music.loaded).toEqual(['menu']);
   });
 
   it('pauses with the page and uses the settings', async () => {
@@ -252,11 +280,19 @@ describe('director', () => {
     expect(ctx.oscillators.length).toBeGreaterThan(0);
     useGameStore.setState({ snapshot: snap({ phase: 'intro', picksLeft: [0, 0] }) });
     expect(audio.sfx.stats.played).toBe(2);
+    await settle();
     expect(audio.music.playingTrack).toBe('battle');
+    expect(audio.music.finalLayerOn).toBe(false);
+    useGameStore.setState({ snapshot: snap({ phase: 'battle', lives: [3, 1] }) });
+    await settle();
+    expect(audio.music.finalLayerOn).toBe(true);
     useGameStore.setState({
       snapshot: snap({ phase: 'finished', winner: 0, roundResult: outcome(0, [3, 0]) }),
     });
     expect(audio.music.playingTrack).toBeNull();
+    // The orchestra plays the victory, not the synthesizer.
+    expect(audio.sfx.stats.played).toBe(2);
+    expect((ctx.sources.at(-1)?.buffer as { name: string }).name).toBe('win');
   });
 
   it('stops listening when stopped', () => {

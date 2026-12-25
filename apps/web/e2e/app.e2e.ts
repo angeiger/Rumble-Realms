@@ -8,7 +8,7 @@ import {
   type MatchTicket,
 } from '@rumble-realms/shared';
 import {
-  allPicturesStored,
+  allFilesStored,
   battle,
   collectErrors,
   enterGame,
@@ -476,9 +476,9 @@ test('Bot „Schwer“ rechnet im Web Worker, auch offline', async ({ page, cont
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
-  // Figures and arenas are not in the precache, but fetched in the background; without them the
+  // Figures, arenas and music are not in the precache, but fetched in the background; without them the
   // match would show simple stand-ins and the failed requests would be errors.
-  await allPicturesStored(page);
+  await allFilesStored(page);
   await context.setOffline(true);
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.clearBrowserCache');
@@ -676,6 +676,24 @@ test('Tabs: Deck | Kampf | Freunde | Profil, Wechsel per Tippen und per Wischen'
   if (restingTab === 'deck') {
     await page.getByTestId('tab-battle').click();
     await expect(pager).toHaveAttribute('data-tab', 'battle');
+  }
+
+  // Two taps in a row: the last one wins, even if the scroll of the first has not moved yet
+  await page.getByTestId('tab-deck').click();
+  await expect.poll(scrollLeft).toBeLessThan(2);
+  for (const pause of [0, 60]) {
+    await page.waitForTimeout(400);
+    await page.evaluate((ms) => {
+      const tap = (id: string): void =>
+        document.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.click();
+      tap('tab-battle');
+      window.setTimeout(() => tap('tab-deck'), ms);
+    }, pause);
+    await page.waitForTimeout(1300);
+    await expect.poll(scrollLeft).toBeLessThan(2);
+    await page.waitForTimeout(300);
+    await expect(pager).toHaveAttribute('data-tab', 'deck');
+    expect(await scrollLeft()).toBeLessThan(2);
   }
 
   // With the detail dialog open nothing swipes
