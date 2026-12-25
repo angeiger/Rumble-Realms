@@ -217,7 +217,7 @@ export class UnitView {
     this.shadow.tint = 0x000000;
     this.shadow.anchor.set(0.5);
     this.marker.anchor.set(0.5);
-    this.marker.tint = 0xd0a2ff;
+    this.marker.tint = 0xb878ff;
     this.marker.visible = false;
   }
 }

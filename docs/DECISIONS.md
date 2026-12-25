@@ -1319,3 +1319,13 @@ direkt ändern. Gegen Skripte und Zweitkonten gelten jetzt einfache Grenzen:
 - **Fehlt ein Bild,** zeigt der Kampf eine einfache Ersatzfigur und läuft weiter.
 - **Leben am Rand:** Die Blender-Skripte schreiben mit, wo Schornsteine, Laternen oder Lava im Bild liegen; die App lässt genau dort
   etwas geschehen. Bei reduzierter Bewegung stehen Lichter und Wimpel still, alles andere entfällt. Im Sparmodus werden es weniger.
+
+### D-115 Kampfeffekte
+
+- **Treffer und Bild gehören zusammen:** Geschosse kommen genau im Bild des Trefferereignisses an, vorher 50 ms zu früh. Sie starten
+  an der Waffenspitze des gezeigten Bildes.
+- **Flächen** sind echte Kreise mit genau dem Radius der Engine. Eine Explosion deckt die Figuren höchstens 80 ms zu.
+- **Tempo:** Teilchen, Zonen und Meteor laufen bei 2× doppelt so schnell, Schadenszahlen in Echtzeit, damit man sie lesen kann.
+- **Meteor:** Der Warnkreis erscheint erst mit dem Ereignis, weil die Engine das Ziel erst dann wählt. Der Fall (240 ms) ist reine
+  Anzeige.
+- **Reduzierte Bewegung** halbiert die Teilchen und lässt den weißen Blitz weg.

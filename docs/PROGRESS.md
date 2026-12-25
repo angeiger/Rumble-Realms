@@ -2,7 +2,7 @@
 
 **Das ist die Zwischenstandsdatei.** In einem neuen Chat genügt: „Lies `docs/PROGRESS.md` und mach dort weiter.“
 Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
-in `docs/DECISIONS.md` (D-098 bis D-114).
+in `docs/DECISIONS.md` (D-098 bis D-115).
 
 Stand: 25.12.2026. Alle Meilensteine sind gebaut und selbst getestet. Jetzt ist Andreas dran: testen und mergen.
 
@@ -13,15 +13,15 @@ STOPPs nicht zu warten, sondern bis zu seinem Stopp durchzuarbeiten**, auch übe
 wird nichts. Bedienung der Pipeline: `tools/art/README.md`; Blender liegt in `~/tools/blender-venv`, Rohbilder in
 `~/.cache/rr-art`.
 
-| Schritt                                                    | Stand                                                                                                                                                                               |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 0: Branch, Worktree, Blender, Pipeline (`tools/art`) | fertig                                                                                                                                                                              |
-| Phase 1: `knight`, `archer`, `bat`, Arena 1                | fertig, im Repo                                                                                                                                                                     |
-| Phase 2: Einbindung (Atlas, Laden, Animationslogik)        | fertig; ganze Testsuite grün                                                                                                                                                        |
-| Phase 3: übrige 17 Figuren                                 | alle 20 im Repo; nach dem Blindtest (Team 80 von 80, Figur 75 von 80) werden `summoned_skeleton` (neues Aussehen) und der Tod von `bat` neu gerendert, danach Blindtest wiederholen |
-| Phase 4: Arenen 2 bis 5                                    | fertig, im Repo, im Spielbild geprüft (360 × 640, 412 × 915, 430 × 932, breites Fenster); Leben am Rand (`ambient*.ts`) fertig                                                      |
-| Phase 5: Effekte                                           | fertig und zusammengeführt; Endbericht des Subagenten mit Leistungsvergleich steht aus                                                                                              |
-| Phase 6: Abschluss                                         | alter Zeichencode entfernt, SPEC 11 und D-113/D-114 geschrieben; offen: Menübilder ansehen, Leistung allein messen, Lint, Typecheck, Build, E2E, Pull Request                       |
+| Schritt                                                    | Stand                                                                                                                               |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0: Branch, Worktree, Blender, Pipeline (`tools/art`) | fertig                                                                                                                              |
+| Phase 1: `knight`, `archer`, `bat`, Arena 1                | fertig, im Repo                                                                                                                     |
+| Phase 2: Einbindung (Atlas, Laden, Animationslogik)        | fertig; ganze Testsuite grün                                                                                                        |
+| Phase 3: übrige 17 Figuren                                 | fertig, alle 20 im Repo; Blindtest Runde 2: Figur und Team 80 von 80                                                                |
+| Phase 4: Arenen 2 bis 5                                    | fertig, im Repo, im Spielbild geprüft (360 × 640, 412 × 915, 430 × 932, breites Fenster); Leben am Rand (`ambient*.ts`) fertig      |
+| Phase 5: Effekte                                           | fertig, zusammengeführt, in den Arenen 1, 3 und 5 nachgesehen (D-115)                                                               |
+| Phase 6: Abschluss                                         | alter Zeichencode entfernt, SPEC 11 und D-113 bis D-115 geschrieben, Grenzwerte eingehalten; Schlussprüfung und Pull Request laufen |
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
