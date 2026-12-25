@@ -245,8 +245,7 @@
 }
 
 .tile__level,
-.tile__slot,
-.tile__mark {
+.tile__slot {
   position: absolute;
   padding: 1px 5px;
   border: 2px solid var(--outline);
@@ -270,10 +269,19 @@
   text-shadow: 0 1px 0 var(--outline);
 }
 
+/* A small tick in the corner: a word would cover the head of the figure. */
 .tile__mark {
+  position: absolute;
   top: 2px;
   right: 2px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--outline);
+  border-radius: 50%;
   background: var(--green);
+  color: var(--outline);
 }
 
 .tile--in-deck:not(.tile--selected) {
@@ -479,10 +487,6 @@
   animation: tile-up-bob 1.2s ease-in-out infinite;
 }
 
-.tile--in-deck .tile__up {
-  top: 24px;
-}
-
 @keyframes tile-up-bob {
   50% {
     transform: translateY(-2px);
@@ -587,8 +591,11 @@
   text-align: center;
 }
 
+/* On a line of its own: the hidden "Later" button would push it to the side. */
 .pack-dialog__btn {
+  display: block;
   min-width: 170px;
+  margin-inline: auto;
 }
 
 .pack-dialog__later {
