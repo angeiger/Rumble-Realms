@@ -12,10 +12,12 @@ from hero.dress import hair, hug, robe, robe_hold, scalp
 from hero.figure import Clip, Figure, idle
 from hero.motion import Track, add, walk, wave
 from hero.rig import put
-from hero.sdf import F, ball, cap, chain, ell, field, noise, prism, smax, step, torus, union
+from hero.sdf import F, cap, chain, ell, field, noise, prism, smax, step, torus, union
 
 IVORY = "#e4d9c0:cloth"
 LIGHT = "#d8ffa6:glow:1.35"
+SKIN = "#eab491:skin"
+HAIR = "#c98f35:hair"
 
 
 class Unit(Figure):
@@ -68,24 +70,24 @@ class Unit(Figure):
         brow = union([chain([q(d * 0.014, -0.100, 0.143), q(d * 0.036, -0.096, 0.154), q(d * 0.062, -0.072, 0.156)], [0.006, 0.006, 0.003], n=4) for d in (1, -1)])
         lips = ell(q(0, -0.098, 0.048), np.array([0.026, 0.02, 0.012]) * s)
         shade = union([ell(b.eye(e)[0], (0.030, 0.03, 0.017)) for e in "LR"])
-        self.add(h, "#efcdb6:skin", bone="head", res=0.0052, over=[(shade, "#8a5650:skin", 0.6), (brow, "#8a7250:hair"), (lips, "#a04a4c:skin", 0.8)])
+        self.add(h, SKIN, bone="head", res=0.0052, over=[(shade, "#7c4238:skin", 0.65), (brow, "#6b4518:hair"), (lips, "#a04a4c:skin", 0.8)])
         self.add(b.eyes(), "#e9ffd2:glow:1.0", bone="head", res=0.005)
-        # Hair: pale, long, blown back from the face.
-        self.add(scalp(b, 0.014, front=0.9), "#d9c79c:hair", bone="head", res=0.007)
-        st = hair(b, 84, length=0.86, points=8, volume=0.035, back=0.95, front=0.75, wave=0.035, seed=4, low=0.0)
+        # Hair: golden, long, blown back from the face.
+        self.add(scalp(b, 0.014, front=0.9), "#94621f:hair", bone="head", res=0.007)
+        st = hair(b, 84, length=0.86, points=8, volume=0.024, back=1.0, front=0.60, wave=0.035, seed=4, low=0.0)
         rnd = np.random.RandomState(1)
         rad = [np.array([0.014, 0.021, 0.020, 0.017, 0.012, 0.003]) * rnd.uniform(0.85, 1.3) for _ in range(84)]
-        self.locks(st, rad, "#dccda6:hair", hold=(1, 0.97, 0.35, 0.05, 0, 0, 0, 0), n=18, seg=6, flat=0.5, bone="head", air=1.3, weight=0.6, shape=0.025,
-                   over=[(lambda u, v, s: step(u, 0.55, 1.0), "#f4ecd4:hair", 0.8), (lambda u, v, s: step(np.sin(v * 517), 0.3, 0.8), "#a98f5e:hair", 0.6)])
+        self.locks(st, rad, HAIR, hold=(1, 0.97, 0.35, 0.05, 0, 0, 0, 0), n=18, seg=6, flat=0.5, bone="head", air=1.3, weight=0.6, shape=0.025,
+                   over=[(lambda u, v, s: step(u, 0.55, 1.0), "#e8bf66:hair", 0.8), (lambda u, v, s: step(np.sin(v * 517), 0.3, 0.8), "#6f4615:hair", 0.8)])
         # Two strands in front of the shoulders.
         side = []
         for i in range(8):
             d = 1 if i % 2 else -1
             a = 0.45 + i // 2 / 4.5
-            side.append([q(d * (0.070 + 0.012 * a), -0.050 + 0.045 * a, 0.185 - 0.02 * a), q(d * (0.097 + 0.01 * a), -0.065 + 0.05 * a, 0.10), q(d * (0.105 + 0.02 * a), -0.085 + 0.04 * a, 0.0),
+            side.append([q(d * (0.082 + 0.012 * a), -0.020 + 0.045 * a, 0.185 - 0.02 * a), q(d * (0.108 + 0.01 * a), -0.028 + 0.05 * a, 0.10), q(d * (0.118 + 0.02 * a), -0.055 + 0.04 * a, 0.0),
                          q(d * (0.125 + 0.03 * a), -0.130 + 0.03 * a, -0.10), q(d * (0.130 + 0.04 * a), -0.165 + 0.03 * a, -0.22), q(d * (0.115 + 0.05 * a), -0.175 + 0.03 * a, -0.34 - 0.10 * a)])
-        self.locks(np.array(side), [0.007, 0.012, 0.013, 0.012, 0.009, 0.003], "#dccda6:hair", hold=(1, 0.95, 0.6, 0.3, 0.1, 0), n=16, seg=6, flat=0.6, bone="head", weight=0.6, shape=0.12,
-                   over=[(lambda u, v, s: step(u, 0.55, 1.0), "#f4ecd4:hair", 0.8)])
+        self.locks(np.array(side), [0.007, 0.012, 0.013, 0.012, 0.009, 0.003], HAIR, hold=(1, 0.95, 0.6, 0.3, 0.1, 0), n=16, seg=6, flat=0.6, bone="head", weight=0.6, shape=0.12,
+                   over=[(lambda u, v, s: step(u, 0.55, 1.0), "#e8bf66:hair", 0.8)])
         # Circlet with a point over the brow and two wings along the temples.
         ring = torus(q(0, 0.012, 0.176), 0.098 * s, 0.0085, (10, 0, 0), squash=1.17)
         crown = union([ring, chain([q(0, -0.108, 0.160), q(0, -0.120, 0.195), q(0, -0.112, 0.262)], [0.014, 0.017, 0.003], n=4)]
@@ -93,7 +95,7 @@ class Unit(Figure):
                       + [chain([q(d * 0.060, -0.080, 0.172), q(d * 0.100, -0.030, 0.205), q(d * 0.118, 0.045, 0.262)], [0.009, 0.014, 0.002], n=5) for d in (1, -1)], 0.008)
         self.add(crown, "gold", bone="head", res=0.006)
         self.add(ell(q(0, -0.128, 0.180), (0.013, 0.011, 0.022)), LIGHT, bone="head", res=0.005)
-        self.add(b.of("neck", "chest", k=0.05).both(field(lambda p: 1.44 - p[:, 2])), "#efcdb6:skin", only=("neck", "chest"), res=0.010)
+        self.add(b.of("neck", "chest", k=0.05).both(field(lambda p: 1.44 - p[:, 2])), SKIN, only=("neck", "chest"), res=0.010)
 
     # ---- cloth ----------------------------------------------------------------------------
 
@@ -126,9 +128,9 @@ class Unit(Figure):
 
     def bodice(self, b):
         z = lambda v: v + b.up
-        self.add(b.of("chest", "spine", "pelvis", "arm", grow=0.010), IVORY, res=0.014)
+        self.add(b.of("chest", "spine", "pelvis", "arm", grow=0.010), "team_dark", res=0.014)
         c, mark = self.corset
-        self.add(c.field, "silver", over=[(c.rim, "gold"), (mark, "gold")], only=("chest", "spine"), res=0.007)
+        self.add(c.field, "#7d746c:metal", over=[(c.rim, "gold"), (mark, "gold")], only=("chest", "spine"), res=0.007)
         # Girdle of pointed plates.
         hips = b.of("pelvis", "spine", "thigh", k=0.08)
         for dz, grow, n, ph in ((0.0, 0.050, 9, 0.5), (0.055, 0.036, 9, 0.0)):
@@ -152,7 +154,7 @@ class Unit(Figure):
             self.add(cuff.field, "gold", bone=f"arm{s}", res=0.008)
             br = piece(arm, 0.022, along(el, wr, 0.22, 0.98, slant=0.35, toward=(k * 0.6, 0.6, 0.5)), rim=0.013, height=0.008)
             self.add(br.field, "silver", over=[(br.rim, "gold")], bone=f"fore{s}", res=0.008)
-            self.add(b.hand(s, "grip" if s == "R" else "cup", 1.0, 0.95), "#efcdb6:skin", bone=f"hand{s}", res=0.0065)
+            self.add(b.hand(s, "grip" if s == "R" else "cup", 1.0, 0.95), SKIN, bone=f"hand{s}", res=0.0065)
 
     def sheet(self, g, paint, inside, hem, rim=0.05, side=0.03, **kw):
         """Stiff leather or starched cloth: follows the bones, does not swing."""
@@ -178,7 +180,7 @@ class Unit(Figure):
             return g
 
         # Two rows of leaves on the shoulders; the lower one stands off beyond them.
-        for wide, drop, off, up, col, teeth, dep in ((0.27, 0.26, 0.040, 0.06, "team", 4, 0.26), (0.20, 0.15, 0.062, 0.07, IVORY, 4, 0.30)):
+        for wide, drop, off, up, col, teeth, dep in ((0.27, 0.26, 0.040, 0.06, "team", 4, 0.26), (0.20, 0.15, 0.062, 0.07, "team_dark", 4, 0.30)):
             g = hug(ring(wide, drop, 25, 146, up), over.u(b.of("arm").grow(0.03), k=0.05), off)
             hem = lambda v, t=teeth, dep=dep: 1 - dep * np.abs(((v * t + (0.0 if t % 2 else 0.5)) % 1) * 2 - 1) ** 1.2
             hem = lambda v, dep=dep: 1 - dep * (1 - np.abs(np.sin(v * math.pi * 4)) ** 0.7)
@@ -193,7 +195,7 @@ class Unit(Figure):
                 h = 0.13 + 0.10 * math.exp(-((abs(math.degrees(a)) - 72) / 26) ** 2)
                 r = 0.080 + 0.085 * u ** 1.4
                 g[i, j] = (math.sin(a) * r * 1.12, 0.022 + math.cos(a) * r, z0 - 0.02 + h * u)
-        self.sheet(g, "team", IVORY, None, 0.10, 0.03, nu=20, nv=70, thick=0.016, only=("chest",))
+        self.sheet(g, "team", "team_dark", None, 0.10, 0.03, nu=20, nv=70, thick=0.016, only=("chest",))
         # Cloak from the shoulders, split into two tails.
         nu, nv = 14, 13
         c = np.zeros((nu, nv, 3))
@@ -275,7 +277,7 @@ class Unit(Figure):
     #: at rest: the staff planted like a sceptre, the open book held out, weight on the right leg
     BASE = dict(handR=(-0.50, -0.16, 1.27), aimR=(-0.14, -0.10, 1), edgeR=(0.2, -1, 0), elbowR=(-0.9, 0.5, -0.4),
                 handL=(0.30, -0.33, 1.17), aimL=(0.90, 0.10, 0.18), edgeL=(0.25, -1, 0.02), elbowL=(0.6, 0.6, -0.6),
-                hips=(0, 3, -10), chest=(-4, -2, 2), head=(4, 0, -6), footL=(0.02, -0.10, 0), footR=(0, 0.06, 0), glow=(1.0,), flip=(0.0,), flutter=(0.0,), slip=(0.0,))
+                hips=(0, 3, -10), chest=(-4, -2, 2), head=(-7, 0, -6), footL=(0.02, -0.10, 0), footR=(0, 0.06, 0), glow=(1.0,), flip=(0.0,), flutter=(0.0,), slip=(0.0,))
 
     def finish(self, p, f=0.0):
         """Turns the channels `glow`, `flip` (0..1 = pages from right to left) and `flutter` into bones."""
