@@ -172,7 +172,7 @@ class Unit(Figure):
                 (9.8, dict(handL=(0.10, -0.50, 1.04), chest=(20, 0, -14), pelvis=(0, -0.16, -0.22), footL=(0.10, -0.40, 0), pitchR=(16,))),
             ], 12, lag=dict(head=0.25)), wind=(0, 0.7, -0.2)),
             death=Clip(10, 1.20, collapse(self.rig, fall.at, 10, 1.20, start=1.0, push=(0, 0.3, 0.8), burst=0.26, g=6.6, seed=8, kicks=dict(head=(0.15, -0.75, 1.2), foreR=(-0.15, 0.1, 0.7), handR=(-0.25, -0.2, 0.6))),
-                       views=("front",), wind=(0, 0.2, 0.3)),
+                       views=("front",), ground=True, wind=(0, 0.2, 0.3)),
         )
 
     def portrait(self):

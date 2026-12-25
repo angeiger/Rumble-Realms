@@ -296,7 +296,7 @@ class Unit(Figure):
                            pitchL=(70,), pitchR=(70,), jaw=(34, 0, 0))),
                 (7.8, dict(turn=(88, 0, 8), root=(0, 0.66, 0.13), pelvis=(0, 0, -0.03), hips=(0, 0, 0), chest=(-2, 0, 8), head=(-8, 0, 52), footL=(0.08, 0.0, 0), footR=(-0.10, 0.0, 0))),
                 (8.8, dict(turn=(86, 0, 8), jaw=(14, 0, 0), root=(0, 0.70, 0.13))),
-            ], 10, end=False), views=("front",), wind=(0, 0.1, 0)),
+            ], 10, end=False), views=("front",), ground=True, wind=(0, 0.1, 0)),
         )
 
     def portrait(self):

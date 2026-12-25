@@ -146,7 +146,7 @@ class Unit(Figure):
                 (9.2, dict(handR=(0.02, -0.36, 0.94), aimR=(0.80, -0.50, 0.15), edgeR=(0.2, -0.2, -0.95), chest=(20, 4, 20), pelvis=(0, -0.15, -0.13), pitchR=(20,), footL=(0.05, -0.40, 0), jaw=(14, 0, 0))),
             ], 12, lag=dict(head=0.35, jaw=0.2)), wind=(0, 0.7, -0.3)),
             death=Clip(10, 1.20, collapse(self.rig, fall.at, 10, 1.20, start=1.0, push=(0, 0.45, 0.25), burst=0.27, g=6.2, seed=5, order=lambda z: 0.9 * max(0.0, 1.2 - z),
-                                          kicks=dict(head=(0.18, -0.75, 0.8), helm=(-0.4, 0.5, 0.5), weapon=(0.25, 0.0, 0.2), armL=(0.4, 0.05, 0.3), shinR=(-0.25, -0.35, 0.3)), extra=dict(weapon=(t * 0.8, 0.035), helm=((0, 0.2, 0), 0.075))), views=("front",), wind=(0, 0.2, 0)),
+                                          kicks=dict(head=(0.18, -0.75, 0.8), helm=(-0.4, 0.5, 0.5), weapon=(0.25, 0.0, 0.2), armL=(0.4, 0.05, 0.3), shinR=(-0.25, -0.35, 0.3)), extra=dict(weapon=(t * 0.8, 0.035), helm=((0, 0.2, 0), 0.075))), views=("front",), ground=True, wind=(0, 0.2, 0)),
         )
 
     def portrait(self):
