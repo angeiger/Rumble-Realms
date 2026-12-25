@@ -19,6 +19,8 @@ PPU, SS, FRAME, GROUND = 64, 2, 4.0, (0.5, 0.72)
 CELL = 100 / 1.45
 #: A step on the ground looks shorter on the screen, because the figure is seen from above at an angle.
 SEEN = 0.68
+#: bytes per sheet: 40 sheets, 40 card pictures and the arenas have to stay below 8 MB together (GRAFIK.md 9)
+LIMIT = 160 * 1024
 
 
 def clips_of(name):
@@ -98,10 +100,10 @@ def publish(name):
         for (k, b), (x, y) in zip(boxes.items(), places):
             im, ox, oy = data[t][k]
             sheet.paste(im, (round(x + ox - b[0]), round(y + oy - b[1])))
-        # As good as possible within the limit of 200 KB per sheet.
+        # As good as possible within the limit; the alpha channel stands more compression than the colours.
         for q in range(first["quality"], 30, -4):
-            raw = sprites.webp(sheet, q, 80)
-            if len(raw) <= 198 * 1024:
+            raw = sprites.webp(sheet, q, 60)
+            if len(raw) <= LIMIT:
                 break
         card = sprites.webp(sprites.portrait(CACHE / name / t / "portrait.png"), 80)
         files[t] = f"{t}.{sprites.digest(raw)}.webp"
