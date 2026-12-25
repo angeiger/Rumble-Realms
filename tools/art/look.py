@@ -74,6 +74,7 @@ def main():
         gx, gy = stage.GROUND[0] * px, stage.GROUND[1] * px
         r = 0
         for c in o.strip:
+            stage.floor(scene, clips[c].ground)
             baked = fig.bake(clips[c])
             for i, b in enumerate(baked):
                 fig.show(b)
@@ -93,6 +94,7 @@ def main():
                 c, i, *v = p.split(":")
                 if c not in cache:
                     cache[c] = fig.bake(clips[c])
+                stage.floor(scene, clips[c].ground)
                 fig.show(cache[c][int(i)])
                 fig.orient(stage.base(v[0] if v else "front"))
                 tiles.append(shot(1.0, px / (stage.FRAME * stage.PPU)).crop((130, 20, 490, 620)))

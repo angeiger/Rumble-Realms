@@ -111,13 +111,13 @@ class Figure:
               edge=1.0, wash=1.0, seed=0, alpha=None, **sim):
         """Hair, straps, feathers: `strands` (count, points, 3) in the rest pose, all with the same number of points."""
         s = np.asarray(strands, float).transpose(1, 0, 2)
-        flat = s.reshape(-1, 3).astype(F)
+        at = s.reshape(-1, 3).astype(F)
         if bone is not None:
-            b = np.zeros((len(flat), 4), int) + self.rig.order.index(bone)
-            w = np.zeros((len(flat), 4), F)
+            b = np.zeros((len(at), 4), int) + self.rig.order.index(bone)
+            w = np.zeros((len(at), 4), F)
             w[:, 0] = 1
         else:
-            b, w = weights(flat) if weights else self.body.weights(flat)
+            b, w = weights(at) if weights else self.body.weights(at)
         h = np.interp(np.linspace(0, 1, s.shape[0]), np.linspace(0, 1, len(hold)), hold)
         sim.setdefault("bend", 0.5)
         cloth = Cloth(s, h, (b, w), strands=True, **sim)

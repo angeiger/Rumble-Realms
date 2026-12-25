@@ -22,17 +22,17 @@ fertigen Bilder. Maßstab für Qualität und Machart ist `figures/knight.py`.
 Einheiten: Mensch 2,0 hoch, Blick nach -Y, rechte Hand bei -X, oben +Z. Alles wird in der Ruhepose (Arme seitlich abgespreizt)
 modelliert und folgt dann den Knochen.
 
-| Datei            | Inhalt                                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `hero/sdf.py`    | Formen als Distanzfelder: `ell`, `cap`, `chain`, `box`, `prism`, `lathe`, `torus` …; `.u(b, k=)` verschmilzt weich, `.cut`, `.both`, `.grow`, `.disp(fn)`, `noise`, `cells`, `step` |
+| Datei            | Inhalt                                                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero/sdf.py`    | Formen als Distanzfelder: `ell`, `cap`, `chain`, `box`, `prism`, `lathe`, `torus` …; `.u(b, k=)` verschmilzt weich, `.cut`, `.both`, `.grow`, `.disp(fn)`, `noise`, `cells`, `step`         |
 | `hero/body.py`   | `Body(muscle, shoulders, fem, belly, height, …)`: Mensch mit Muskeln, `head(...)`, `hand(side, shape)`, `eyes()`; Felder für Kleidung: `b.of("chest", "spine")`, `b.trunk`, `b.leg_of("L")` |
-| `hero/armor.py`  | `piece` (Platte aus dem Körper geschnitten, mit Rand), `along`, `lames`, `lines` + `spiral` (Ornamente), `pauldron`, `blade`, `scales`, `fur` |
-| `hero/dress.py`  | `Hood`, `cape`, `robe`, `strip` (Waffenrock), `hug` (Stoff auf Rüstung legen), `hair`, `scalp`, `beard`                 |
-| `hero/cloth.py`  | Stoff- und Strähnensimulation; `pleats`, `torn` (Fetzensaum), `holes`                                                |
-| `hero/paint.py`  | Bemalung: Farbe je Punkt, Kantenlichter, dunkle Vertiefungen, Zierflächen über `over=[(Region, Farbe)]`; Farbnamen in `PAINTS`, sonst `"#rrggbb:kind[:glow]"` |
-| `hero/rig.py`    | Knochen und Posen. Hände und Füße werden gesetzt, Ellenbogen und Knie folgen. Kanäle und Ruhewerte: `REST`               |
-| `hero/motion.py` | `Track` (Schlüsselposen auf Bildnummern), `walk` (Gang mit Charakter), `breathe`, `add`, `mix`                          |
-| `hero/figure.py` | `Figure`: `add`, `weapon`, `drape`, `locks`, `solid` (Stoff prallt ab), `Clip`, `idle`                                  |
+| `hero/armor.py`  | `piece` (Platte aus dem Körper geschnitten, mit Rand), `along`, `lames`, `lines` + `spiral` (Ornamente), `pauldron`, `blade`, `scales`, `fur`                                               |
+| `hero/dress.py`  | `Hood`, `cape`, `robe`, `strip` (Waffenrock), `hug` (Stoff auf Rüstung legen), `hair`, `scalp`, `beard`                                                                                     |
+| `hero/cloth.py`  | Stoff- und Strähnensimulation; `pleats`, `torn` (Fetzensaum), `holes`                                                                                                                       |
+| `hero/paint.py`  | Bemalung: Farbe je Punkt, Kantenlichter, dunkle Vertiefungen, Zierflächen über `over=[(Region, Farbe)]`; Farbnamen in `PAINTS`, sonst `"#rrggbb:kind[:glow]"`                               |
+| `hero/rig.py`    | Knochen und Posen. Hände und Füße werden gesetzt, Ellenbogen und Knie folgen. Kanäle und Ruhewerte: `REST`                                                                                  |
+| `hero/motion.py` | `Track` (Schlüsselposen auf Bildnummern), `walk` (Gang mit Charakter), `breathe`, `add`, `mix`                                                                                              |
+| `hero/figure.py` | `Figure`: `add`, `weapon`, `drape`, `locks`, `solid` (Stoff prallt ab), `Clip`, `idle`                                                                                                      |
 
 Wissenswertes:
 
@@ -50,13 +50,13 @@ Wissenswertes:
 
 ## Clips
 
-| Clip      | Bilder | Sekunden   | Ansichten      | Hinweise                                                                          |
-| --------- | ------ | ---------- | -------------- | --------------------------------------------------------------------------------- |
-| `idle`    | 8      | 1,6        | vorn, hinten   | Schleife. Flieger: 10 Bilder, Flügelschlag 0,56 s                                  |
-| `walk`    | 12     | 0,7 bis 1,1 | vorn, hinten   | Schleife. `self.CELL_WAY` = `stride / duty` (Weg am Boden je Runde), sonst rutschen die Füße |
-| `attack`  | 12     | 0,7        | vorn, hinten   | `HIT` = Bild des Treffers (6). Bild -1 und Bild 12 sind die Ruhepose                 |
-| `special` | 10–12  | je nach    | vorn, hinten   | nur wo unten verlangt                                                              |
-| `death`   | 10     | 0,55       | nur vorn       | eigener Charakter; am Ende liegt alles still am Boden                                |
+| Clip      | Bilder | Sekunden    | Ansichten    | Hinweise                                                                                     |
+| --------- | ------ | ----------- | ------------ | -------------------------------------------------------------------------------------------- |
+| `idle`    | 8      | 1,6         | vorn, hinten | Schleife. Flieger: 10 Bilder, Flügelschlag 0,56 s                                            |
+| `walk`    | 12     | 0,7 bis 1,1 | vorn, hinten | Schleife. `self.CELL_WAY` = `stride / duty` (Weg am Boden je Runde), sonst rutschen die Füße |
+| `attack`  | 12     | 0,7         | vorn, hinten | `HIT` = Bild des Treffers (6). Bild -1 und Bild 12 sind die Ruhepose                         |
+| `special` | 10–12  | je nach     | vorn, hinten | nur wo unten verlangt                                                                        |
+| `death`   | 10     | 0,55        | nur vorn     | eigener Charakter; am Ende liegt alles still am Boden                                        |
 
 **Tempo des Laufs:** Im Spiel dauert eine Runde `CELL_WAY * SCALE * 0,63 / Tempo` Sekunden (Tempo in Feldern je Sekunde). Ziel sind 0,6 bis
 0,9 s bei Gehern und mindestens 0,45 s bei Läufern. Schnelle Figuren brauchen also große Schritte mit Flugphase (z. B. `stride=0.8,

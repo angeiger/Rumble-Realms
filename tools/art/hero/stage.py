@@ -31,6 +31,7 @@ def new_scene(samples=20, threads=0, denoise=False):
     c.denoiser = "OPENIMAGEDENOISE"
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces = 3, 2, 2, 0
     c.transparent_max_bounces = 24
+    c.use_light_tree = False  # three suns do not need one, and it takes half of the time
     c.sample_clamp_indirect = 3
     c.caustics_reflective = c.caustics_refractive = False
     c.pixel_filter_type, c.filter_width = "BLACKMAN_HARRIS", 1.2
@@ -107,6 +108,19 @@ def camera(scene, frame=FRAME, ground=GROUND, elevation=ELEVATION, px=None):
 
 def portrait_camera(scene, frame=2.7, ground=(0.5, 0.93), elevation=6, px=1024):
     return camera(scene, frame, ground, elevation, px)
+
+
+def floor(scene, on):
+    """Hides everything below the ground, for figures that rise from it."""
+    o = bpy.data.objects.get("floor")
+    if o is None:
+        me = bpy.data.meshes.new("floor")
+        me.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)])
+        o = bpy.data.objects.new("floor", me)
+        scene.collection.objects.link(o)
+        o.is_holdout = True
+        o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
+    o.hide_render = not on
 
 
 def base(view):
