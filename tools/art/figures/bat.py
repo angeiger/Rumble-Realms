@@ -290,7 +290,7 @@ def _clips(self):
 
 def _portrait(self):
     """Stoops at the viewer: wings thrown up and wide, the claws come along with the fangs."""
-    return more(BASE, chest=(16, 0, -4), hips=(-34, 0, 0), neck=(0, 0, 0), head=(-2, 0, 0), jaw=(26,), legs=(-112, -14), splay=(30,), paws=(-34,), ears=(8,), wing=(38, -6, 34), curl=(-12,), body=(0, 0, 0.10)), (0.1, 0.5, 0.1)
+    return more(BASE, chest=(16, 0, -4), hips=(-34, 0, 0), neck=(0, 0, 0), head=(-2, 0, 0), jaw=(26,), legs=(-64, 0), splay=(26,), paws=(-20,), ears=(8,), wing=(4, -6, 20), fold=(0.42,), curl=(-12,), body=(0, 0, 0.10)), (0.1, 0.5, 0.1)
 
 
 Unit.clips = _clips
