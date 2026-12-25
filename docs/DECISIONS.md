@@ -1329,3 +1329,20 @@ direkt ändern. Gegen Skripte und Zweitkonten gelten jetzt einfache Grenzen:
 - **Meteor:** Der Warnkreis erscheint erst mit dem Ereignis, weil die Engine das Ziel erst dann wählt. Der Fall (240 ms) ist reine
   Anzeige.
 - **Reduzierte Bewegung** halbiert die Teilchen und lässt den weißen Blitz weg.
+
+### D-116 Neue Figuren im Stil von Tabletop-Miniaturen (ersetzt D-113 für das Aussehen der Figuren)
+
+- **Anlass:** Andreas hat am 25.12.2026 fünf Beispielbilder realistischer Miniaturen geschickt. Die Figuren sollen cool und leicht
+  bedrohlich aussehen, ohne übergroße Köpfe und Augen. Die Bilder sind fremd und liegen nicht im Repo; sie sind Vorbild für den Stil,
+  keine Figur ist nachgebaut.
+- **Baukasten `tools/art/hero`:** Körper mit echter Anatomie und menschlichen Proportionen (Kopf etwa ein Siebtel der Höhe) werden als
+  verschmolzene Formen modelliert und wie Miniaturen bemalt (dunkle Vertiefungen, helle Kanten). Umhänge, Röcke und Haare werden
+  simuliert und schwingen deshalb von selbst nach.
+- **Kein Umriss mehr im Inneren der Figur,** nur noch eine dünne dunkle Linie außen. Schatten sind aufgehellt, damit dunkle Rüstung auf
+  hellem Boden lesbar bleibt.
+- **Bilder je Clip:** Stehen 8 bis 10, Laufen 12, Angriff 12 (Treffer in Bild 6), Tod 10. Das Stehen dauert 1,6 s statt 1,15 s, weil
+  sich große Figuren ruhiger bewegen.
+- **Kartenbild:** Menschen sind ab dem Oberschenkel zu sehen und laufen unten weich aus. Bei echten Proportionen wäre das Gesicht auf
+  einer Karte sonst nur zehn Pixel hoch.
+- **Namen:** „Bogenschützin“ und „Heilerin“ statt „Bogenschütze“ und „Heiler“ (nur die deutsche Anzeige), weil die Beispielbilder Frauen
+  zeigen und Andreas sie so nennt. Die SPEC und die Kennungen bleiben.

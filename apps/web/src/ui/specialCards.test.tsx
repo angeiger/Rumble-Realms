@@ -165,7 +165,7 @@ describe('war drum and reinforcements', () => {
     expect(html).toMatch(/data-testid="offer-card-0"[^>]*data-kind="elite"/);
     expect(html).toMatch(/data-testid="offer-card-1"[^>]*data-kind="drum"/);
     expect(html).toMatch(/data-testid="offer-card-2"[^>]*data-kind="reinforce"/);
-    expect(html).not.toContain('Heiler');
+    expect(html).not.toContain('Heilerin');
     expect(html).not.toContain('Skelette');
   });
 });
