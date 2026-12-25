@@ -5,14 +5,14 @@ import math
 import numpy as np
 
 from figures.assassin import leaf, skirt
-from hero.armor import along, between, lines, piece, spaulder
+from hero.armor import along, lines, piece, spaulder
 from hero.body import Body
 from hero.cloth import holes, pleats, torn
-from hero.dress import CAPE_HOLD, cape, hair, scalp
+from hero.dress import CAPE_HOLD, cape, scalp
 from hero.figure import Clip, Figure, idle
 from hero.motion import Track, walk
 from hero.rig import about, frame, mat, put, unit
-from hero.sdf import F, S, ball, box, cap, chain, cyl, ell, field, lathe, noise, prism, rot, smax, step, torus, union
+from hero.sdf import F, ball, cap, chain, cyl, ell, field, lathe, noise, prism, rot, smax, step, torus, union
 
 BARK = "#5a4632:wood"
 SUEDE = "#4b3a2d:leather"

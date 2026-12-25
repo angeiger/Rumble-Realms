@@ -4,14 +4,14 @@ import math
 
 import numpy as np
 
-from hero.armor import along, between, lines, pauldron, piece, spiral
+from hero.armor import along, between, lines, pauldron, piece
 from hero.body import Body
 from hero.cloth import holes, pleats, torn
 from hero.dress import Hood, hug, strip
 from hero.figure import Clip, Figure, idle
-from hero.motion import Track, mix, smooth, walk
-from hero.rig import frame, unit
-from hero.sdf import S, ball, box, cap, chain, ell, field, noise, prism, smax, step, torus, union
+from hero.motion import Track, walk
+from hero.rig import unit
+from hero.sdf import ball, box, cap, chain, ell, field, noise, prism, smax, step, torus, union
 
 COAT = "#2a2833:leather"
 VEST = "#15141a:leather"

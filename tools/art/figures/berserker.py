@@ -4,17 +4,16 @@ import math
 
 import numpy as np
 
-from figures.assassin import leaf
 from hero.armor import along, between, fur, lines, piece
 from hero.body import Body
 from hero.cloth import pleats, torn
-from hero.dress import beard, hair, scalp, strip
+from hero.dress import beard, hair, strip
 from hero.figure import Clip, Figure, idle
 from hero.motion import Track, walk
 from hero.rig import unit
-from hero.sdf import F, S, ball, box, cap, chain, cyl, ell, field, noise, prism, smax, step, torus, union
+from hero.sdf import F, ball, box, cap, chain, ell, field, noise, prism, smax, step, torus, union
 
-HIDE = "#c08a66:skin"
+HIDE = "#b6917b:skin"
 PELT = "#6b665f:fur"
 MANE = "#1c1412:hair"
 WAR = "team:skin"
