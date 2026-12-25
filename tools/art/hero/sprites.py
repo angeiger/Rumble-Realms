@@ -69,14 +69,25 @@ def finish(path, ss, outer=OUTER, floor=0.0):
 
 
 def portrait(path, size=512, margin=0.045):
-    """Card picture: cut out so that every figure fills the square in the same way."""
-    img = to_image(contour(grade(load(path)), 5.5))
+    """Card picture. A whole figure is cut out so that it fills the square; one that reaches the lower edge of the frame
+    (people, shown from the thighs up) keeps the frame and fades out at the bottom."""
+    raw = grade(load(path))
+    n = raw.shape[0]
+    img = to_image(contour(raw, 5.5 * n / 1024))
     x0, y0, x1, y1 = img.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
     if y0 == 0 or x0 == 0 or x1 == img.width:
         raise SystemExit(f"{path}: the figure is cut off, enlarge the frame of PORTRAIT")
+    img = img.convert("RGBa")
+    if y1 == img.height:
+        side = max(x1 - x0, y1 - y0) * (1 + margin)
+        side = round(min(n, side))
+        x = round(min(max((x0 + x1 - side) / 2, 0), n - side))
+        img = img.crop((x, n - side, x + side, n)).resize((size, size), Image.LANCZOS)
+        fade = np.clip(np.arange(size)[::-1] / (0.13 * size), 0, 1) ** 0.8
+        return Image.fromarray((np.asarray(img) * fade[:, None, None] + 0.5).astype(np.uint8), "RGBa").convert("RGBA")
     side = round(max(x1 - x0, y1 - y0) * (1 + 2 * margin))
     x, y = round((x0 + x1 - side) / 2), round((y0 + y1 - side) / 2)
-    return img.convert("RGBa").crop((x, y, x + side, y + side)).resize((size, size), Image.LANCZOS).convert("RGBA")
+    return img.crop((x, y, x + side, y + side)).resize((size, size), Image.LANCZOS).convert("RGBA")
 
 
 def to_image(img):

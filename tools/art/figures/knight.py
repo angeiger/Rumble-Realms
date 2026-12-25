@@ -2,7 +2,7 @@
 """Knight: grim veteran in engraved plate, hood and long cape in team colour, two-handed longsword."""
 import numpy as np
 
-from hero.armor import along, between, blade, fuller, lames, lines, pauldron, piece, spiral
+from hero.armor import along, between, blade, fuller, lames, lines, piece, spaulder, spiral
 from hero.body import Body
 from hero.cloth import pleats
 from hero.dress import CAPE_HOLD, Hood, cape
@@ -56,7 +56,7 @@ class Unit(Figure):
         for s, k in (("L", 1), ("R", -1)):
             sh, el, wr = b.at(f"arm{s}"), b.at(f"fore{s}"), b.at(f"hand{s}")
             hip, kn, an = b.at(f"thigh{s}"), b.at(f"shin{s}"), b.at(f"foot{s}")
-            f, edges = pauldron(b, s, 1.0, plates=5)
+            f, edges = spaulder(b, s, 1.06, plates=3)
             self.add(f, "steel", bone=f"arm{s}", over=[(edges, "gold")], res=0.008)
             # Upper arm, elbow, forearm.
             arm = b.arm_of(s)
@@ -93,7 +93,7 @@ class Unit(Figure):
         self.add(bearded, "skin", bone="head", res=0.0055, over=[(beard, "#3a2a20:hair"), (sock, "#6a4434:skin", 0.7)])
         self.add(b.eyes(), "#cfc6b8:gem", bone="head", over=b.eye_paint("#9cc8e8"), res=0.005)
         # Deep hood with a mantle that lies over the shoulder plates.
-        h = Hood(b, peak=0.05, depth=0.045, mantle=1.0, over=self.over)
+        h = Hood(b, size=0.95, peak=0.035, depth=0.022, width=0.088, mantle=0.55, over=self.over)
         self.add(h.field, "team", res=0.008, over=[(h.rim, "gold"), (h.inside, "team_dark")], weights=h.weights)
 
     def sword(self):
@@ -116,29 +116,29 @@ class Unit(Figure):
 
     # ---- movement -------------------------------------------------------------------------
 
-    #: at rest: both hands on the hilt, the blade leans on the shoulder side, ready to strike
-    BASE = dict(handR=(-0.18, -0.25, 1.14), aimR=(-0.50, 0.02, 0.86), handL=(0, 0, -0.125), aimL=(0, 0, 1), handLspace=(2,),
-                elbowR=(-0.8, 0.5, -0.5), elbowL=(0.8, 0.3, -0.5), edgeR=(-0.35, -0.9, 0), footL=(0.05, -0.13, 0), footR=(-0.05, 0.12, 0), yawL=(14,), yawR=(-34,),
-                pelvis=(0, 0, -0.035), hips=(2, 0, -14), chest=(3, 0, 6), head=(0, 0, 10))
+    #: at rest: tall and broad, both hands on the hilt, the blade upright beside the shoulder
+    BASE = dict(handR=(-0.21, -0.27, 1.16), aimR=(-0.42, -0.12, 0.90), handL=(0, 0, -0.125), aimL=(0, 0, 1), handLspace=(2,),
+                elbowR=(-0.9, 0.4, -0.4), elbowL=(0.8, 0.3, -0.5), edgeR=(0.64, 0.0, 0.38), footL=(0.09, -0.15, 0), footR=(-0.07, 0.12, 0), yawL=(16,), yawR=(-36,),
+                pelvis=(0, 0, -0.030), hips=(0, 0, -12), spine=(-2, 0, 0), chest=(-3, 0, 6), head=(5, 0, 12))
 
     def clips(self):
         B = self.BASE
-        carry = {**B, "handR": (-0.17, -0.25, 1.10), "aimR": (-0.55, 0.10, 0.83)}
+        carry = {**B, "handR": (-0.19, -0.26, 1.10), "aimR": (-0.55, 0.05, 0.83)}
         self.CELL_WAY = 0.60 / 0.62
         return dict(
-            idle=idle(B),
+            idle=idle(B, wind=(0.55, 1.5, 0.1)),
             walk=Clip(12, 0.95, lambda f: walk(carry, f / 12, stride=0.60, lift=0.10, bounce=0.024, lean=8, crouch=0.045, arms=0.03, duty=0.62, turn=10),
-                      loop=True, wind=(0, 1.0, 0)),
+                      loop=True, wind=(0.2, 1.6, 0)),
             attack=Clip(12, 0.70, Track(B, [
                 (2.6, dict(handR=(-0.24, -0.02, 1.66), aimR=(-0.25, 0.80, 0.55), chest=(-10, -6, -34), spine=(-6, 0, -14), hips=(-4, 0, -20),
                            pelvis=(0, 0.05, -0.03), head=(8, 0, 34), footL=(0.05, -0.18, 0.05), pitchL=(-8,), elbowR=(-0.9, 0.1, 0.4), elbowL=(0.5, -0.6, 0.4))),
                 (4.3, dict(handR=(-0.24, 0.0, 1.72), aimR=(-0.20, 0.92, 0.35), chest=(-13, -6, -40), pelvis=(0, 0.03, -0.03), footL=(0.05, -0.30, 0.09))),
                 (6.0, dict(handR=(0.02, -0.52, 1.27), aimR=(0.10, -0.95, 0.12), chest=(20, 4, 22), spine=(12, 0, 10), hips=(10, 0, 8), pelvis=(0, -0.16, -0.12),
                            head=(-14, 0, -14), footL=(0.05, -0.42, 0), pitchL=(0,), pitchR=(26,), elbowR=(-0.8, 0.6, -0.2), elbowL=(0.8, 0.3, -0.2))),
-                (7.4, dict(handR=(0.12, -0.40, 0.92), aimR=(0.30, -0.72, -0.62), chest=(28, 4, 34), spine=(16, 0, 14), pelvis=(0, -0.18, -0.15), head=(-20, 0, -22))),
-                (9.4, dict(handR=(0.10, -0.36, 0.92), aimR=(0.24, -0.80, -0.40), chest=(20, 2, 26), pelvis=(0, -0.13, -0.10), pitchR=(18,), footL=(0.05, -0.36, 0))),
+                (7.4, dict(handR=(0.16, -0.36, 0.95), aimR=(0.86, -0.42, -0.34), chest=(28, 4, 34), spine=(16, 0, 14), pelvis=(0, -0.18, -0.15), head=(-20, 0, -22))),
+                (9.4, dict(handR=(0.14, -0.33, 0.95), aimR=(0.90, -0.34, -0.10), chest=(20, 2, 26), pelvis=(0, -0.13, -0.10), pitchR=(18,), footL=(0.05, -0.36, 0))),
             ], 12, lag=dict(head=0.3))),
-            death=Clip(10, 0.55, Track(B, [
+            death=Clip(10, 1.15, Track(B, [
                 (1.5, dict(chest=(-16, 6, 14), head=(-22, 8, 0), pelvis=(0, 0.06, -0.05), handR=(-0.32, -0.20, 1.20), aimR=(-0.6, -0.2, 0.7), handL=(0.40, -0.18, 1.10),
                            handLspace=(0,), footR=(-0.05, 0.22, 0))),
                 (4.5, dict(pelvis=(0, 0.10, -0.42), hips=(8, 0, -8), chest=(22, 0, 10), head=(26, 0, 0), handR=(-0.36, -0.28, 0.98), aimR=(-0.75, -0.6, 0.1),

@@ -78,6 +78,19 @@ Rahmen: Ein Bild ist 4 × 4 Einheiten groß, der Boden liegt 1,12 Einheiten übe
 
 Der Befehl druckt den Pfad des Bildes. Ohne Blick auf das Bild ist nichts fertig.
 
+## Lehren aus der Endabnahme des Ritters
+
+- **Kopf klein halten:** Kapuze, Haar und Helm zusammen höchstens ein Fünftel der Höhe der Figur. Kapuzen offen genug, dass man im Bild
+  von 100 Pixeln noch ein Gesicht (oder glühende Augen) sieht: `Hood(size=0.95, width=0.088, depth=0.022, mantle=0.55)`.
+- **Klingen zeigen ihre Fläche:** `edgeR` quer zur Kamera, für eine aufrechte Klinge `(0.64, 0, 0.38)`. Diese Richtung passt vorn und
+  hinten. Nach dem Treffer schwingt die Waffe zur Seite aus, nicht auf die Kamera zu, sonst verschwindet sie.
+- **Haltung aufrecht und breit**, außer die Figur soll kauern. Umhänge auch im Stand seitlich anwehen (`idle(B, wind=(0.55, 1.5, 0.1))`),
+  sonst sind sie von vorn kaum zu sehen.
+- **Tod:** `seconds` des Clips etwa 1,15, dann hat der Stoff Zeit zu fallen (das Spiel spielt ihn ohnehin in fester Zeit ab).
+- **Schultern:** `armor.spaulder` fällt vom Hals über die Schulter ab; `pauldron` nur für hoch stehende Platten.
+- **Kartenbild:** Menschen vom Oberschenkel aufwärts (Voreinstellung `stage.PORTRAIT`, unten läuft das Bild weich aus), damit man das
+  Gesicht auf 84 Pixeln erkennt. Oben und an den Seiten darf nichts abgeschnitten sein. Kreaturen ganz zeigen (eigenes `PORTRAIT`).
+
 ## Arbeitsweise je Figur
 
 1. Vorlagenbild ansehen (falls genannt), `figures/knight.py` lesen, dann in Spielgröße denken: Welche Silhouette, welche drei großen

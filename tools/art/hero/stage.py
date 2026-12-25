@@ -106,7 +106,11 @@ def camera(scene, frame=FRAME, ground=GROUND, elevation=ELEVATION, px=None):
     return n
 
 
-def portrait_camera(scene, frame=2.7, ground=(0.5, 0.93), elevation=6, px=1024):
+#: Card picture: people from the thighs up, so that the face can be recognised; a figure may set its own (`PORTRAIT`).
+PORTRAIT = dict(frame=1.72, ground=(0.5, 1.30), elevation=5, yaw=24)
+
+
+def portrait_camera(scene, frame, ground, elevation, px=1024):
     return camera(scene, frame, ground, elevation, px)
 
 

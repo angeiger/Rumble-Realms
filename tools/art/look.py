@@ -101,18 +101,19 @@ def main():
         else:
             pose, wind = fig.portrait()
             fig.show(fig.bake(Clip(1, 0.05, lambda f: pose, wind=wind, warm=1.0))[0])
-            cam = {**dict(frame=2.7, ground=(0.5, 0.93), elevation=6, yaw=24), **fig.PORTRAIT}
+            cam = {**stage.PORTRAIT, **fig.PORTRAIT}
             fig.orient(stage.base(o.yaw if o.yaw is not None else cam.pop("yaw")))
             cam.pop("yaw", None)
             if o.zoom:
                 z = {"head": (0.62, 2.95), "chest": (1.0, 1.85), "feet": (1.0, 0.95)}[o.zoom]
                 cam.update(frame=z[0], ground=(0.5, z[1]))
             stage.portrait_camera(scene, **{**cam, "px": 640})
-            tiles.append(shot(2.0))
+            stage.render(scene, tmp)
+            tiles.append(shot(2.0) if o.zoom else sprites.portrait(tmp, 640))
             if not o.zoom:
+                small = [tiles[0].resize((84, 84), Image.LANCZOS)]
                 px = stage.camera(scene, px=640)
                 fig.show(fig.bake(clips["idle"])[0])
-                small = []
                 for v in ("front", "back"):
                     fig.orient(stage.base(v))
                     im = shot(1.0, px / (stage.FRAME * stage.PPU))
@@ -126,8 +127,9 @@ def main():
             sheet.alpha_composite(t, (x, 0))
             x += t.width
         if extra:
-            for i, s in enumerate(small):
-                sheet.alpha_composite(s.crop((33, 30, 223, 230)), (x, 40 + i * 260))
+            sheet.alpha_composite(small[0], (x + 50, 20))
+            for i, s in enumerate(small[1:]):
+                sheet.alpha_composite(s.crop((33, 30, 223, 230)), (x, 140 + i * 240))
     tmp.unlink(missing_ok=True)
     out = pathlib.Path(o.out) if o.out else d / f"{o.unit}.png"
     sheet.convert("RGB").save(out)

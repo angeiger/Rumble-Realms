@@ -79,7 +79,7 @@ def render_portrait(name, samples, threads):
     fig.link(scene)
     pose, wind = fig.portrait()
     fig.show(fig.bake(Clip(1, 0.05, lambda f: pose, wind=wind, warm=1.2))[0])
-    cam = {**dict(frame=2.7, ground=(0.5, 0.93), elevation=6, yaw=24), **fig.PORTRAIT}
+    cam = {**stage.PORTRAIT, **fig.PORTRAIT}
     fig.orient(stage.base(cam.pop("yaw")))
     stage.portrait_camera(scene, **{**cam, "px": 1024})
     for t in TEAMS:

@@ -47,7 +47,7 @@ def stamp(board, x, y, *args, **kw):
 
 def line():
     names = list(UNITS)
-    w, h = 150, 160
+    w, h = 170, 190
     cols = 5
     rows = -(-len(names) // cols)
     out = Image.new("RGBA", (cols * w * 4, rows * h), "#74aa5c")
@@ -56,7 +56,7 @@ def line():
         x0, y0 = (k % cols) * w * 4, (k // cols) * h
         d.text((x0 + 6, y0 + 4), n, fill="white")
         for j, (team, view) in enumerate((("own", "front"), ("own", "back"), ("enemy", "front"), ("enemy", "back"))):
-            stamp(out, x0 + w * j + w // 2, y0 + 132, n, team, "idle", view)
+            stamp(out, x0 + w * j + w // 2, y0 + 158, n, team, "idle", view)
     return out
 
 

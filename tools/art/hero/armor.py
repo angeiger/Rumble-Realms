@@ -192,4 +192,37 @@ def pauldron(b, side, size=1.0, plates=4, drop=0.17, flare=0.02, spikes=0):
     return f, field(edge)
 
 
-__all__ += ["pauldron"]
+def spaulder(b, side, size=1.0, plates=3, length=0.17, flare=0.016, crest=0.0):
+    """Shoulder armour that slopes from the neck over the shoulder: a smooth dome and lames below it that follow the arm.
+    (field, region of the gold edges); bind it to `arm<side>`. `crest`: a raised rim towards the neck."""
+    k = 1 if side == "L" else -1
+    sh, el = b.at(f"arm{side}"), b.at(f"fore{side}")
+    d = (el - sh) / np.linalg.norm(el - sh)
+    s = size * b.k
+    x = np.array([k, 0, 0.0])
+    dome = ell(sh + x * 0.012 * s + np.array([0, 0, 0.004]) * s, np.array([0.112, 0.108, 0.088]) * s, (0, k * 34, 0))
+    dome = dome.u(ell(sh - x * 0.055 * s + np.array([0, 0, 0.030]) * s, np.array([0.070, 0.090, 0.044]) * s, (0, k * 20, 0)), k=0.045 * s)
+    f = dome.u(cap(sh + x * 0.022 * s + d * 0.03 * s, sh + x * 0.012 * s + d * length * s, 0.088 * s, 0.072 * s), k=0.03 * s)
+    t = lambda p: (p - sh.astype(F)) @ d.astype(F) / s + 0.03 * ((p[:, 1] - sh[1]) / (0.10 * s)) ** 2
+    lap = lambda p: (t(p) - 0.035) / (length - 0.035) * plates
+
+    def layers(p):
+        u = lap(p)
+        q = np.where(u < 0, np.clip(1 + (t(p) - 0.035) / 0.05, 0, 1), u - np.floor(u))
+        return np.where(u < plates, flare * q ** 1.5 * step(q, 1.0, 0.90), 0) * s
+
+    def edge(p):
+        u = lap(p)
+        w = (length - 0.035) / plates
+        q = np.where(u < 0, (t(p) - 0.035) / w + 1, u - np.floor(u))
+        return np.where(u < plates, np.abs(q - 0.80) - 0.16, 1.0) * w * s
+
+    keep = field(lambda p: smax(-(p - sh.astype(F)) @ x.astype(F) - 0.092 * s, (t(p) - length) * s, 0.012))
+    f = f.disp(layers, 0.03).both(keep, 0.012)
+    if crest:
+        q = lambda a: sh + np.array([-k * 0.060, a * 0.085, 0.075 - 0.05 * a * a]) * s
+        f = f.u(chain([q(-1), q(-0.4), q(0.2), q(1)], [0.008 * s, crest * s, crest * s, 0.008 * s], n=5, k=0.01), k=0.012)
+    return f, field(edge)
+
+
+__all__ += ["pauldron", "spaulder"]

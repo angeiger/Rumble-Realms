@@ -33,7 +33,7 @@ export const ATTACK_TICKS = 14;
 /** An attack takes at most this share of the time between two attacks. */
 export const ATTACK_SHARE = 0.8;
 /** One round of standing, in real time: walkers breathe, flyers beat their wings. */
-export const IDLE_MS = 1150;
+export const IDLE_MS = 1600;
 export const IDLE_AIR_MS = 560;
 /** Between two steps a unit stands still for one tick; it goes on walking for this long. */
 const WALK_HOLD = 1.5;
