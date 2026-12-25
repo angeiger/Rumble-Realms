@@ -16,7 +16,10 @@ Die Figuren und Spielfelder werden als 3D-Modelle per Skript in Blender gebaut u
     $PY tools/art/build.py --unit knight --no-render --publish        # Bögen in die App übernehmen
     $PY tools/art/arena.py meadow --preview                           # Spielfeld klein
     flock /tmp/rr-heavy.lock $PY tools/art/arena.py meadow            # Spielfeld in voller Größe
+    $PY tools/art/arena.py meadow --life                              # nur die Orte, an denen sich etwas bewegt (Rauch, Laternen)
     $PY tools/art/arena.py --publish                                  # Spielfelder in die App übernehmen
+    $PY tools/art/check.py line|colour                                # Gesamtbogen, auch mit Rot-Grün-Schwäche
+    $PY tools/art/check.py blind lair 12                              # Blindtest: Bild und Schlüssel getrennt
 
 Rohbilder liegen in `~/.cache/rr-art` (änderbar mit `RR_ART_CACHE`) und werden nicht committet.
 

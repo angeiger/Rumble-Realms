@@ -2,9 +2,9 @@
 
 **Das ist die Zwischenstandsdatei.** In einem neuen Chat genügt: „Lies `docs/PROGRESS.md` und mach dort weiter.“
 Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
-in `docs/DECISIONS.md` (D-098 bis D-112).
+in `docs/DECISIONS.md` (D-098 bis D-114).
 
-Stand: 24.12.2026, 19:50 UTC. Alle Meilensteine sind gebaut und selbst getestet. Jetzt ist Andreas dran: testen und mergen.
+Stand: 25.12.2026. Alle Meilensteine sind gebaut und selbst getestet. Jetzt ist Andreas dran: testen und mergen.
 
 ## Laufend: M8 Grafik (Branch `m8-grafik`, zweigt von `m7-abschluss` ab)
 
@@ -13,15 +13,15 @@ STOPPs nicht zu warten, sondern bis zu seinem Stopp durchzuarbeiten**, auch übe
 wird nichts. Bedienung der Pipeline: `tools/art/README.md`; Blender liegt in `~/tools/blender-venv`, Rohbilder in
 `~/.cache/rr-art`.
 
-| Schritt                                                    | Stand                                                                                                                                                               |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 0: Branch, Worktree, Blender, Pipeline (`tools/art`) | fertig                                                                                                                                                              |
-| Phase 1: `knight`, `archer`, `bat`, Arena 1                | fertig, im Repo                                                                                                                                                     |
-| Phase 2: Einbindung (Atlas, Laden, Animationslogik)        | Code fertig und zusammengeführt; ganze Testsuite, E2E und Leistungsmessung offen                                                                                    |
-| Phase 3: übrige 17 Figuren                                 | 15 von 20 im Repo; `pyromancer`, `ghost`, `beetle`, `knight` (Karte) und `summoned_skeleton` werden nach Kritik neu gerendert, danach veröffentlichen               |
-| Phase 4: Arenen 2 bis 5                                    | fertig, im Repo, im Spielbild geprüft (360 × 640, 412 × 915, 430 × 932, breites Fenster); Leben am Rand (`ambient*.ts`) fertig                                      |
-| Phase 5: Effekte                                           | Subagent, Branch `m8-paket-effekte`, Runde 1 fertig, Runde 2 läuft. Beim Zusammenführen `AMBIENT_STILLS` in dessen `STILLS` einhängen                               |
-| Phase 6: Abschluss                                         | alter Zeichencode entfernt, SPEC 11 und D-113/D-114 geschrieben; offen: Blindtest, ungenutzte Farben in `palette.ts`, Leistung messen, alle Prüfungen, Pull Request |
+| Schritt                                                    | Stand                                                                                                                                                                               |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0: Branch, Worktree, Blender, Pipeline (`tools/art`) | fertig                                                                                                                                                                              |
+| Phase 1: `knight`, `archer`, `bat`, Arena 1                | fertig, im Repo                                                                                                                                                                     |
+| Phase 2: Einbindung (Atlas, Laden, Animationslogik)        | fertig; ganze Testsuite grün                                                                                                                                                        |
+| Phase 3: übrige 17 Figuren                                 | alle 20 im Repo; nach dem Blindtest (Team 80 von 80, Figur 75 von 80) werden `summoned_skeleton` (neues Aussehen) und der Tod von `bat` neu gerendert, danach Blindtest wiederholen |
+| Phase 4: Arenen 2 bis 5                                    | fertig, im Repo, im Spielbild geprüft (360 × 640, 412 × 915, 430 × 932, breites Fenster); Leben am Rand (`ambient*.ts`) fertig                                                      |
+| Phase 5: Effekte                                           | fertig und zusammengeführt; Endbericht des Subagenten mit Leistungsvergleich steht aus                                                                                              |
+| Phase 6: Abschluss                                         | alter Zeichencode entfernt, SPEC 11 und D-113/D-114 geschrieben; offen: Menübilder ansehen, Leistung allein messen, Lint, Typecheck, Build, E2E, Pull Request                       |
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
