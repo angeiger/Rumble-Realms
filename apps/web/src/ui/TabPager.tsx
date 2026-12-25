@@ -9,12 +9,10 @@ export interface TabPagerProps {
   pages: Record<Tab, ReactNode>;
 }
 
-/** Time after which a programmatic scroll counts as finished if it has stopped short of its goal. */
+/** Time after which it is checked whether a programmatic scroll still moves. */
 const PROGRAMMATIC_MAX_MS = 700;
-/** As long as it still moves then (busy device), it is looked at again after this time. */
+/** It rests if it has not moved during this time. */
 const PROGRAMMATIC_CHECK_MS = 120;
-/** A tapped tab that comes to rest this close to its goal is put right at once. */
-const NEARLY_PX = 12;
 /** Pause after the last scroll event that counts as "the swipe came to rest" (no `scrollend`). */
 const SETTLE_MS = 110;
 
@@ -101,23 +99,26 @@ export function TabPager({ tab, onTab, pages }: TabPagerProps): ReactElement {
       goal.current = null;
       scheduleSettle();
     };
-    watchProgram.current = (): void => {
+    // Looks again and again whether the programmatic scroll still moves. If it rests, it is over.
+    const checkProgram = (): void => {
       if (t.program !== null) window.clearTimeout(t.program);
-      const check = (before: number): void => {
-        if (Math.abs(el.scrollLeft - before) < 1) {
-          // A scroll that replaces one that has hardly begun can stop a few pixels short of its goal.
-          const rest = goal.current === null ? 0 : Math.abs(el.scrollLeft - goal.current);
-          if (goal.current !== null && rest > 0 && rest < NEARLY_PX) el.scrollLeft = goal.current;
-          endProgram();
+      const before = el.scrollLeft;
+      t.program = window.setTimeout(() => {
+        if (Math.abs(el.scrollLeft - before) >= 1) {
+          checkProgram();
           return;
         }
-        const now = el.scrollLeft;
-        t.program = window.setTimeout(() => check(now), PROGRAMMATIC_CHECK_MS);
-      };
-      t.program = window.setTimeout(() => {
-        const now = el.scrollLeft;
-        t.program = window.setTimeout(() => check(now), PROGRAMMATIC_CHECK_MS);
-      }, PROGRAMMATIC_MAX_MS - PROGRAMMATIC_CHECK_MS);
+        // Nobody touched the pager, yet it rests elsewhere: a scroll that replaces another one can
+        // get lost, and the pager stays where the first one was at that moment.
+        if (goal.current !== null) {
+          el.scrollLeft = TAB_ORDER.indexOf(tabRef.current) * el.clientWidth;
+        }
+        endProgram();
+      }, PROGRAMMATIC_CHECK_MS);
+    };
+    watchProgram.current = (): void => {
+      if (t.program !== null) window.clearTimeout(t.program);
+      t.program = window.setTimeout(checkProgram, PROGRAMMATIC_MAX_MS - PROGRAMMATIC_CHECK_MS);
     };
     const onScroll = (): void => {
       if (goal.current !== null) return;
@@ -136,6 +137,7 @@ export function TabPager({ tab, onTab, pages }: TabPagerProps): ReactElement {
         // Two taps in a row: the first scroll reports its end when the second one replaces it. Only
         // the arrival counts, otherwise the pager would take the rest of the way for a swipe.
         if (Math.abs(el.scrollLeft - goal.current) < 2) endProgram();
+        else checkProgram();
         return;
       }
       if (t.settle !== null) window.clearTimeout(t.settle);
