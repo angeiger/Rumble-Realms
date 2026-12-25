@@ -4,9 +4,9 @@
 Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
 in `docs/DECISIONS.md` (D-098 bis D-115).
 
-Stand: 25.12.2026. M5a bis M8 sind gebaut und selbst getestet und warten auf Andreas (testen, mergen). In Arbeit ist M9.
+Stand: 25.12.2026. M5a bis M9 sind gebaut und selbst getestet und warten auf Andreas (testen, mergen).
 
-## In Arbeit: M9 Neue Figuren und Filmmusik (Branch `m9-figuren`, zweigt von `m8-grafik` ab)
+## Fertig, wartet auf Andreas: M9 Neue Figuren und Filmmusik (Branch `m9-figuren`, zweigt von `m8-grafik` ab)
 
 **Auftrag von Andreas (25.12.2026):** alle Spielfiguren von Grund auf neu mit Blender, cool und leicht bedrohlich, keine übergroßen Köpfe
 und Augen; Vorbild sind fünf Beispielbilder (nur lokal, `screenshots/`, nie committen). Animationen danach ebenfalls neu. Mit den
@@ -16,22 +16,22 @@ stoppt, auch über das 5-Stunden-Limit hinweg.** Bis zu 5 Subagenten (Opus, high
 Arbeitsordner: `.claude/worktrees/m8-grafik` (Branch `m9-figuren`), Musik: `.claude/worktrees/m9-musik` (Branch `m9-paket-musik`).
 Anleitung und Stil: `tools/art/GUIDE.md`. Vorschau: `tools/art/look.py`, Endfassung: `tools/art/build.py`. Rohbilder: `~/.cache/rr-hero`.
 
-| Paket                                                                                     | Stand                                                                                                                               |
-| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Baukasten `tools/art/hero` (Anatomie, Rüstung, Stoffsimulation, Posen)                    | fertig                                                                                                                              |
-| `knight` (Maßstab)                                                                        | abgenommen                                                                                                                          |
-| Krieger: `assassin`, `archer`, `berserker`, `musketeer`                                   | abgenommen                                                                                                                          |
-| Magier: `healer`, `necromancer`, `ghost`, `pyromancer`, `frost_shaman`                    | abgenommen                                                                                                                          |
-| Untote: `skeleton`, `summoned_skeleton`, `zombie`, `tnt`                                  | abgenommen                                                                                                                          |
-| Kreaturen: `whelp`, `bat`, `beetle`                                                       | abgenommen                                                                                                                          |
-| Stein und Pilz: `golem`, `mini_golem`, `shroomling`                                       | abgenommen                                                                                                                          |
-| Filmmusik (Entscheidung D-117)                                                            | fertig und eingebaut; Andreas muss sie anhören                                                                                      |
-| Endfassung rendern, ins Spiel übernehmen, Größen und Zeiten in der App                    | fertig, alle 20 im Repo (0aec4bc); alle Bilder zusammen 7,7 MB (Grenze 8 MB)                                                        |
-| Prüfung: Gesamtbogen, Blindtest, Farbenblindheit, Aufnahmen aus dem Kampf                 | fertig; Blindtest 80 von 80 (Figur und Team, zwei Arenen), Teams auch mit Rot-Grün-Schwäche klar, Kampfbilder aus allen fünf Arenen |
-| Nebenbei: zwei schnelle Reiter-Taps landeten auf der falschen Seite (Fehler älter als M9) | behoben (0ddd717, d125228); 90 Doppel-Taps mit altem Code: 6 falsch, 180 mit neuem: 0                                               |
-| Alte Figurenskripte entfernt, README, D-116, Namen „Bogenschützin“ und „Heilerin“         | fertig                                                                                                                              |
-| Karten: Werte liefen ineinander, Level-Schild verdeckte die Köpfe                         | behoben (8e08081)                                                                                                                   |
-| Pull Request `m9-figuren` auf `m8-grafik`, Gate-Bericht                                   | offen                                                                                                                               |
+| Paket                                                                                               | Stand                                                                                                                               |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Baukasten `tools/art/hero` (Anatomie, Rüstung, Stoffsimulation, Posen)                              | fertig                                                                                                                              |
+| `knight` (Maßstab)                                                                                  | abgenommen                                                                                                                          |
+| Krieger: `assassin`, `archer`, `berserker`, `musketeer`                                             | abgenommen                                                                                                                          |
+| Magier: `healer`, `necromancer`, `ghost`, `pyromancer`, `frost_shaman`                              | abgenommen                                                                                                                          |
+| Untote: `skeleton`, `summoned_skeleton`, `zombie`, `tnt`                                            | abgenommen                                                                                                                          |
+| Kreaturen: `whelp`, `bat`, `beetle`                                                                 | abgenommen                                                                                                                          |
+| Stein und Pilz: `golem`, `mini_golem`, `shroomling`                                                 | abgenommen                                                                                                                          |
+| Filmmusik (Entscheidung D-117)                                                                      | fertig und eingebaut; Andreas muss sie anhören                                                                                      |
+| Endfassung rendern, ins Spiel übernehmen, Größen und Zeiten in der App                              | fertig, alle 20 im Repo (0aec4bc); alle Bilder zusammen 7,7 MB (Grenze 8 MB)                                                        |
+| Prüfung: Gesamtbogen, Blindtest, Farbenblindheit, Aufnahmen aus dem Kampf                           | fertig; Blindtest 80 von 80 (Figur und Team, zwei Arenen), Teams auch mit Rot-Grün-Schwäche klar, Kampfbilder aus allen fünf Arenen |
+| Nebenbei: zwei schnelle Reiter-Taps landeten auf der falschen Seite (Fehler älter als M9)           | behoben (0ddd717, d125228); 90 Doppel-Taps mit altem Code: 6 falsch, 180 mit neuem: 0                                               |
+| Alte Figurenskripte entfernt, README, D-116, Namen „Bogenschützin“ und „Heilerin“                   | fertig                                                                                                                              |
+| Karten: Werte liefen ineinander, Schilder verdeckten die Köpfe; Geschenk-Dialog: Knopf nicht mittig | behoben (8e08081, 02c47a9)                                                                                                          |
+| Pull Request `m9-figuren` auf `m8-grafik`, Gate-Bericht                                             | Pull Request 13 ist offen; Lint, Typen, alle Unit-Tests und 32 von 32 Browser-Tests grün                                            |
 
 ## Fertig, wartet auf Andreas: M8 Grafik (Branch `m8-grafik`, zweigt von `m7-abschluss` ab)
 
