@@ -58,6 +58,10 @@ Wissenswertes:
 | `special` | 10–12  | je nach    | vorn, hinten   | nur wo unten verlangt                                                              |
 | `death`   | 10     | 0,55       | nur vorn       | eigener Charakter; am Ende liegt alles still am Boden                                |
 
+**Tempo des Laufs:** Im Spiel dauert eine Runde `CELL_WAY * SCALE * 0,63 / Tempo` Sekunden (Tempo in Feldern je Sekunde). Ziel sind 0,6 bis
+0,9 s bei Gehern und mindestens 0,45 s bei Läufern. Schnelle Figuren brauchen also große Schritte mit Flugphase (z. B. `stride=0.8,
+duty=0.4`: `CELL_WAY` 2,0). Nimm diese Dauer auch als `seconds` des Clips, dann schwingt der Stoff richtig.
+
 Gute Bewegung: Ausholen (Bild 2 bis 4) mit Gegenbewegung, schneller Schlag, Trefferbild mit klarer Pose, Nachschwung, Rückkehr. Kraft
 kommt aus Hüfte und Beinen, Kopf und Waffe kommen etwas später (`lag`). Der ganze Körper bewegt sich, nie nur der Arm. Gewicht:
 schwere Figuren langsam ausholen und tief landen, leichte federn. `TIP` ist der Punkt, an dem Geschosse und Strahlen starten.
