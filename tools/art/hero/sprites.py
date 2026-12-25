@@ -44,6 +44,14 @@ def contour(img, radius, color=OUTLINE, floor=0.0):
     return img + line * (1 - img[..., 3:])
 
 
+def soften(img, w=0.25):
+    """Mixes every pixel with its neighbours before the picture is made smaller: fine lines flicker less in motion, and
+    the sheets get about a tenth smaller."""
+    for axis in (0, 1):
+        img = img * (1 - 2 * w) + (np.roll(img, 1, axis) + np.roll(img, -1, axis)) * w
+    return img
+
+
 def shrink(img, k):
     h, w = img.shape[0] // k * k, img.shape[1] // k * k
     return img[:h, :w].reshape(h // k, k, w // k, k, 4).mean(axis=(1, 3))
@@ -62,11 +70,20 @@ def grade(img, saturation=1.14, contrast=1.05, gamma=0.85):
     return out
 
 
-def finish(path, ss, outer=OUTER, floor=0.0):
+def resize(img, size):
+    """The whole square picture at any smaller size; the ground point stays at the same fraction of it."""
+    layers = [Image.fromarray(img[..., c]).resize((size, size), Image.BICUBIC) for c in range(4)]
+    return np.clip(np.stack([np.asarray(p) for p in layers], -1), 0, None)
+
+
+def finish(path, ss, outer=OUTER, floor=0.0, size=None):
+    """`size`: edge of the finished picture in pixels, if it is not that of the raw picture divided by `ss`."""
     img = grade(load(path))
     if outer:
         img = contour(img, outer * ss, floor=floor)
-    return shrink(img, ss)
+    if size and size * ss != img.shape[0]:
+        return resize(soften(img, 0.15), size)
+    return shrink(soften(img) if ss > 1 else img, ss)
 
 
 def portrait(path, size=512, margin=0.045):

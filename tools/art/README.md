@@ -50,7 +50,7 @@ Rohbilder liegen in `~/.cache/rr-art` (änderbar mit `RR_ARENA_CACHE`).
 | `hero/stage.py`   | Szene, Licht, Kamera, Rendern                                              |
 | `hero/sprites.py` | Farbabgleich, Außenlinie, Verkleinern, Packen, WebP                        |
 | `build.py`        | rendert die Clips, jeder in einem eigenen Prozess                          |
-| `sheets.py`       | Kontaktbogen, Bildbögen und Manifest                                       |
+| `sheets.py`       | Kontaktbogen, Bildbögen (höchstens 150 KB) und Manifest                    |
 | `arenas/`, `rr/`  | eine Datei je Spielfeld und die Werkzeuge dafür                            |
 
 ## Bildbogen (`apps/web/src/render/art/units.json`)

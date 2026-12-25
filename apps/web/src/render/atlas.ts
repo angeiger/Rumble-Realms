@@ -35,8 +35,10 @@ import {
   VIEW_BACK,
   VIEW_FRONT,
   artOf,
+  frameBox,
   rawFrames,
   type ClipId,
+  type FrameBox,
   type RawFrame,
   type UnitArt,
 } from './artManifest.ts';
@@ -189,8 +191,8 @@ function setRegion(
   u.y2 = u.y3 = (y + pxHeight) / size.height;
 }
 
-function spriteFrame(raw: RawFrame): SpriteFrame {
-  const [, , w, h, left, top, headX, headY, tipX, tipY] = raw;
+function spriteFrame(box: FrameBox): SpriteFrame {
+  const { width: w, height: h, left, top, headX, headY, tipX, tipY } = box;
   const texture = new AtlasTexture();
   texture.orig.width = w;
   texture.orig.height = h;
@@ -205,7 +207,9 @@ function unitSheet(art: UnitArt): UnitSheet {
     art,
     frames: CLIP_NAMES.map((_, clip) =>
       [VIEW_FRONT, VIEW_BACK].map((view) =>
-        rawFrames(art.raw, clip as ClipId, view as 0 | 1).map(spriteFrame),
+        rawFrames(art.raw, clip as ClipId, view as 0 | 1).map((f) =>
+          spriteFrame(frameBox(art.raw, f)),
+        ),
       ),
     ),
   };

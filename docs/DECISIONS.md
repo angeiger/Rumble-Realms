@@ -1342,6 +1342,10 @@ direkt ändern. Gegen Skripte und Zweitkonten gelten jetzt einfache Grenzen:
   hellem Boden lesbar bleibt.
 - **Bilder je Clip:** Stehen 8 bis 10, Laufen 12, Angriff 12 (Treffer in Bild 6), Tod 10. Das Stehen dauert 1,6 s statt 1,15 s, weil
   sich große Figuren ruhiger bewegen.
+- **Auflösung je Figur:** Feine Stoffe, Flügel und lange Waffen brauchen mehr Speicher als die alten glatten Figuren. Bögen, die in
+  ordentlicher Qualität nicht unter 150 KB passen, bekommen weniger Pixel (mindestens 76 von 100 je Figurbreite, Feld `px` in
+  `units.json`), statt sie stärker zu komprimieren. Größe und Lage im Spiel ändern sich dadurch nicht. So bleiben alle Bilder zusammen
+  unter 8 MB.
 - **Kartenbild:** Menschen sind ab dem Oberschenkel zu sehen und laufen unten weich aus. Bei echten Proportionen wäre das Gesicht auf
   einer Karte sonst nur zehn Pixel hoch.
 - **Namen:** „Bogenschützin“ und „Heilerin“ statt „Bogenschütze“ und „Heiler“ (nur die deutsche Anzeige), weil die Beispielbilder Frauen

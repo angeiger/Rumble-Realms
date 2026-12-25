@@ -151,8 +151,9 @@ def main():
         run(tasks, o.jobs, o.samples)
     from sheets import contact, publish_all
 
-    for u in units:
-        print(contact(u))
+    if not (o.no_render and o.publish):
+        for u in units:
+            print(contact(u))
     if o.publish:
         publish_all(units)
 

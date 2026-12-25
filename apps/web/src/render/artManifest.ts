@@ -30,10 +30,15 @@ export interface RawClip {
 
 export type ClipName = 'idle' | 'walk' | 'attack' | 'special' | 'death';
 
-/** One figure of `art/units.json`. 100 pixels of the sheet are one figure width. */
+/** Units of all places and sizes a figure has in the game: 100 are one figure width. */
+export const SHEET_FIGURE = 100;
+
+/** One figure of `art/units.json`. */
 export interface RawUnit {
   files: Readonly<Record<Team | `${Team}Card`, string>>;
   size: readonly [width: number, height: number];
+  /** Pixels of the sheet per figure width; big figures have fewer than `SHEET_FIGURE`. */
+  px?: number;
   /** Index of the picture of the hit in the clip `attack`. */
   hit: number;
   /** Fields a figure of normal size walks during one round of the clip `walk`. */
@@ -105,20 +110,49 @@ export interface UnitArt {
   readonly loops: readonly boolean[];
   readonly hit: number;
   readonly stride: number;
-  /** Top of the head (with ears or hat) while standing, in sheet pixels above the ground (for bars and numbers). */
+  /** Top of the head (with ears or hat) while standing, 100 = one figure width above the ground (for bars and numbers). */
   readonly headTop: number;
 }
 
-/** What may count as part of the head above the head point, in sheet pixels. */
+/** What may count as part of the head above the head point, 100 = one figure width. */
 const HEAD_GEAR = 16;
+
+/** Size and points of a picture in the game, relative to the ground point; 100 = one figure width. */
+export interface FrameBox {
+  width: number;
+  height: number;
+  left: number;
+  top: number;
+  headX: number;
+  headY: number;
+  tipX: number;
+  tipY: number;
+}
+
+export function frameBox(raw: RawUnit, frame: RawFrame): FrameBox {
+  const k = SHEET_FIGURE / (raw.px ?? SHEET_FIGURE);
+  const [, , w, h, left, top, headX, headY, tipX, tipY] = frame;
+  return {
+    width: w * k,
+    height: h * k,
+    left: left * k,
+    top: top * k,
+    headX: headX * k,
+    headY: headY * k,
+    tipX: tipX * k,
+    tipY: tipY * k,
+  };
+}
 
 /** Prepares one entry of the manifest. */
 export function unitArt(raw: RawUnit): UnitArt {
   const clips = CLIP_NAMES.map((name) => raw.clips[name]);
-  const idle = [...(raw.clips.idle?.front ?? []), ...(raw.clips.idle?.back ?? [])];
-  const head = Math.max(0, ...idle.map((f) => -f[7]));
+  const idle = [...(raw.clips.idle?.front ?? []), ...(raw.clips.idle?.back ?? [])].map((f) =>
+    frameBox(raw, f),
+  );
+  const head = Math.max(0, ...idle.map((f) => -f.headY));
   // Ears and hats belong to the head; plumes, wings and weapons above it do not.
-  const lowest = Math.min(...idle.map((f) => -f[5]));
+  const lowest = Math.min(...idle.map((f) => -f.top));
   const headTop = Math.max(head, Math.min(lowest, head + HEAD_GEAR));
   return {
     raw,
@@ -157,7 +191,7 @@ export function sheetUrl(figure: FigureId, team: Team): string | null {
   return art === null ? null : `${BASE}assets/units/${figure}/${art.raw.files[team]}`;
 }
 
-/** The big portrait of a figure for cards and dialogs (512 x 512 pixels). */
+/** The big portrait of a figure for cards and dialogs (a square). */
 export function portraitUrl(figure: FigureId, team: Team): string | null {
   const art = artOf(figure);
   return art === null ? null : `${BASE}assets/units/${figure}/${art.raw.files[`${team}Card`]}`;
