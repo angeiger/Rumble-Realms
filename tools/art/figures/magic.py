@@ -4,9 +4,9 @@ import math
 
 import numpy as np
 
-from hero.cloth import Cloth, torn
+from hero.cloth import Cloth, Tubes, torn
 from hero.rig import frame, mat, put, unit
-from hero.sdf import F, ball, box, cap, chain, ell, field, noise, step, union
+from hero.sdf import F, box, cap, cells, chain, ell, field, noise, step, union
 
 
 class Layer(Cloth):
@@ -87,7 +87,7 @@ def edging(hem=None, u0=0.05, v0=0.06, top=False):
 
     def fn(u, v, s):
         h = np.ones_like(v) if hem is None else hem(v)
-        b = np.maximum(step(h - u, u0, u0 * 0.8), np.maximum(step(v, v0, v0 * 0.8), step(1 - v, v0, v0 * 0.8)))
+        b = np.maximum(step(h - u, u0, u0 * 0.8) if u0 else np.zeros_like(v), np.maximum(step(v, v0, v0 * 0.8), step(1 - v, v0, v0 * 0.8)))
         return np.maximum(b, step(u, u0, u0 * 0.8)) if top else b
 
     return fn
@@ -185,6 +185,54 @@ def tongues(points, height, up=(0, 0, 1), out=0.35, wave=0.06, n=6, seed=0, cent
     return np.array(s)
 
 
+class Fire(Tubes):
+    """Flames get thinner as they get shorter."""
+
+    def points(self, grid):
+        full = np.linalg.norm(np.diff(self.cloth.rest, axis=0), axis=-1).sum(0)
+        now = np.linalg.norm(np.diff(grid, axis=0), axis=-1).sum(0)
+        r = self.r
+        self.r = r * np.clip(now / full, 0.02, 1.6) ** 0.8
+        p = super().points(grid)
+        self.r = r
+        return p
+
+
+class Burning:
+    """For figures with flames: the channel `fire` of a pose is their height (1 = as modelled)."""
+
+    def burn(self, strands, radii, colors, **kw):
+        paint, over = heat(colors)
+        over = over + list(kw.pop("over", ()))
+        kw = {**dict(hold=(1, 0.75, 0.3, 0.1, 0.04, 0.02), n=14, seg=7, flat=0.7, weight=-0.7, air=1.6, collide=False), **kw}
+        d = self.locks(strands, radii, paint, over=over, **kw)
+        d.__class__ = Fire
+        self.flames = [*getattr(self, "flames", []), len(self.cloths) - 1]
+        return d
+
+    def bake(self, clip, *a, **kw):
+        out = []
+        for i, (m, grids) in enumerate(super().bake(clip, *a, **kw)):
+            k = clip.pose(i).get("fire", (1.0,))[0]
+            if grids and k != 1.0:
+                grids = list(grids)
+                for j in self.flames:
+                    grids[j] = grids[j][:1] + (grids[j] - grids[j][:1]) * max(k, 0.01)
+            out.append((m, grids))
+        return out
+
+
+def cracks(scale=20, width=0.0030, seed=0, keep=None):
+    """Region of a net of cracks in space; `keep`: function (points) -> 0..1, where they are."""
+
+    def fn(p):
+        a, b = cells(p + 0.012 * noise(p, 30, seed)[:, None], scale, seed)
+        m = step(b - a, width * 1.5, width * 0.6)
+        return m if keep is None else m * keep(p)
+
+    return fn
+
+
 # ---- skull ----------------------------------------------------------------------------------
 
 
@@ -222,4 +270,4 @@ def skull(at, s=1.0, jaw=0.0, teeth=True, fierce=1.0):
     return f, union(dark), [q(0.034, -0.082, 0.121), q(-0.034, -0.082, 0.121)]
 
 
-__all__ = ["Layer", "Stiff", "lay", "panel", "leaf", "edging", "euler", "let_go", "ragged", "moth", "frayed", "sleeve", "GREEN", "FIRE", "heat", "tongues", "skull"]
+__all__ = ["Layer", "Stiff", "lay", "panel", "leaf", "edging", "euler", "let_go", "ragged", "moth", "frayed", "sleeve", "GREEN", "FIRE", "heat", "tongues", "Fire", "Burning", "cracks", "skull"]
