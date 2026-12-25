@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from figures import stone as K
-from figures.stone import CARVED, CORE, GLOW, IRON, STONE, STONE_DARK, Cracks, Rocky, Rune, Stones, layers, melt, ring
+from figures.stone import CARVED, GLOW, IRON, STONE, STONE_DARK, Cracks, Rocky, Rune, Stones, layers, melt, ring
 from hero.figure import Clip, idle
 from hero.motion import TAU, Track, add, smooth
 from hero.sdf import box, chain, field, noise, prism, step
