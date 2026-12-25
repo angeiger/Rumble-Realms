@@ -5,8 +5,8 @@ import math
 import numpy as np
 
 from hero.cloth import Cloth, Tubes, torn
-from hero.rig import frame, mat, put, unit
-from hero.sdf import F, box, cap, cells, chain, ell, field, noise, step, union
+from hero.rig import frame, mat, unit
+from hero.sdf import box, cap, cells, chain, ell, noise, step, union
 
 
 class Layer(Cloth):
@@ -39,6 +39,20 @@ class Stiff(Cloth):
 
     def step(self, dt, mats, wind, caps):
         self.x = self.goal(mats)
+
+
+class Cape(Cloth):
+    """Falls back into its form (`shape`) as long as the wearer stands; lies limp once he has fallen."""
+
+    form = None
+
+    def step(self, dt, mats, wind, caps):
+        if self.form is None:
+            self.form = self.shape
+        g = self.goal(mats)
+        down = (g[0] - g[-1]).mean(0)
+        self.shape = self.form * float(np.clip(down[2] / np.linalg.norm(down) * 4 - 2.4, 0, 1))
+        super().step(dt, mats, wind, caps)
 
 
 def lay(d, under, gap):
