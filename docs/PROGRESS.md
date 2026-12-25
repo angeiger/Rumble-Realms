@@ -16,19 +16,20 @@ stoppt, auch über das 5-Stunden-Limit hinweg.** Bis zu 5 Subagenten (Opus, high
 Arbeitsordner: `.claude/worktrees/m8-grafik` (Branch `m9-figuren`), Musik: `.claude/worktrees/m9-musik` (Branch `m9-paket-musik`).
 Anleitung und Stil: `tools/art/GUIDE.md`. Vorschau: `tools/art/look.py`, Endfassung: `tools/art/build.py`. Rohbilder: `~/.cache/rr-hero`.
 
-| Paket                                                                                                      | Stand                                      |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Baukasten `tools/art/hero` (Anatomie, Rüstung, Stoffsimulation, Posen)                                     | fertig                                     |
-| `knight` (Maßstab)                                                                                         | Form und Clips fertig, Feinschliff offen   |
-| Krieger: `assassin`, `archer`, `berserker`, `musketeer`                                                    | Subagent arbeitet                          |
-| Magier: `healer`, `necromancer`, `ghost`, `pyromancer`, `frost_shaman`                                     | Subagent arbeitet                          |
-| Untote: `skeleton`, `summoned_skeleton`, `zombie`, `tnt`                                                   | Subagent arbeitet                          |
-| Kreaturen: `whelp`, `bat`, `beetle`                                                                        | Subagent arbeitet                          |
-| Stein und Pilz: `golem`, `mini_golem`, `shroomling`                                                        | offen (startet, sobald ein Platz frei ist) |
-| Filmmusik (Entscheidung D-117)                                                                             | Subagent arbeitet                          |
-| Endfassung rendern, ins Spiel übernehmen, Größen und Zeiten in der App                                     | offen                                      |
-| Prüfung: Gesamtbogen, Blindtest, Farbenblindheit, Aufnahmen aus dem Kampf                                  | offen                                      |
-| Alte Figuren (`tools/art/units`, `rr/rig.py`, `rr/body.py`) entfernen, D-116, Pull Request auf `m8-grafik` | offen                                      |
+| Paket                                                                             | Stand                                                                       |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Baukasten `tools/art/hero` (Anatomie, Rüstung, Stoffsimulation, Posen)            | fertig                                                                      |
+| `knight` (Maßstab)                                                                | überarbeitet und abgenommen, Endfassung wird am Schluss mit allen gerendert |
+| Krieger: `assassin`, `archer`, `berserker`, `musketeer`                           | Subagent arbeitet                                                           |
+| Magier: `healer`, `necromancer`, `ghost`, `pyromancer`, `frost_shaman`            | Subagent arbeitet                                                           |
+| Untote: `skeleton`, `summoned_skeleton`, `zombie`, `tnt`                          | Subagent arbeitet                                                           |
+| Kreaturen: `whelp`, `bat`, `beetle`                                               | Subagent arbeitet                                                           |
+| Stein und Pilz: `golem`, `mini_golem`, `shroomling`                               | offen (startet, sobald ein Platz frei ist)                                  |
+| Filmmusik (Entscheidung D-117)                                                    | Subagent arbeitet                                                           |
+| Endfassung rendern, ins Spiel übernehmen, Größen und Zeiten in der App            | offen                                                                       |
+| Prüfung: Gesamtbogen, Blindtest, Farbenblindheit, Aufnahmen aus dem Kampf         | offen                                                                       |
+| Alte Figurenskripte entfernt, README, D-116, Namen „Bogenschützin“ und „Heilerin“ | fertig                                                                      |
+| Pull Request `m9-figuren` auf `m8-grafik`, Gate-Bericht                           | offen                                                                       |
 
 ## Fertig, wartet auf Andreas: M8 Grafik (Branch `m8-grafik`, zweigt von `m7-abschluss` ab)
 

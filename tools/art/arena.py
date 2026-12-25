@@ -20,7 +20,7 @@ ARENAS = ["meadow", "swamp", "mines", "frost", "lair"]
 
 
 def render(name, preview, threads=0, life=False):
-    from build import CACHE
+    from plates import CACHE
     from rr.board import Board
 
     b = Board(seed=3, threads=threads, samples=16 if preview else 40, px=30 if preview else 72)

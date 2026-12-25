@@ -17,7 +17,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 ASSETS = HERE.parents[1] / "apps/web/public/assets"
 ART = HERE.parents[1] / "apps/web/src/render/art"
-OUT = pathlib.Path.home() / ".cache/rr-art/check"
+OUT = pathlib.Path.home() / ".cache/rr-hero/check"
 #: device pixels per cell on a phone 412 px wide (density 2) and cells per figure width
 CELL, FIGURE = 66, 1.45
 
