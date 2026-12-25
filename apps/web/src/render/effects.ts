@@ -75,15 +75,23 @@ export interface EffectLayers {
   numbers: Group;
 }
 
+/** Layout of `Particle.live`. */
+const LIFE = 0;
+const PX = 1;
+const PY = 2;
+const VX = 3;
+const VY = 4;
+const ROT = 5;
+
 class Particle {
   readonly sprite = new Sprite();
   active = false;
-  life = 0;
+  /**
+   * What changes in every frame. In plain fields each new fraction would be a new number object
+   * on the heap, some hundred per frame.
+   */
+  readonly live = new Float64Array(6);
   maxLife = 1;
-  x = 0;
-  y = 0;
-  vx = 0;
-  vy = 0;
   /** Added to vy per second (px/s^2). */
   gravity = 0;
   /** Slows down, per second (0 = not at all). */
@@ -99,11 +107,29 @@ class Particle {
   hold = 0;
   /** Size at the end compared with the full one; it shrinks in the second half of the life. */
   shrink = 1;
-  rot = 0;
   spin = 0;
   /** Pictures of an animation, played once over the life; null = one picture. */
   frames: readonly QuadTexture[] | null = null;
   haste = HASTE;
+
+  set life(value: number) {
+    this.live[LIFE] = value;
+  }
+  set x(value: number) {
+    this.live[PX] = value;
+  }
+  set y(value: number) {
+    this.live[PY] = value;
+  }
+  set vx(value: number) {
+    this.live[VX] = value;
+  }
+  set vy(value: number) {
+    this.live[VY] = value;
+  }
+  set rot(value: number) {
+    this.live[ROT] = value;
+  }
 }
 
 /** A pool of particles in one layer. */
@@ -157,9 +183,11 @@ class Pool {
     for (let i = 0; i < this.end; i++) {
       const p = this.items[i] as Particle;
       if (!p.active) continue;
-      p.life += dt;
+      const n = p.live;
+      const life = (n[LIFE] as number) + dt;
+      n[LIFE] = life;
       const s = p.sprite;
-      if (p.life >= p.maxLife) {
+      if (life >= p.maxLife) {
         p.active = false;
         s.visible = false;
         this.active--;
@@ -167,30 +195,36 @@ class Pool {
         continue;
       }
       last = i + 1;
-      // A negative life is a delay.
-      if (p.life < 0) {
-        s.alpha = 0;
-        continue;
-      }
-      const t = p.life / p.maxLife;
-      if (p.friction !== 0) {
-        const damp = 1 / (1 + p.friction * sec);
-        p.vx *= damp;
-        p.vy *= damp;
-      }
-      p.vy += p.gravity * sec;
-      p.x += p.vx * sec;
-      p.y += p.vy * sec;
-      p.rot += p.spin * sec;
+      // A negative life is a delay; until then it is invisible, as it was placed.
+      if (life < 0) continue;
+      const t = life / p.maxLife;
+      const damp = p.friction === 0 ? 1 : 1 / (1 + p.friction * sec);
+      const vx = (n[VX] as number) * damp;
+      const vy = (n[VY] as number) * damp + p.gravity * sec;
+      const x = (n[PX] as number) + vx * sec;
+      const y = (n[PY] as number) + vy * sec;
+      const rot = (n[ROT] as number) + p.spin * sec;
+      n[VX] = vx;
+      n[VY] = vy;
+      n[PX] = x;
+      n[PY] = y;
+      n[ROT] = rot;
       const { frames } = p;
       if (frames !== null) s.texture = frames[frameAt(t, frames.length, p.haste)] as QuadTexture;
       const e = easeOut(t / p.grow);
       const k = p.shrink === 1 || t < 0.5 ? 1 : 1 - (1 - p.shrink) * (t * 2 - 1) * (t * 2 - 1);
-      s.position.set(p.x, p.y);
-      s.width = (p.w0 + (p.w1 - p.w0) * e) * k;
-      s.height = (p.h0 + (p.h1 - p.h0) * e) * k;
-      s.rotation = p.rot;
-      s.alpha = p.a0 * fadeAt(t, p.hold);
+      const { orig } = s.texture as QuadTexture;
+      const scaleX = ((p.w0 + (p.w1 - p.w0) * e) * k) / orig.width;
+      const scaleY = ((p.h0 + (p.h1 - p.h0) * e) * k) / orig.height;
+      const alpha = p.a0 * fadeAt(t, p.hold);
+      // Much of it stands still most of the time: write only what is new.
+      const { position, scale } = s;
+      if (position.x !== x) position.x = x;
+      if (position.y !== y) position.y = y;
+      if (scale.x !== scaleX) scale.x = scaleX;
+      if (scale.y !== scaleY) scale.y = scaleY;
+      if (s.rotation !== rot) s.rotation = rot;
+      if (s.alpha !== alpha) s.alpha = alpha;
     }
     this.end = last;
   }
