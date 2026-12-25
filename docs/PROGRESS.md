@@ -4,7 +4,32 @@
 Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
 in `docs/DECISIONS.md` (D-098 bis D-115).
 
-Stand: 25.12.2026. Alle Meilensteine sind gebaut und selbst getestet. Jetzt ist Andreas dran: testen und mergen.
+Stand: 25.12.2026. M5a bis M8 sind gebaut und selbst getestet und warten auf Andreas (testen, mergen). In Arbeit ist M9.
+
+## In Arbeit: M9 Neue Figuren und Filmmusik (Branch `m9-figuren`, zweigt von `m8-grafik` ab)
+
+**Auftrag von Andreas (25.12.2026):** alle Spielfiguren von Grund auf neu mit Blender, cool und leicht bedrohlich, keine übergroßen Köpfe
+und Augen; Vorbild sind fünf Beispielbilder (nur lokal, `screenshots/`, nie committen). Animationen danach ebenfalls neu. Mit den
+Arenen ist er zufrieden, sie bleiben. Außerdem: Musik wie epische Filmmusik, die Effekte bleiben. **Weiterarbeiten, bis er ausdrücklich
+stoppt, auch über das 5-Stunden-Limit hinweg.** Bis zu 5 Subagenten (Opus, high). Gemergt wird nichts.
+
+Arbeitsordner: `.claude/worktrees/m8-grafik` (Branch `m9-figuren`), Musik: `.claude/worktrees/m9-musik` (Branch `m9-paket-musik`).
+Anleitung und Stil: `tools/art/GUIDE.md`. Vorschau: `tools/art/look.py`, Endfassung: `tools/art/build.py`. Rohbilder: `~/.cache/rr-hero`.
+
+| Paket                                                                             | Stand                                                                       |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Baukasten `tools/art/hero` (Anatomie, Rüstung, Stoffsimulation, Posen)            | fertig                                                                      |
+| `knight` (Maßstab)                                                                | überarbeitet und abgenommen, Endfassung wird am Schluss mit allen gerendert |
+| Krieger: `assassin`, `archer`, `berserker`, `musketeer`                           | Subagent arbeitet                                                           |
+| Magier: `healer`, `necromancer`, `ghost`, `pyromancer`, `frost_shaman`            | Subagent arbeitet                                                           |
+| Untote: `skeleton`, `summoned_skeleton`, `zombie`, `tnt`                          | Subagent arbeitet                                                           |
+| Kreaturen: `whelp`, `bat`, `beetle`                                               | Subagent arbeitet                                                           |
+| Stein und Pilz: `golem`, `mini_golem`, `shroomling`                               | offen (startet, sobald ein Platz frei ist)                                  |
+| Filmmusik (Entscheidung D-117)                                                    | Subagent arbeitet                                                           |
+| Endfassung rendern, ins Spiel übernehmen, Größen und Zeiten in der App            | offen                                                                       |
+| Prüfung: Gesamtbogen, Blindtest, Farbenblindheit, Aufnahmen aus dem Kampf         | offen                                                                       |
+| Alte Figurenskripte entfernt, README, D-116, Namen „Bogenschützin“ und „Heilerin“ | fertig                                                                      |
+| Pull Request `m9-figuren` auf `m8-grafik`, Gate-Bericht                           | offen                                                                       |
 
 ## Fertig, wartet auf Andreas: M8 Grafik (Branch `m8-grafik`, zweigt von `m7-abschluss` ab)
 

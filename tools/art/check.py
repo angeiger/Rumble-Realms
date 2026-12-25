@@ -17,7 +17,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 ASSETS = HERE.parents[1] / "apps/web/public/assets"
 ART = HERE.parents[1] / "apps/web/src/render/art"
-OUT = pathlib.Path.home() / ".cache/rr-art/check"
+OUT = pathlib.Path.home() / ".cache/rr-hero/check"
 #: device pixels per cell on a phone 412 px wide (density 2) and cells per figure width
 CELL, FIGURE = 66, 1.45
 
@@ -47,7 +47,7 @@ def stamp(board, x, y, *args, **kw):
 
 def line():
     names = list(UNITS)
-    w, h = 150, 160
+    w, h = 170, 190
     cols = 5
     rows = -(-len(names) // cols)
     out = Image.new("RGBA", (cols * w * 4, rows * h), "#74aa5c")
@@ -56,7 +56,7 @@ def line():
         x0, y0 = (k % cols) * w * 4, (k // cols) * h
         d.text((x0 + 6, y0 + 4), n, fill="white")
         for j, (team, view) in enumerate((("own", "front"), ("own", "back"), ("enemy", "front"), ("enemy", "back"))):
-            stamp(out, x0 + w * j + w // 2, y0 + 132, n, team, "idle", view)
+            stamp(out, x0 + w * j + w // 2, y0 + 158, n, team, "idle", view)
     return out
 
 
