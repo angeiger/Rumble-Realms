@@ -13,7 +13,7 @@ lädt nur die fertigen Bilder. Lizenz dieser Skripte: GPL-3.0-or-later. Stil und
     PY=~/tools/blender-venv/bin/python
     $PY tools/art/look.py knight                     # schneller Blick: Karte, vorn, hinten, Spielgröße
     $PY tools/art/look.py knight --strip attack      # ein ganzer Clip als Streifen
-    $PY tools/art/build.py knight                    # alle Clips, beide Teams, Kontaktbogen (etwa 5 Minuten)
+    $PY tools/art/build.py knight                    # alle Clips, beide Teams, Kontaktbogen (10 bis 20 Minuten)
     $PY tools/art/build.py knight --publish          # danach Bögen und Kartenbilder in die App übernehmen
     $PY tools/art/build.py --all --publish           # alle Figuren; unveränderte Clips werden nicht neu gerendert
 
@@ -56,6 +56,7 @@ Rohbilder liegen in `~/.cache/rr-art` (änderbar mit `RR_ARENA_CACHE`).
 ## Bildbogen (`apps/web/src/render/art/units.json`)
 
 Je Figur: `files` (Bögen und Kartenbilder beider Teams), `hit` (Trefferbild im Angriff), `stride` (Felder je Laufschleife),
+`px` (Pixel des Bogens je Figurbreite, höchstens 100; aufwendige Figuren haben weniger, die App rechnet es zurück),
 `clips.<clip>.<front|back>` mit einem Eintrag je Bild:
 `[x, y, breite, höhe, links, oben, kopfX, kopfY, spitzeX, spitzeY]`. Alles ab `links` ist relativ zum Bodenpunkt der Figur,
-x nach rechts, y nach unten, in Bogenpixeln (100 Pixel sind eine Figurenbreite).
+x nach rechts, y nach unten, in Bogenpixeln (`px` Pixel sind eine Figurenbreite).
