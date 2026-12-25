@@ -272,6 +272,11 @@ class Drape:
         #: per vertex: u, v and side (0 = outside, 1 = inside)
         self.uv = np.stack([np.tile(U.ravel(), 2), np.tile(V.ravel(), 2)], 1)
         self.side = np.repeat([0.0, 1.0], k)
+        # Outside is what points away from the body, whichever way round the grid was built.
+        p = np.einsum("nk,nkd->nd", self.w, cloth.rest.reshape(-1, 3)[self.idx]).reshape(nu, nv, 3)
+        away = p[..., :2] / (np.linalg.norm(p[..., :2], axis=-1, keepdims=True) + 1e-6)
+        if (self._normals(p)[..., :2] * away).sum(-1).mean() < -0.15:
+            self.side = 1 - self.side
 
     def points(self, grid):
         p = np.einsum("nk,nkd->nd", self.w, grid.reshape(-1, 3)[self.idx]).reshape(self.nu, self.nv, 3)

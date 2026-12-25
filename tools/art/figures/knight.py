@@ -14,6 +14,7 @@ from hero.sdf import S, ball, box, cap, chain, cyl, ell, field, noise, smax, ste
 class Unit(Figure):
     HIT = 6
     COLLIDE_GROW = 0.035
+    PORTRAIT = dict(frame=1.62, ground=(0.5, 1.345))
 
     def build(self):
         b = self.body = self.rig = Body(shoulders=1.07, chest=1.06, waist=1.02, arms=1.05, legs=1.02)
@@ -138,20 +139,20 @@ class Unit(Figure):
                 (7.4, dict(handR=(0.16, -0.36, 0.95), aimR=(0.86, -0.42, -0.34), chest=(28, 4, 34), spine=(16, 0, 14), pelvis=(0, -0.18, -0.15), head=(-20, 0, -22))),
                 (9.4, dict(handR=(0.14, -0.33, 0.95), aimR=(0.90, -0.34, -0.10), chest=(20, 2, 26), pelvis=(0, -0.13, -0.10), pitchR=(18,), footL=(0.05, -0.36, 0))),
             ], 12, lag=dict(head=0.3))),
-            death=Clip(10, 1.15, Track(B, [
+            death=Clip(10, 1.5, Track(B, [
                 (1.5, dict(chest=(-16, 6, 14), head=(-22, 8, 0), pelvis=(0, 0.06, -0.05), handR=(-0.32, -0.20, 1.20), aimR=(-0.6, -0.2, 0.7), handL=(0.40, -0.18, 1.10),
                            handLspace=(0,), footR=(-0.05, 0.22, 0))),
-                (4.5, dict(pelvis=(0, 0.10, -0.42), hips=(8, 0, -8), chest=(22, 0, 10), head=(26, 0, 0), handR=(-0.36, -0.28, 0.98), aimR=(-0.75, -0.6, 0.1),
+                (3.6, dict(pelvis=(0, 0.10, -0.42), hips=(8, 0, -8), chest=(22, 0, 10), head=(26, 0, 0), handR=(-0.36, -0.28, 0.98), aimR=(-0.75, -0.6, 0.1),
                            handL=(0.34, -0.26, 0.90), pitchR=(48,), pitchL=(20,), kneeL=(0.15, -1, 0), turn=(0, 0, 0), root=(0, 0, 0))),
-                (7.2, dict(turn=(66, 0, 10), root=(0, 0.10, 0.10), chest=(8, 0, 6), head=(-8, 0, 30), handR=(-0.40, -0.10, 1.42), aimR=(-0.9, -0.1, 0.4), handL=(0.36, -0.10, 1.40))),
-                (9.0, dict(turn=(82, 0, 12), root=(0, 0.12, 0.06), pelvis=(0, 0.04, -0.20), chest=(2, 0, 4), hips=(2, 0, 0))),
+                (5.4, dict(turn=(66, 0, 10), root=(0, 0.10, 0.10), chest=(8, 0, 6), head=(-8, 0, 30), handR=(-0.40, -0.10, 1.42), aimR=(-0.9, -0.1, 0.4), handL=(0.36, -0.10, 1.40))),
+                (6.6, dict(turn=(82, 0, 12), root=(0, 0.12, 0.06), pelvis=(0, 0.04, -0.20), chest=(2, 0, 4), hips=(2, 0, 0))),
             ], 10, end=False), views=("front",), wind=(0, 0.1, 0)),
         )
 
     def portrait(self):
         """Hands on the pommel of the sword that stands before the figure."""
         return dict(self.BASE, handR=(-0.03, -0.30, 1.22), aimR=(0.0, 0.05, -1), edgeR=(1, 0.2, 0), handL=(0.03, -0.32, 1.30), handLspace=(0,), aimL=(0.1, 0.05, -1),
-                    head=(6, 0, 16), chest=(-2, 0, -4), hips=(0, 0, -10)), (0.9, 1.5, 0.2)
+                    head=(6, 0, 16), chest=(-2, 0, -4), hips=(0, 0, -10)), (1.9, 1.3, 0.3)
 
 
 def ridge(p, a, b, at):

@@ -49,10 +49,11 @@ def shrink(img, k):
     return img[:h, :w].reshape(h // k, k, w // k, k, 4).mean(axis=(1, 3))
 
 
-def grade(img, saturation=1.12, contrast=1.05):
-    """A little more punch, as in a painted picture."""
+def grade(img, saturation=1.14, contrast=1.05, gamma=0.85):
+    """A little more punch, as in a painted picture; `gamma` opens the shadows, so that dark armour stays readable on the
+    bright grounds in game size."""
     a = np.maximum(img[..., 3:], 1e-4)
-    c = img[..., :3] / a
+    c = np.clip(img[..., :3] / a, 0, 1) ** gamma
     grey = (c * np.array([0.3, 0.59, 0.11], np.float32)).sum(-1, keepdims=True)
     c = grey + (c - grey) * saturation
     c = (c - 0.5) * contrast + 0.5

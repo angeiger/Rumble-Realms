@@ -20,6 +20,7 @@ import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # several processes share the cores
 CACHE = pathlib.Path(os.environ.get("RR_ART_CACHE", pathlib.Path.home() / ".cache" / "rr-hero"))
 UNITS = ["archer", "knight", "tnt", "skeleton", "healer", "musketeer", "bat", "assassin", "berserker", "shroomling", "pyromancer",
          "necromancer", "beetle", "golem", "frost_shaman", "whelp", "zombie", "ghost", "mini_golem", "summoned_skeleton"]
