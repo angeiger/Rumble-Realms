@@ -16,3 +16,4 @@ blob-report
 playwright/.cache
 # Generated copy of packages/engine and packages/shared (pnpm sync:functions, D-083)
 supabase/functions/_shared
+apps/web/src/render/art/*.json

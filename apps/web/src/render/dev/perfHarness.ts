@@ -16,11 +16,22 @@ import { getAudio } from '../../audio/instance.ts';
 import type { GameSession, SessionSnapshot } from '../../game/types.ts';
 import { createBattleRenderer } from '../battleRenderer.ts';
 import { Effects } from '../effects.ts';
-import { mulberry32 } from '../backdropDecor.ts';
 import { UnitViews } from '../unitViews.ts';
 import { createPerfBattle, describeBattle } from './perfBattle.ts';
 
 const TICK_MS = 50;
+
+/** Small random generator with a seed: every measurement sees the same battle. */
+function mulberry32(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 const FRAME_MS = 1000 / 60;
 
 /** Times of one frame in ms; `other` is the event handling and the rest of the tick. */
@@ -247,6 +258,9 @@ export async function mountPerfHarness(root: HTMLElement): Promise<void> {
   };
 
   // The first frame renders everything once and hands us the application.
+  step();
+  // The decks of this battle are unknown: the first frame asks for the figures it needs.
+  await renderer.artReady();
   step();
   const setupMs = performance.now() - setupStart;
   if (app === null) throw new Error('No application');

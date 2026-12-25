@@ -8,6 +8,7 @@ import {
   type MatchTicket,
 } from '@rumble-realms/shared';
 import {
+  allPicturesStored,
   battle,
   collectErrors,
   enterGame,
@@ -475,6 +476,9 @@ test('Bot „Schwer“ rechnet im Web Worker, auch offline', async ({ page, cont
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
+  // Figures and arenas are not in the precache, but fetched in the background; without them the
+  // match would show simple stand-ins and the failed requests would be errors.
+  await allPicturesStored(page);
   await context.setOffline(true);
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.clearBrowserCache');

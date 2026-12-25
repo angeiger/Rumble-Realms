@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Collects page errors and console errors (ignores the known software-renderer warning). */
@@ -11,6 +12,15 @@ export function collectErrors(page: Page): string[] {
     errors.push(`console.error: ${text}`);
   });
   return errors;
+}
+
+/** Waits until the app has stored all pictures of figures and arenas for matches without a net. */
+export async function allPicturesStored(page: Page): Promise<void> {
+  const files = readdirSync(new URL('../public/assets/', import.meta.url), { recursive: true });
+  const total = files.filter((f) => String(f).endsWith('.webp')).length;
+  const stored = () =>
+    page.evaluate(async () => (await (await caches.open('rr-art')).keys()).length);
+  await expect.poll(stored, { timeout: 60_000 }).toBe(total);
 }
 
 let nameCounter = 0;

@@ -198,8 +198,7 @@ describe('zones and impacts', () => {
   it('tells spore clouds and acid puddles apart', () => {
     const s = zoneLook('spores');
     const a = zoneLook('acid');
-    expect(s.fill).not.toBe(a.fill);
-    expect(a.squash).toBeLessThan(s.squash);
+    expect(s.speck).not.toBe(a.speck);
     expect(a.bubbles).toBe(true);
     expect(s.bubbles).toBe(false);
   });

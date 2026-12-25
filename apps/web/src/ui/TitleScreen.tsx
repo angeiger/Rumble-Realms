@@ -14,13 +14,18 @@ import { BOT_LEVEL_IDS } from '../game/botStore.ts';
 import type { StartError } from '../game/store.ts';
 import type { OnlineState } from '../game/onlineTypes.ts';
 import { t, type MessageKey } from '../i18n/index.ts';
+import { warmArtStore } from '../render/artCache.ts';
 import { preloadFigures } from '../render/figureImages.ts';
+import type { TitleArt } from '../render/titleBackdrop.ts';
 import { reloadForUpdate } from '../game/appUpdate.ts';
 import { cardName } from './CardView.tsx';
 import { FigureImage } from './FigureImage.tsx';
 import { InstallCard } from './InstallCard.tsx';
 import type { OnlineUi } from './OnlineDialogs.tsx';
 import { maskIndices } from './upgradeText.ts';
+
+/** Time after which the title screen loads the portraits of all cards. */
+const PRELOAD_MS = 3000;
 
 function upgradesText(count: number): string {
   if (count === 0) return t('botLevel.upgradesNone');
@@ -34,7 +39,7 @@ function upgradesText(count: number): string {
  */
 export function useArenaBackdrop(arena: number) {
   const ref = useRef<HTMLElement>(null);
-  const [url, setUrl] = useState<string | null>(null);
+  const [art, setArt] = useState<TitleArt | null>(null);
   useEffect(() => {
     let cancelled = false;
     let raf = 0;
@@ -45,9 +50,9 @@ export function useArenaBackdrop(arena: number) {
         const el = ref.current;
         if (el === null || cancelled) return;
         void import('../render/titleBackdrop.ts')
-          .then((m) => m.titleBackdropUrl(el.clientWidth, el.clientHeight, arena))
+          .then((m) => m.titleBackdrop(el.clientWidth, el.clientHeight, arena))
           .then((next) => {
-            if (!cancelled) setUrl(next);
+            if (!cancelled) setArt(next);
           })
           .catch(() => undefined);
       }, 150);
@@ -58,7 +63,7 @@ export function useArenaBackdrop(arena: number) {
       window.clearTimeout(timer);
     };
   }, [arena]);
-  return [ref, url] as const;
+  return [ref, art] as const;
 }
 
 /** One button per bot level and a line with the card level of the chosen one (D-073). */
@@ -320,13 +325,15 @@ export function TitleScreen({
   online,
   initialConfirming,
 }: TitleScreenProps): ReactElement {
-  // Draw the card figures while the player is still on the title screen.
+  // Get the card figures ready while the player is still on the title screen. The start itself
+  // only loads the pictures it shows; those of the other cards follow later.
   useEffect(() => {
-    const id = window.setTimeout(() => preloadFigures(CARD_IDS), 200);
-    return () => window.clearTimeout(id);
+    const late = window.setTimeout(() => preloadFigures(CARD_IDS), PRELOAD_MS);
+    warmArtStore();
+    return () => window.clearTimeout(late);
   }, []);
   const arena = currentArena(player);
-  const [backdropRef, backdropUrl] = useArenaBackdrop(arena);
+  const [backdropRef, backdrop] = useArenaBackdrop(arena);
   const pending = player.pendingMatch;
   const botName = pending ? (botProfileOf(pending.botProfile)?.name ?? t('battle.bot')) : '';
   const onlineOn = online?.available === true;
@@ -356,12 +363,16 @@ export function TitleScreen({
   return (
     <main
       ref={backdropRef}
-      className={`title-screen${backdropUrl !== null ? ' title-screen--art' : ''}`}
+      className={`title-screen${backdrop !== null ? ' title-screen--art' : ''}`}
       data-testid="title-screen"
       data-arena={arena}
       style={
-        backdropUrl !== null
-          ? ({ '--title-art': `url("${backdropUrl}")` } as CSSProperties)
+        backdrop !== null
+          ? ({
+              '--title-art': `url("${backdrop.url}")`,
+              '--title-fit': backdrop.fit,
+              '--title-color': backdrop.color,
+            } as CSSProperties)
           : undefined
       }
     >

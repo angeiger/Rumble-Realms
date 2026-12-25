@@ -10,7 +10,7 @@ function texture(): QuadTexture {
 
 function anchored() {
   const t = texture();
-  return { texture: { ...t, height: 100, width: 100 }, anchorX: 0.5, anchorY: 0.9 };
+  return { texture: t, anchorX: 0.5, anchorY: 0.9 };
 }
 
 /** Every name has its own texture, so that tests can tell the sprites apart. */
@@ -23,7 +23,10 @@ export function fakeAtlas(): SpriteAtlas {
   const atlas = {
     generation: 1,
     fx: new Proxy({}, { get: (_, key) => get(`fx:${String(key)}`, texture) }),
-    figure: (id: string, team: string) => get(`${id}:${team}`, anchored),
+    standIn: (team: string) => get(`standIn:${team}`, anchored),
+    /** Only stand-ins, unless a test puts sheets in here. */
+    unit: () => null,
+    want: () => undefined,
     ring: (team: string, champion = false) => get(`ring:${team}:${champion}`, anchored),
     crown: () => get('crown', anchored),
     glyph: (char: string) =>

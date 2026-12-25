@@ -19,7 +19,6 @@ import {
 } from './collection.ts';
 import { FigureImage } from './FigureImage.tsx';
 import { maskIndices } from './upgradeText.ts';
-import { preloadFigures } from '../render/figureImages.ts';
 
 function LockIcon(): ReactElement {
   return (
@@ -108,7 +107,7 @@ function Tile({
       onContextMenu={(e) => e.preventDefault()}
     >
       <div className="tile__art">
-        <FigureImage card={card} />
+        <FigureImage card={card} lazy />
         {owned && <span className="tile__level">{t('detail.level', { level })}</span>}
         {owned && (
           <span
@@ -200,10 +199,8 @@ export function DeckView({
 
   useEffect(() => {
     alive.current = true;
-    const id = window.setTimeout(() => preloadFigures(CARD_IDS), 100);
     return () => {
       alive.current = false;
-      window.clearTimeout(id);
     };
   }, []);
 

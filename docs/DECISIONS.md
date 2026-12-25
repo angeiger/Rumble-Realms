@@ -1292,3 +1292,40 @@ direkt ändern. Gegen Skripte und Zweitkonten gelten jetzt einfache Grenzen:
 - **Freunde-Tab:** Umschalter zwischen Freunden und Rangliste, damit die Rangliste auch bei vielen Freunden sofort da ist.
 - **Kleine Handys (360 × 640):** Der Ergebnisbildschirm passt ganz auf den Schirm, Tippflächen sind mindestens 44 px hoch, und
   bei reduzierter Bewegung fehlt kein Hinweis mehr.
+
+### D-113 Neue Grafik (ersetzt D-037, D-047 und D-072 für Figuren, Spielfelder und Effekte)
+
+- **Herstellung:** Figuren und Spielfelder entstehen als Python-Skripte für Blender (`tools/art`), also ohne fremde Modelle und
+  ohne Bild-KI. Alles lässt sich mit einem Befehl neu erzeugen (`tools/art/README.md`).
+- **Größe:** Eine Figur ist im Kampf 1,45 Felder breit statt wie bisher etwa ein Feld. Erst damit erkennt man auf dem Handy das
+  Gesicht. Für die Regeln zählt weiter nur die Position im Raster.
+- **Ansichten:** Eigene Figuren sieht man im Kampf von schräg hinten, gegnerische von schräg vorn. Der Tod hat nur eine Ansicht.
+- **Beschworenes Skelett:** aschfahle Knochen, große Hörner in Teamfarbe, grün brennende Augen. Violett war mit Rot-Grün-Schwäche
+  nicht von Teamblau zu unterscheiden, und dunkle Knochen hielt die Testperson im Blindtest für den Assassinen.
+- **Hauptmotiv jeder Arena** (Dorf, Schädel, Stollentor, Tempel, Drache) steht oben in der Mitte, weil dort auch auf schmalen
+  Handys etwas vom Rand zu sehen ist.
+
+### D-114 Technik der gerenderten Bilder
+
+- **Leuchten ohne zweite Kopie:** Ein eigener Shader zeichnet dasselbe Bild normal oder additiv. Der Atlas (D-106) braucht damit
+  nur noch halb so viel Platz, und es bleibt bei einem Zeichenaufruf.
+- **Kampfzeit:** Laufen, Angriff und Tod folgen den Ticks des Kampfes, nur das Stehen folgt der echten Zeit. Der Tod dauert mit dem
+  Ausblenden 600 ms Kampfzeit.
+- **Ausholen:** Es beginnt vor dem Treffer und wird aus dem nächsten Angriffszeitpunkt und dem Ziel vorhergesagt. Kommt kein
+  Angriff, geht die Figur weich zurück.
+- **Lebensbalken** sitzen höchstens 16 Bogenpixel über dem Kopf; Federbusch und Flügel zählen nicht mit.
+- **Speicher:** Die Bilder liegen in einem eigenen Zwischenspeicher und nicht im Vorab-Download der App. Etwa sechs Sekunden nach
+  dem Menü lädt die App den Rest nach, außer im Datensparmodus. Danach geht ein Bot-Match auch ohne Netz.
+- **Fehlt ein Bild,** zeigt der Kampf eine einfache Ersatzfigur und läuft weiter.
+- **Leben am Rand:** Die Blender-Skripte schreiben mit, wo Schornsteine, Laternen oder Lava im Bild liegen; die App lässt genau dort
+  etwas geschehen. Bei reduzierter Bewegung stehen Lichter und Wimpel still, alles andere entfällt. Im Sparmodus werden es weniger.
+
+### D-115 Kampfeffekte
+
+- **Treffer und Bild gehören zusammen:** Geschosse kommen genau im Bild des Trefferereignisses an, vorher 50 ms zu früh. Sie starten
+  an der Waffenspitze des gezeigten Bildes.
+- **Flächen** sind echte Kreise mit genau dem Radius der Engine. Eine Explosion deckt die Figuren höchstens 80 ms zu.
+- **Tempo:** Teilchen, Zonen und Meteor laufen bei 2× doppelt so schnell, Schadenszahlen in Echtzeit, damit man sie lesen kann.
+- **Meteor:** Der Warnkreis erscheint erst mit dem Ereignis, weil die Engine das Ziel erst dann wählt. Der Fall (240 ms) ist reine
+  Anzeige.
+- **Reduzierte Bewegung** halbiert die Teilchen und lässt den weißen Blitz weg.

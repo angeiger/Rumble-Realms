@@ -1,6 +1,6 @@
 /**
- * Colours and selection of the battlefield backdrops, one per arena (SPEC 7.5 and 11).
- * Pure data, no Pixi: the drawing lives in `backdrop.ts` and `backdropDecor.ts`.
+ * Selection of the battlefield, one per arena (SPEC 7.5 and 11), and the colours of the plain
+ * field that stands in for its plate (`backdrop.ts`). Pure data, no Pixi.
  *
  * Ground colours keep enough contrast to the team colours (blue and orange-red), to the
  * effect colours (acid, spores, fire, ice) and to each other: the own half and the enemy
@@ -21,10 +21,9 @@ export interface ArenaTheme {
   /** Checkerboard shades of the own half and of the enemy half. */
   own: readonly [number, number];
   enemy: readonly [number, number];
-  /** Centre lane: edge, fill and speckle colour. */
+  /** Centre lane: edge and fill colour. */
   laneEdge: number;
   lane: number;
-  laneSpeck: number;
 }
 
 export const ARENA_THEMES: readonly ArenaTheme[] = [
@@ -37,7 +36,6 @@ export const ARENA_THEMES: readonly ArenaTheme[] = [
     enemy: [0x6db056, 0x64a64f],
     laneEdge: 0xa57c42,
     lane: 0xd9b873,
-    laneSpeck: 0xa57c42,
   },
   {
     arena: 2,
@@ -48,7 +46,6 @@ export const ARENA_THEMES: readonly ArenaTheme[] = [
     enemy: [0x667556, 0x5e6c4f],
     laneEdge: 0x3f2a18,
     lane: 0x8a6034,
-    laneSpeck: 0x4d3118,
   },
   {
     arena: 3,
@@ -59,7 +56,6 @@ export const ARENA_THEMES: readonly ArenaTheme[] = [
     enemy: [0x7d7589, 0x746c80],
     laneEdge: 0x3c3445,
     lane: 0x5b5366,
-    laneSpeck: 0x2f2938,
   },
   {
     arena: 4,
@@ -70,7 +66,6 @@ export const ARENA_THEMES: readonly ArenaTheme[] = [
     enemy: [0x93aac4, 0x8aa2bd],
     laneEdge: 0x3d7ea6,
     lane: 0x6cb0d4,
-    laneSpeck: 0xdff4ff,
   },
   {
     arena: 5,
@@ -81,7 +76,6 @@ export const ARENA_THEMES: readonly ArenaTheme[] = [
     enemy: [0x724d4a, 0x694542],
     laneEdge: 0x2b1a1c,
     lane: 0x3a2a30,
-    laneSpeck: 0xd4401c,
   },
 ];
 

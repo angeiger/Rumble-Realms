@@ -395,8 +395,9 @@ Ziel: vom ersten Öffnen bis zum ersten echten Kampf unter 3 Minuten.
 - **Comicartiger Fantasy-Stil:** dicke dunkle Konturen, kräftige gesättigte Farben, gedrungene „Chibi“-Proportionen (großer Kopf), übertriebene Animationen (Squash & Stretch), Treffer-Aufblitzen, hüpfende Schadenszahlen, Bildschirmwackeln bei Explosionen, Staubwolken.
 - **Teamfarben:** Blau (eigene) vs. Orange-Rot (Gegner), zusätzlich unterschiedliche Fahnen-Symbole am Ring unter der Figur (farbenblind-freundlich).
 - **Schriften:** z. B. „Lilita One“ für Überschriften, „Nunito“ für Text (Google Fonts, freie Lizenz).
-- **MVP-Grafik:** Der Agent zeichnet Platzhalter-Figuren als Vektorgrafik (SVG bzw. PixiJS Graphics) im obigen Stil: Grundform + Kontur + Waffe/Merkmal + Teamring. Pro Einheit Zustände Stehen, Laufen, Angriff, Tod (einfache Transform-Animationen reichen).
-- **Später:** Austausch gegen echte Sprites; Ordner `apps/web/public/assets/units/<id>/` mit klarer Benennung vorbereiten.
+- **Figuren (Meilenstein 8):** in Blender per Skript modellierte, weich beleuchtete 3D-Figuren mit Kontur, als Bilderfolgen gerendert (`tools/art`). Clips je Figur: Stehen, Laufen, Angriff, Tod, beim Nekromanten zusätzlich das Beschwören; Vorder- und Rückansicht, jede Teamfarbe eigens gerendert. Ein Bogen je Figur und Team in `apps/web/public/assets/units/<id>/`, Ausschnitte und Clips in `apps/web/src/render/art/units.json`. Der Atlas eines Matches enthält nur die Figuren, die darin vorkommen können.
+- **Spielfelder:** eine gerenderte Platte je Arena (20 × 34 Felder, das Kampffeld genau in der Mitte), darüber leichte Bewegung nur am Rand (Rauch, Blasen, Laternen, Schnee, Lavaglühen). Der Boden bleibt ruhig, Figuren sind immer das Auffälligste.
+- **Grenzwerte der Bilder:** alle zusammen höchstens 8 MB, ein Bogen höchstens 200 KB, bis zum Startbildschirm höchstens 400 KB zusätzlich.
 - **Ton (Meilenstein 6):** freie Soundeffekte (z. B. Kenney.nl, CC0), kurze fröhliche Musikschleife. Auf iOS muss Audio nach der ersten Berührung entsperrt werden.
 
 ---

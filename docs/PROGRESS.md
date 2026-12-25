@@ -2,9 +2,26 @@
 
 **Das ist die Zwischenstandsdatei.** In einem neuen Chat genügt: „Lies `docs/PROGRESS.md` und mach dort weiter.“
 Danach noch lesen: `CLAUDE.md` (Arbeitsweise), `docs/SPEC.md` (Coding-Protokoll, verbindlich) und die letzten Einträge
-in `docs/DECISIONS.md` (D-098 bis D-112).
+in `docs/DECISIONS.md` (D-098 bis D-115).
 
-Stand: 24.12.2026, 19:50 UTC. Alle Meilensteine sind gebaut und selbst getestet. Jetzt ist Andreas dran: testen und mergen.
+Stand: 25.12.2026. Alle Meilensteine sind gebaut und selbst getestet. Jetzt ist Andreas dran: testen und mergen.
+
+## Fertig, wartet auf Andreas: M8 Grafik (Branch `m8-grafik`, zweigt von `m7-abschluss` ab)
+
+Auftrag: `docs/GRAFIK.md`. Arbeitsordner `.claude/worktrees/m8-grafik`. **Andreas hat am 24.12.2026 ausdrücklich verlangt, an den
+STOPPs nicht zu warten, sondern bis zu seinem Stopp durchzuarbeiten**, auch über einen Reset des 5-Stunden-Limits hinweg. Gemergt
+wird nichts. Bedienung der Pipeline: `tools/art/README.md`; Blender liegt in `~/tools/blender-venv`, Rohbilder in
+`~/.cache/rr-art`.
+
+| Schritt                                                    | Stand                                                                                                                          |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Phase 0: Branch, Worktree, Blender, Pipeline (`tools/art`) | fertig                                                                                                                         |
+| Phase 1: `knight`, `archer`, `bat`, Arena 1                | fertig, im Repo                                                                                                                |
+| Phase 2: Einbindung (Atlas, Laden, Animationslogik)        | fertig; ganze Testsuite grün                                                                                                   |
+| Phase 3: übrige 17 Figuren                                 | fertig, alle 20 im Repo; Blindtest Runde 2: Figur und Team 80 von 80                                                           |
+| Phase 4: Arenen 2 bis 5                                    | fertig, im Repo, im Spielbild geprüft (360 × 640, 412 × 915, 430 × 932, breites Fenster); Leben am Rand (`ambient*.ts`) fertig |
+| Phase 5: Effekte                                           | fertig, zusammengeführt, in den Arenen 1, 3 und 5 nachgesehen (D-115)                                                          |
+| Phase 6: Abschluss                                         | fertig, alle Prüfungen grün, Grenzwerte eingehalten, Pull Request 12 offen                                                     |
 
 ## Was Andreas zuletzt festgelegt hat (24.12.2026)
 
@@ -22,8 +39,9 @@ Stand: 24.12.2026, 19:50 UTC. Alle Meilensteine sind gebaut und selbst getestet.
 | M5b Online-Kämpfe               | `m5b-online-kaempfe` (auf M5a) | 9 → M5a-Branch  | Selbsttest grün, wartet auf Andreas |
 | M6 Feinschliff                  | `m6-feinschliff` (auf M5b)     | 10 → M5b-Branch | Selbsttest grün, wartet auf Andreas |
 | Abschluss (M7)                  | `m7-abschluss` (auf M6)        | 11 → M6-Branch  | Selbsttest grün, wartet auf Andreas |
+| Neue Grafik (M8)                | `m8-grafik` (auf M7)           | 12 → M7-Branch  | Selbsttest grün, wartet auf Andreas |
 
-Die Branches bauen aufeinander auf: erst M5a mergen, dann M5b, dann M6, dann den Abschluss. Nach dem Mergen sind Migration und Function
+Die Branches bauen aufeinander auf: erst M5a mergen, dann M5b, dann M6, dann den Abschluss, zuletzt M8. Nach dem Mergen sind Migration und Function
 von Hand einzuspielen: `docs/DEPLOY.md`.
 
 ## M5a: Selbsttest

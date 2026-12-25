@@ -5,6 +5,8 @@ import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const THEME_COLOR = '#1d3f9c';
+/** Also in src/render/artCache.ts. */
+const ART_CACHE = 'rr-art';
 
 /** Short commit id: Vercel env first, then local git; empty string if neither is available. */
 function buildId(): string {
@@ -93,6 +95,22 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,webmanifest}'],
         navigateFallback: 'index.html',
+        // The rendered figures and arenas (several MB) are not installed in advance: they are kept
+        // when they are first used, and the app fetches the rest when it is idle (artCache.ts).
+        // Their names contain a checksum, so what is stored never gets old.
+        runtimeCaching: [
+          {
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/assets/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: ART_CACHE,
+              // A missing file is answered with the app's page, which must not be stored.
+              cacheableResponse: { statuses: [200], headers: { 'Content-Type': 'image/webp' } },
+              // Old files are deleted by the app; this is only a last limit.
+              expiration: { maxEntries: 250, purgeOnQuotaError: true },
+            },
+          },
+        ],
       },
     }),
   ],
