@@ -32,6 +32,7 @@ def picture(name, team, clip="idle", view="front", i=0, scale=1.0, flip=False):
     if key not in _sheets:
         _sheets[key] = Image.open(ASSETS / "units" / name / u["files"][team]).convert("RGBA")
     x, y, w, h, left, top = u["clips"][clip][view][i][:6]
+    scale *= 100 / u.get("px", 100)
     im = _sheets[key].crop((x, y, x + w, y + h))
     im = im.resize((max(1, round(w * scale)), max(1, round(h * scale))), Image.LANCZOS)
     left, top = left * scale, top * scale
