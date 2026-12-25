@@ -38,8 +38,9 @@ def melt(parts, k=0.0, near=0.13):
     return S(f, np.min([o.lo for o in parts], 0) - k * 0.25, np.max([o.hi for o in parts], 0) + k * 0.25)
 
 
-def boulder(c, r, seed=0, n=15, turn=None, flat=0.24):
-    """Broken rock: an ellipsoid with the radii `r`, struck into about `n` flat faces."""
+def boulder(c, r, seed=0, n=15, turn=None, flat=0.24, point=1.09):
+    """Broken rock: an ellipsoid with the radii `r`, struck into about `n` flat faces. `point`: how far its corners may
+    stand out."""
     rnd = np.random.RandomState(seed)
     i = np.arange(n) + 0.5
     z = 1 - 2 * i / n
@@ -51,7 +52,7 @@ def boulder(c, r, seed=0, n=15, turn=None, flat=0.24):
     r = np.asarray(r, F)
     d = (np.linalg.norm(m * r, axis=1) * (1 - flat * rnd.uniform(0, 1, n))).astype(F)
     # Points that stand out far are broken off.
-    return S(lambda p: np.maximum((p @ m.T - d).max(1), (length(p / r) - 1.09) * float(r.min())), -r * 1.1, r * 1.1).at(c, turn)
+    return S(lambda p: np.maximum((p @ m.T - d).max(1), (length(p / r) - point) * float(r.min())), -r * (point + 0.01), r * (point + 0.01)).at(c, turn)
 
 
 def crystal(at, to, r, seed=0, sides=6):
@@ -180,6 +181,7 @@ class Stones(Human):
     def __init__(self):
         super().__init__()
         self.light, self.hull, self.fall = {}, {}, {}
+        self.burst = 0.0  # how high the stones fly up when they break apart
 
     def plain(self):
         return self
@@ -204,7 +206,7 @@ class Stones(Human):
         k = min(1.0, s)
         r = r0 @ power(r0.T @ r1, smooth(k) * 0.35 + k * 0.65)
         way = 1 - (1 - k) ** 1.6
-        q = np.array([a[0] + (at[0] - a[0]) * way, a[1] + (at[1] - a[1]) * way, a[2] + (z1 - a[2]) * k * k])
+        q = np.array([a[0] + (at[0] - a[0]) * way, a[1] + (at[1] - a[1]) * way, a[2] + (z1 - a[2]) * k * k + self.burst * 4 * k * (1 - k)])
         hop = (s - 1) * long / 1.7                            # one short hop after the impact
         if 0 < hop < 1:
             q[2] += min(0.09, 0.07 * max(0.0, a[2] - z1)) * 4 * hop * (1 - hop)
