@@ -133,6 +133,7 @@
   "card.whelp.name": "Drachenjunges",
   "card.whelp.text": "Fliegt und speit Feuerbälle mit Flächenschaden auf kurze Distanz.",
   "detail.rangeField": "Ganzes Feld",
+  "card.rangeField": "Überall",
   "title.botLevel": "Gegner",
   "botLevel.easy": "Leicht",
   "botLevel.medium": "Mittel",
